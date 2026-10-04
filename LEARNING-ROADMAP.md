@@ -204,3 +204,13 @@ Implemented: library cards, search by lesson/concept, covered-concept links, hel
 The next generative-method example is `/diffusion`: an unconditional, trained 8 × 8 digit DDPM with a small U-Net. Six paced steps separate forward noising, backbone inspection, noise-prediction loss, recorded training, a reverse sampling calculation, and full generation. This tests how Layerwise teaches a reusable encoder–decoder concept inside a method, and distinguishes optimizer updates from sampling timesteps.
 
 Gather feedback on this trial before expanding to latent diffusion, text conditioning or DiT. Mamba remains a later architecture experiment. See `lessons/diffusion/NOTES.md` for exact scope, data and simplifications.
+
+## Mamba trial — 27 September 2026
+
+Implemented locally for review: a five-step Mamba-1 mixer lesson at `/mamba`, with an optional recurrent-state introduction, inspectable input-dependent updates, eight selectable state cells, and a full block overview. Fixed illustrative weights keep the calculations transparent; no learned recall or task accuracy is claimed. This trial tests how the Layerwise format handles evolving state and history across a sequence.
+
+DINO remains a future candidate for teacher–student self-distillation and learning across image views. Validate the Mamba experience before extending the template or beginning DINO.
+
+## Teaching review — 4 October 2026
+
+User reports Mamba did not explain the architecture to a beginner. Transformer is the primary teaching benchmark; CNN is an acceptable secondary reference; other lessons are not thoroughly reviewed. Mamba now starts with a labelled scripted memory task and connects state/selection to the real block before optional arithmetic at `/mamba/calculations`. User comprehension of this revision remains to be tested.

@@ -172,3 +172,15 @@ The route is `app/diffusion/page.tsx`; implementation and recordings live in `le
 ### Teaching scale and published models
 
 All four lessons include an optional “How big is this in a real model?” comparison under Go deeper. Named references (GPT-2 small, ResNet-18, CLIP ViT-B/32 and Stable Diffusion v1.5) have linked configuration/documentation sources, alongside explanations of which ideas transfer and which architectural changes go beyond scaling up.
+
+## Mamba-1 trial
+
+The local `/mamba` lesson follows a numerical sequence through five steps: input projection, causal convolution, input-dependent parameters, recurrent state updates, and the full mixer block with readout and gating. Select a sequence position and any of eight state cells; play or scrub at your own pace. Three examples include the same values with different explicit markers.
+
+This uses fixed, illustrative, untrained weights. It demonstrates the Mamba-1 computation, not learned selective recall, a trained language model, or Mamba-2. Optional detail panels include dimensions, exact projections, pseudocode, and a clearly labelled real-scale example. See [the lesson notes](lessons/mamba/NOTES.md) for scope and sources.
+
+Run `node scripts/check-mamba.cjs` for 444 numerical comparisons, causal-prefix checks, independently unrolled recurrence checks and saved PyTorch reference outputs. Regenerate those reference outputs with `python3 scripts/mamba-reference.py` in an environment with PyTorch.
+
+### Mamba: start with the idea
+
+`/mamba` now opens a five-step introduction built around remembering the latest starred letter. Compare two explicit memory rules on the same inputs before connecting the behaviour to Mamba-1. This is a labelled, scripted illustration, not trained recall. The existing numerical lesson is preserved at `/mamba/calculations`, with different inputs and illustrative weights clearly stated. `node scripts/check-mamba-recall.cjs` checks the teaching examples and causal prefixes.

@@ -117,3 +117,13 @@ The current transformer layout and several interactions were inspected in this c
 ### Bridge teaching scale to a published model
 
 Under Go deeper, offer “How big is this in a real model?” Keep it collapsed by default. Compare a few meaningful quantities side by side, name the exact model/version, and link primary sources. Explain what carries over and what changes beyond size. Distinguish pixels from latents, feature widths from parameter counts, and illustrative weights from learned weights. A named reference is not a claim about a universal or current typical size.
+
+## Current teaching benchmark — 4 October 2026
+
+The user explicitly names the transformer lesson as the primary reference and CNN as an acceptable secondary reference. Other lessons have not been thoroughly tested/reviewed; do not treat their existence or publication as equal endorsement.
+
+The Mamba numerical walkthrough and later motion study did not explain Mamba to this beginner. Its replacement starts with a recognisable task, demonstrates why information must survive, introduces state and selective updates, then connects these to architecture. Detailed arithmetic remains optional. Whether this revised explanation succeeds is pending user review.
+
+### Beginner opening and final synthesis
+
+Start each lesson with a familiar question and a concrete example. Introduce technical terms beside the relevant explanation or visual, not as unexplained prerequisites in the overview. End with a short “Put it together” summary that connects the learned terms, outlines the whole journey, and states the scope of the teaching example. Keep per-step takeaways. This direction was requested on 4 October 2026; implementation is not yet user-reviewed.
