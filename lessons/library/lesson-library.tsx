@@ -37,6 +37,14 @@ function Preview({ id }: { id: string }) {
             ))}
           </div>
         </>
+      ) : id === 'mamba' ? (
+        <>
+          <span className="preview-token">x₁</span>
+          <span className="preview-arrow">→</span>
+          <span className="preview-token selected">state</span>
+          <span className="preview-arrow">→</span>
+          <span className="preview-token">x₂</span>
+        </>
       ) : id === 'diffusion' ? (
         <>
           <div className="preview-pixels">

@@ -106,4 +106,23 @@ export const lessons = [
       { name: 'DDPM sampling', step: 'reverse-step' },
     ],
   },
+  {
+    id: 'mamba',
+    title: 'Inside Mamba',
+    kind: 'Model',
+    href: '/mamba',
+    steps: 5,
+    question: 'How can a model remember a clue after it passes?',
+    description:
+      'Start with a simple memory task, discover input-dependent updates, then connect the idea to the Mamba block.',
+    unit: 'One piece of memory',
+    scope: 'Scripted intuition + optional numerical walkthrough',
+    prerequisites: ['Weighted sums'],
+    concepts: [
+      { name: 'Recurrent state', step: 'state' },
+      { name: 'Selective state spaces', step: 'selection' },
+      { name: 'Causal convolution', step: 'block' },
+      { name: 'Output gating', step: 'block' },
+    ],
+  },
 ];
