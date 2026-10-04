@@ -1,4 +1,6 @@
 'use client';
+import LessonSummary from '../../components/lesson-summary';
+import LessonStep from '../../components/lesson-step';
 import ModelScale from '../../components/model-scale';
 import { transformerStepIds } from '../../lib/lesson-catalog';
 import { useLessonLink, replaceLessonStep } from '../../lib/use-lesson-link';
@@ -225,18 +227,13 @@ export default function Home() {
     </div>
   );
   const mapItem = (i: number, label = steps[i].short) => (
-    <button
+    <LessonStep
+      index={i}
+      label={label}
+      active={step === i}
+      onClick={() => navigate(i)}
       key={i}
-      aria-current={step === i ? 'step' : undefined}
-      className={'map-step ' + (step === i ? 'active' : '')}
-      onClick={() => {
-        navigate(i);
-      }}
-    >
-      <span className="step-dot" />
-      <span>{label}</span>
-      {step === i && <span className="current-dot" />}
-    </button>
+    />
   );
   return (
     <main>
@@ -321,14 +318,13 @@ export default function Home() {
               <div className="off-tag">
                 MLP dropout <span>off</span>
               </div>
-              {mapItem(11, 'Second residual addition')}
             </div>
             <div className="dropout-note">
               Inference mode <span>Dropout preserves every value.</span>
             </div>
           </details>
           <div className="flow-line" />
-          {mapItem(11, 'Final norm + output')}
+          {mapItem(11, 'Final residual + output')}
           <div className="architecture-footer">
             <span className="section-label">THIS MODEL</span>
             <div>
@@ -620,6 +616,7 @@ export default function Home() {
             <h2>{current.intuition}</h2>
             <p>{takeaways[step]}</p>
           </section>
+          {step === 11 && <LessonSummary lesson="transformer" />}
           <IntuitionCheck step={step} key={`intuition-${step}`} />
           <footer className="lesson-controls">
             <button

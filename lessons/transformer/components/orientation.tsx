@@ -1,3 +1,4 @@
+import LessonOverview from '../../../components/lesson-overview';
 export default function Orientation({
   token,
   onFinish,
@@ -6,38 +7,14 @@ export default function Orientation({
   onFinish: () => void;
 }) {
   return (
-    <section
-      className="orientation journey-welcome"
-      aria-label="How to follow along"
+    <LessonOverview
+      eyebrow="ONE TOKEN · TWELVE SMALL STEPS"
+      title="How does a language model decide what comes next?"
+      action="Follow this token"
+      onStart={onFinish}
     >
-      <span className="section-label">ONE TOKEN · TWELVE SMALL STEPS</span>
-      <h2>Follow “{token}” through a transformer.</h2>
-      <p>
-        Watch its numbers take shape, gather information from earlier words, and
-        become scores for the next token. The word stays the same; its
-        representation changes.
-      </p>
-      <div className="welcome-rhythm" aria-label="How each step works">
-        <span>
-          <b>1</b> Read the question
-        </span>
-        <span>
-          <b>2</b> Play or scrub the animation
-        </span>
-        <span>
-          <b>3</b> Take one idea with you
-        </span>
-      </div>
-      <p className="orientation-hint">
-        The detail is there when you want it. Open a question below each step to
-        explore inputs, dimensions, arithmetic or code.
-      </p>
-      <div className="orientation-actions">
-        <button className="primary" onClick={onFinish}>
-          Follow this token →
-        </button>
-        <span>You can choose another token at any time.</span>
-      </div>
-    </section>
+              <p>Follow “{token}” and see how the words around it change the information it carries. Then watch that information become scores for possible next words.</p>
+              <p>This small example makes the calculations visible. Its settings are hand-picked, so it is not a trained language model.</p>
+</LessonOverview>
   );
 }

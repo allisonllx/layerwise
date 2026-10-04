@@ -1,4 +1,7 @@
 'use client';
+import LessonSummary from '../../components/lesson-summary';
+import LessonOverview from '../../components/lesson-overview';
+import LessonStep from '../../components/lesson-step';
 import ModelScale from '../../components/model-scale';
 import { clipStepIds } from '../../lib/lesson-catalog';
 import { useLessonLink, replaceLessonStep } from '../../lib/use-lesson-link';
@@ -288,14 +291,13 @@ export default function ClipLesson() {
             <br />A shared learning signal.
           </p>
           {steps.map((s, i) => (
-            <button
+            <LessonStep
               key={s.name}
-              aria-current={step === i ? 'step' : undefined}
+              index={i}
+              label={s.name}
+              active={step === i}
               onClick={() => go(i)}
-            >
-              <span>0{i + 1}</span>
-              {s.name}
-            </button>
+            />
           ))}
           <div className="clip-outline-note">
             A CLIP-style teaching model.
@@ -305,15 +307,14 @@ export default function ClipLesson() {
           </div>
         </aside>
         <div className="clip-content">
-          <div className="clip-orientation">
-            <span className="section-label">
-              FOLLOW A PAIR · LEARN AT YOUR PACE
-            </span>
-            <p>
-              Read the question, play or scrub the calculation, then take one
-              idea to the next step. Open “Go deeper” when you want the details.
-            </p>
-          </div>
+          <LessonOverview
+            eyebrow="FOLLOW A PAIR · LEARN AT YOUR PACE"
+            title="How can a computer match a picture with a caption?"
+            action="Follow this pair"
+            onStart={() => go(0)}>
+              <p>Follow matching and mismatched picture–caption pairs to see how a model learns to compare them. Then use what it learned to choose a caption for an image.</p>
+              <p>Our tiny example starts with supplied numbers for each picture and caption, so you can inspect how the matching improves.</p>
+</LessonOverview>
           <div className="clip-step-picker">
             <label htmlFor="clip-step">Lesson step</label>
             <select
@@ -809,6 +810,7 @@ export default function ClipLesson() {
             <h2>{current.takeaway}</h2>
             <p>{current.text}</p>
           </section>
+          {step === 5 && <LessonSummary lesson="clip" />}
           <nav className="clip-continue" aria-label="CLIP lesson steps">
             <button
               className="secondary"

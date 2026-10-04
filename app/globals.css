@@ -1982,3 +1982,76 @@ fieldset.intuition-options {
     padding: 12px 8px;
   }
 }
+
+/* Give the lesson example its own breath below the model overview. */
+.orientation p.lesson-overview-example {
+  margin-top: 14px;
+}
+
+/* Shared lesson navigation: fixed number column, aligned wrapped labels. */
+.lesson-nav-step.lesson-nav-step {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 10px;
+  margin: 6px 0;
+  border-radius: 6px;
+  text-align: left;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.lesson-nav-step.lesson-nav-step[aria-current='step'] {
+  background: #1b3532;
+  color: var(--cyan);
+}
+.lesson-nav-step .lesson-nav-number {
+  flex: 0 0 2ch;
+  font: 11px/1.6 monospace;
+  font-variant-numeric: tabular-nums;
+}
+.lesson-nav-step .lesson-nav-label {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+}
+.lesson-nav-step .lesson-nav-badge {
+  margin-left: auto;
+  font: 8px/1.6 monospace;
+  opacity: 0.7;
+}
+.lesson-overview .lesson-overview-copy > p + p {
+  margin-top: 14px;
+}
+.lesson-overview .lesson-overview-copy > p {
+  max-width: 78ch;
+}
+
+main :is(.architecture, .clip-outline, .diff-outline, .m-outline) > h2 {
+  font: 400 26px/1.3 Georgia, serif;
+  margin: 18px 0;
+}
+main :is(.architecture, .clip-outline, .diff-outline, .m-outline) > p {
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.lesson-summary {
+  margin: 32px 0;
+  padding: 24px;
+  border: 1px solid #41685f;
+  border-radius: 12px;
+  background: #14251f;
+}
+.lesson-summary h2 { font: 400 26px/1.3 Georgia, serif; margin: 14px 0; }
+.lesson-summary p { font-size: 14px; line-height: 1.8; color: #c1cec8; max-width: 78ch; }
+.lesson-summary ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; list-style: none; padding: 0; margin: 24px 0; }
+.lesson-summary li { border-top: 1px solid #41685f; padding-top: 12px; font-size: 13px; line-height: 1.6; }
+.lesson-summary li > span { display: block; color: var(--cyan); font: 11px monospace; margin-bottom: 8px; }
+.lesson-summary .lesson-summary-scope { font-size: 13px; color: #92bdae; }
+@media (max-width: 760px) {
+  .lesson-summary { padding: 18px; }
+  .lesson-summary ol { grid-template-columns: 1fr; gap: 12px; }
+  .lesson-summary li > span { display: inline-block; margin: 0 12px 0 0; }
+}

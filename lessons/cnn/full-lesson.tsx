@@ -1,4 +1,7 @@
 'use client';
+import LessonSummary from '../../components/lesson-summary';
+import LessonOverview from '../../components/lesson-overview';
+import LessonStep from '../../components/lesson-step';
 import ModelScale from '../../components/model-scale';
 import { cnnStepIds } from '../../lib/lesson-catalog';
 import { useLessonLink, replaceLessonStep } from '../../lib/use-lesson-link';
@@ -80,15 +83,13 @@ export default function FullCnnLesson() {
           <h2>From pixels to probabilities.</h2>
           <p className="muted">One complete forward pass.</p>
           {steps.map((s, i) => (
-            <button
+            <LessonStep
               key={s.short}
-              className={'map-step ' + (step === i ? 'active' : '')}
-              aria-current={step === i ? 'step' : undefined}
+              index={i}
+              label={s.short}
+              active={step === i}
               onClick={() => go(i)}
-            >
-              <span className="step-dot" />
-              {s.short}
-            </button>
+            />
           ))}
           <div className="architecture-footer">
             <span className="section-label">THIS MODEL</span>
@@ -104,36 +105,14 @@ export default function FullCnnLesson() {
         </aside>
         <section className="lesson">
           {welcome && (
-            <section className="orientation journey-welcome">
-              <span className="section-label">
-                ONE IMAGE · SEVEN CONNECTED STEPS
-              </span>
-              <h2>Follow an image through a CNN.</h2>
-              <p>
-                Start with brightness values, discover local features, compress
-                each map, then combine the evidence into class scores and
-                probabilities.
-              </p>
-              <div className="welcome-rhythm">
-                <span>
-                  <b>1</b>Read the question
-                </span>
-                <span>
-                  <b>2</b>Play or scrub
-                </span>
-                <span>
-                  <b>3</b>Take one idea with you
-                </span>
-              </div>
-              <p className="orientation-hint">
-                Follow a location in the feature map. After pooling, follow its
-                contribution to the feature vector. Optional inputs, dimensions,
-                code and arithmetic stay below each step.
-              </p>
-              <button className="primary" onClick={() => go(0)}>
-                Follow this image <ArrowRight size={16} />
-              </button>
-            </section>
+            <LessonOverview
+              eyebrow="ONE IMAGE · SEVEN CONNECTED STEPS"
+              title="How can a model recognise an image?"
+              action="Follow this image"
+              onStart={() => go(0)}>
+              <p>All the model receives is a grid of pixel brightness values. Follow a small image as simple patterns become evidence for a prediction.</p>
+              <p>You’ll see how measurements from different parts of the image come together. This example uses hand-picked settings to show the process, not a trained recogniser.</p>
+</LessonOverview>
           )}
           <div className="breadcrumb">
             CNN walkthrough <span>/</span>
@@ -246,6 +225,7 @@ export default function FullCnnLesson() {
                 <h2>{current.takeaway}</h2>
                 <p>{current.idea}</p>
               </section>
+          {step === 6 && <LessonSummary lesson="cnn" />}
               {controls}
               <section className="journey-depth" key={step}>
                 <div className="depth-heading">

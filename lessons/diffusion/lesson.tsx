@@ -1,4 +1,7 @@
 'use client';
+import LessonSummary from '../../components/lesson-summary';
+import LessonOverview from '../../components/lesson-overview';
+import LessonStep from '../../components/lesson-step';
 /* eslint-disable nextjs/no-html-link-for-pages */
 import ModelScale from '../../components/model-scale';
 import { useEffect, useRef, useState } from 'react';
@@ -145,15 +148,14 @@ export default function DiffusionLesson() {
             generating.
           </p>
           {steps.map((st, i) => (
-            <button
-              key={st.id}
-              aria-current={step === i ? 'step' : undefined}
+            <LessonStep
+              key={st.name}
+              index={i}
+              label={st.name}
+              active={step === i}
               onClick={() => go(i)}
-            >
-              <span>0{i + 1}</span>
-              {st.name}
-              <small>{i < 4 ? 'TRAIN' : 'SAMPLE'}</small>
-            </button>
+              badge={i < 4 ? 'TRAIN' : 'SAMPLE'}
+            />
           ))}
           <div className="diff-model-note">
             <span className="section-label">THIS MODEL</span>
@@ -171,16 +173,14 @@ export default function DiffusionLesson() {
           </div>
         </aside>
         <div className="diff-content">
-          <div className="diff-orientation">
-            <span className="section-label">
-              DDPM · ONE MECHANISM, TWO JOURNEYS
-            </span>
-            <p>
-              During training, we know the clean image and added noise. During
-              generation, we have neither a reference image nor a target. Play
-              or scrub each step to see what changes.
-            </p>
-          </div>
+          <LessonOverview
+            eyebrow="DDPM · ONE MECHANISM, TWO JOURNEYS"
+            title="How can random speckles become an image?"
+            action="Follow this image"
+            onStart={() => go(0)}>
+              <p>First, watch a digit become harder to see as we add random speckles—called noise. Explore how a model learns to remove them, then follow it as it creates an image starting from speckles alone.</p>
+              <p>You’ll follow a small digit image while the model learns, and a separate run when it generates a new sample.</p>
+</LessonOverview>
           <div className="diff-mobile-step">
             <label htmlFor="diff-step">Lesson step</label>
             <select
@@ -710,7 +710,7 @@ export default function DiffusionLesson() {
                     onSelect={setPixel}
                     caption={
                       done
-                        ? 'An imperfect result from this small model'
+                        ? 'Sampling complete · not a guarantee of a recognisable digit'
                         : 'Play or scrub to follow its evolution'
                     }
                   />
@@ -734,6 +734,12 @@ export default function DiffusionLesson() {
                   All three runs use the same weights and sampler. The seed
                   changes the random draws. Samples are recorded model outputs,
                   not a crossfade from noise into a stored clean digit.
+                </p>
+                <p className="diff-caption">
+                  No specific digit is requested. Finishing all 100 steps
+                  doesn’t guarantee a recognisable result. A larger model,
+                  more training and higher-resolution training images could
+                  improve sample quality.
                 </p>
               </div>
             )}
@@ -778,6 +784,7 @@ export default function DiffusionLesson() {
             <h2>{current.takeaway}</h2>
             <p>{current.text}</p>
           </section>
+          {step === 5 && <LessonSummary lesson="diffusion" />}
           <nav className="diff-next" aria-label="Diffusion lesson steps">
             <button
               className="secondary"
