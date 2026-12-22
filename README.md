@@ -4,6 +4,8 @@
 
 Layerwise is an interactive guide to neural networks and the systems that run them. Explore a model one step at a time or experiment with a workload to see how scheduling, memory and hardware affect the time it takes to get a reply.
 
+[Open Layerwise](https://learn-layerwise.vercel.app/) · [Models and methods](https://learn-layerwise.vercel.app/#models) · [Inference systems](https://learn-layerwise.vercel.app/#systems)
+
 ## Explore inference systems
 
 Choose **Inference systems** in the local library to follow one request through generation, scheduling, GPU execution and memory management. The [review guide](docs/inference/README.md) includes all nine lessons, example experiments, source links, screenshots, assumptions and test commands.
