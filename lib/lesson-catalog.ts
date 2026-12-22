@@ -47,6 +47,22 @@ export const cnnChapterIds = [
   'compare',
   'recap',
 ];
+export const diffusionChapterIds = [
+  'first-look',
+  'overview',
+  'noise-schedule',
+  'one-pixel',
+  'your-guess',
+  'unet',
+  'noise-prediction',
+  'training',
+  'clean-estimate',
+  'fresh-noise',
+  'reverse-step',
+  'generation',
+  'seeds',
+  'recap',
+] as const;
 export const clipStepIds = [
   'first-guess',
   'encoders',
@@ -123,10 +139,10 @@ export const lessons = [
     title: 'Inside Diffusion',
     kind: 'Method',
     href: '/diffusion',
-    steps: 6,
+    steps: diffusionChapterIds.length,
     question: 'How can noise become a handwritten digit?',
     description:
-      'Follow a pixel through noise prediction, a small U-Net and repeated denoising with trained weights.',
+      'Guess which digit a person wrote, then watch a trained U-Net turn random speckles into a new image.',
     unit: 'One pixel in an 8 × 8 digit',
     scope: 'Recorded training + generation · trained toy model',
     prerequisites: ['Weighted sums', 'Convolution'],

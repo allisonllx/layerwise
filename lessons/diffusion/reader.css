@@ -1,0 +1,602 @@
+/* Two digit cards share the same scale and brightness range. */
+.lesson-reader .diff-desk {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 6%;
+  padding: 15% 6%;
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 22px 22px;
+  background-color: color-mix(in srgb, var(--pale) 34%, var(--paper));
+  border: 1px solid var(--edge);
+  border-radius: 24px;
+}
+.lesson-reader .diff-desk button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+  padding: 7%;
+  gap: 14px;
+  background: var(--paper);
+  font:
+    italic clamp(15px, 1.75vw, 23px) Georgia,
+    serif;
+  box-shadow:
+    1px 4px 8px #47290c18,
+    0 12px 25px #593b1d10;
+  transform: rotate(-6deg);
+  border-radius: 5px;
+}
+.lesson-reader .diff-desk button + button {
+  transform: rotate(5deg) translateY(6%);
+}
+.lesson-reader .diff-desk button::before {
+  content: '';
+  width: 42%;
+  height: 12%;
+  position: absolute;
+  left: 29%;
+  top: -6%;
+  background: color-mix(in srgb, var(--alt) 55%, transparent);
+  transform: rotate(-4deg);
+}
+.lesson-reader .diff-desk button + button::before {
+  background: color-mix(in srgb, var(--color) 38%, transparent);
+  transform: rotate(5deg);
+}
+.lesson-reader .diff-desk button[aria-pressed='true'],
+.lesson-reader .diff-first .matchlist [aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--pale);
+}
+.lesson-reader .diff-desk .diff-pixel-grid {
+  gap: 1px;
+  background: var(--ink);
+  padding: 0;
+}
+.lesson-reader .diff-first .note {
+  margin-top: 14px;
+}
+.lesson-reader.playbook .diff-desk {
+  background-color: var(--pale);
+  border: 2px solid var(--ink);
+  box-shadow: var(--shadow);
+}
+.lesson-reader.playbook .diff-desk button {
+  font: 700 clamp(14px, 1.5vw, 20px) var(--font);
+  border-radius: 11px;
+  border: 2px solid var(--ink);
+  box-shadow: var(--shadow);
+}
+.lesson-reader .diff-lab {
+  --positive: #cf522a;
+  --negative: #298078;
+  --zero: #f2ebdd;
+  display: grid;
+  grid-template-columns: 100%;
+  gap: 18px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.lesson-reader.playbook .diff-lab {
+  --positive: #3276d8;
+  --negative: #de832c;
+  --zero: #ebeff3;
+}
+.lesson-reader .diff-lab .row {
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.lesson-reader .diff-lab svg:not(.df-plot) {
+  color: var(--accent);
+  width: 19px;
+}
+.lesson-reader .diff-lab button svg {
+  color: inherit;
+}
+.lesson-reader .diff-lab .diff-pixels figcaption {
+  margin: 0 0 9px;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: center;
+  color: var(--ink);
+}
+.lesson-reader .diff-lab .diff-pixel-grid {
+  padding: 3px;
+  gap: 1px;
+  border-radius: 7px;
+  background: var(--line);
+  border: 0;
+}
+.lesson-reader .panel .diff-lab .diff-pixel-grid button {
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: none;
+  transform: none;
+  aspect-ratio: 1;
+}
+:is(.diff-inspector, .lesson-reader .diff-lab)
+  .diff-pixel-grid
+  button:is(.selected, :hover, :focus-visible) {
+  outline: 2px solid var(--color);
+  outline-offset: 0;
+  box-shadow: inset 0 0 0 2px white;
+  z-index: 1;
+}
+.lesson-reader .diff-lab input[type='range'] {
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+  accent-color: var(--accent);
+}
+.lesson-reader .df-inputs,
+.lesson-reader .df-inputs label {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.lesson-reader .df-inputs {
+  justify-content: space-between;
+}
+.lesson-reader .diff-lab select {
+  min-height: 36px;
+  padding-block: 5px;
+}
+.lesson-reader .df-pair,
+.lesson-reader .df-trio,
+.lesson-reader .df-route {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 16px;
+}
+.lesson-reader .df-pair > svg {
+  margin-top: 27px;
+}
+.lesson-reader .df-trio,
+.lesson-reader .df-route {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.lesson-reader .df-route {
+  gap: 28px;
+}
+.lesson-reader .df-route > div {
+  position: relative;
+}
+.lesson-reader .df-route svg {
+  position: absolute;
+  top: 55%;
+  right: -23px;
+}
+.lesson-reader .df-io,
+.lesson-reader .df-end {
+  width: min(100%, 315px);
+  margin: auto;
+}
+.lesson-reader .df-solo {
+  width: min(100%, 246px);
+  margin: auto;
+}
+.lesson-reader .df-key,
+.diff-inspector .df-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--muted);
+  font-weight: 550;
+  font-size: 12px;
+}
+.df-key i {
+  width: 48px;
+  height: 9px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--negative), var(--zero));
+}
+.df-key i + i {
+  background: linear-gradient(to right, var(--zero), var(--positive));
+}
+.lesson-reader .df-callout {
+  padding: 15px 18px;
+  background: var(--pale);
+  border-radius: 12px;
+  line-height: 1.5;
+  display: grid;
+  gap: 7px;
+}
+.lesson-reader .df-callout p {
+  margin: 0;
+}
+.lesson-reader .df-callout b {
+  color: var(--accent);
+}
+.lesson-reader .df-callout button {
+  margin-top: 4px;
+  background: var(--paper);
+}
+.lesson-reader .df-line {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 6px;
+}
+.lesson-reader .df-line b {
+  text-align: right;
+}
+.lesson-reader .df-sum {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+  margin-top: 3px;
+}
+.lesson-reader .df-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+.lesson-reader .df-slider {
+  display: grid;
+  gap: 5px;
+}
+.lesson-reader .df-unet {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 105px);
+  position: relative;
+  row-gap: 23px;
+  justify-items: center;
+}
+.lesson-reader .diff-lab .df-unet > svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+.lesson-reader .df-unet .df-skip {
+  stroke: var(--accent);
+  stroke-dasharray: 4 2;
+}
+.lesson-reader .panel .df-unet button {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  width: min(78%, 108px);
+  padding: 5px 1px;
+  background: var(--paper);
+  font-size: 12px;
+  line-height: 1.1;
+}
+.lesson-reader .panel .df-unet button[aria-pressed='true'] {
+  background: var(--pale);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.lesson-reader .panel .df-unet button:hover {
+  border-color: var(--accent);
+}
+.lesson-reader .df-unet .diff-pixels {
+  width: min(82%, 61px);
+}
+.lesson-reader .df-unet .diff-pixel-grid {
+  padding: 1px;
+  gap: 0;
+  border-radius: 3px;
+}
+.lesson-reader .df-unet .df-stage-1 .diff-pixels,
+.lesson-reader .df-unet .df-stage-2 .diff-pixels {
+  width: min(56%, 42px);
+}
+.df-stage-1 {
+  grid-area: 2/1;
+}
+.df-stage-2 {
+  grid-area: 2/2;
+}
+.df-stage-3 {
+  grid-area: 2/3;
+}
+.df-stage-4 {
+  grid-area: 1/2;
+}
+.df-stage-5 {
+  grid-area: 1/3;
+}
+.lesson-reader .df-loop,
+.lesson-reader .df-controls,
+.lesson-reader .df-film {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: center;
+}
+.lesson-reader .df-loop {
+  font-weight: 650;
+  font-size: 14px;
+}
+.lesson-reader .df-loop svg {
+  flex-shrink: 0;
+}
+.lesson-reader .df-plot {
+  display: block;
+  width: 100%;
+  font:
+    11px dm-sans,
+    sans-serif;
+  fill: var(--muted);
+}
+.lesson-reader .panel .df-controls button {
+  padding: 7px 11px;
+  min-height: 38px;
+}
+.lesson-reader .panel .df-controls button.action {
+  min-width: 98px;
+}
+.lesson-reader .panel .df-film button {
+  flex: 1;
+  min-height: 34px;
+  padding: 5px 2px;
+}
+.lesson-reader .panel .df-film button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--pale);
+  border-color: var(--accent);
+}
+.lesson-reader .df-phases .segments {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.lesson-reader .df-recap {
+  display: grid;
+  gap: 7px;
+}
+.lesson-reader .df-recap strong {
+  display: block;
+  margin: 5px 0 8px;
+}
+.lesson-reader .df-recap button {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+}
+.lesson-reader .df-recap button span {
+  color: var(--accent);
+}
+.lesson-reader .df-recap svg {
+  margin-left: auto;
+}
+@media (max-width: 620px) {
+  .lesson-reader .diff-lab {
+    gap: 14px;
+    font-size: 14px;
+  }
+  .lesson-reader .df-pair {
+    gap: 8px;
+  }
+  .lesson-reader .df-trio {
+    gap: 5px;
+  }
+  .lesson-reader .diff-lab .diff-pixels figcaption {
+    font-size: 12px;
+  }
+  .lesson-reader .df-route {
+    gap: 16px;
+  }
+  .lesson-reader .diff-lab .df-route svg {
+    right: -15px;
+    width: 14px;
+  }
+  .lesson-reader .df-callout {
+    padding: 12px;
+  }
+  .lesson-reader .df-controls,
+  .lesson-reader .df-film,
+  .lesson-reader .df-inputs label,
+  .lesson-reader .df-loop {
+    gap: 5px;
+  }
+  .lesson-reader .panel .df-controls button {
+    padding: 5px 7px;
+  }
+  .lesson-reader .panel .df-controls button.action {
+    min-width: 85px;
+  }
+  .lesson-reader .df-loop {
+    font-size: 12px;
+  }
+  .lesson-reader .df-inputs select {
+    padding-left: 7px;
+  }
+  .lesson-reader .panel .df-unet button {
+    font-size: 11px;
+  }
+  .lesson-reader .panel .df-recap button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .lesson-reader .diff-lab .df-inputs {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .lesson-reader .diff-lab .diff-pixel-grid {
+    padding: 2px;
+  }
+}
+
+.diff-inspector .diff-content {
+  min-width: 0;
+}
+.diff-inspector .diff-content h1 {
+  margin: 10px 0;
+  scroll-margin-top: 100px;
+}
+.diff-inspector .diff-content .diff-watch {
+  font-size: 16px;
+  line-height: 1.5;
+}
+.diff-inspector .diff-controls {
+  margin: 20px 0;
+}
+.diff-inspector .diff-controls label {
+  gap: 7px;
+}
+.diff-inspector .diff-controls fieldset {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.diff-inspector .diff-controls legend {
+  margin-bottom: 7px;
+}
+.diff-inspector .diff-controls fieldset button {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+.diff-inspector .diff-lesson select {
+  background-color: var(--paper);
+  font-size: 14px;
+  border-radius: 8px;
+  max-width: 100%;
+}
+.diff-inspector .diff-controls [aria-pressed='true'] {
+  background: var(--pale);
+  border-color: var(--accent);
+}
+.diff-inspector
+  .diff-lesson
+  :is(
+    .diff-caption,
+    .diff-controls,
+    .diff-phase-row span,
+    .diff-pixel-note,
+    .diff-training-loop > span,
+    .diff-pixels figcaption,
+    .diff-pixels > p,
+    .diff-playback p,
+    .diff-signal-bars span,
+    .diff-unet-map-heading p,
+    .diff-unet-change,
+    .diff-unet-inspect p,
+    .diff-unet-inspect label,
+    .diff-details p,
+    .diff-result,
+    .diff-details pre,
+    .diff-unet-map-legend
+  ) {
+  font:
+    400 14px/1.5 dm-sans,
+    sans-serif;
+}
+.diff-inspector .diff-lesson .diff-details pre {
+  font-family: monospace;
+}
+.diff-inspector .diff-lesson .diff-pixels figcaption {
+  font-weight: 650;
+  margin-bottom: 8px;
+}
+.diff-inspector .diff-lesson .diff-filmstrip figcaption {
+  font-size: 12px;
+}
+.diff-inspector .diff-lesson .diff-caption {
+  margin-top: 14px;
+}
+.diff-inspector .df-key {
+  margin: 0 0 18px;
+}
+.diff-inspector .diff-playback {
+  padding: 17px 23px;
+}
+.diff-inspector .diff-playback p {
+  margin-top: 10px;
+}
+.diff-inspector .diff-result {
+  font-weight: 650;
+}
+.diff-inspector .diff-equation {
+  font:
+    600 clamp(14px, 1.2vw, 17px)/1.45 dm-sans,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.diff-inspector .diff-lesson .diff-unet-stack-button {
+  background: transparent;
+  border: 0;
+}
+.diff-inspector .diff-lesson .diff-pixel-grid > button {
+  border-radius: 2px;
+  box-shadow: none;
+  border: 0;
+}
+.diff-inspector .diff-lesson .diff-takeaway h2,
+.diff-inspector .diff-lesson .diff-deeper,
+.diff-inspector .diff-lesson h3 {
+  font-family: var(--title-font);
+  font-weight: var(--title-weight);
+}
+.diff-inspector .diff-signal-bars span:nth-child(2) i {
+  background: var(--negative);
+}
+@media (max-width: 600px) {
+  .diff-inspector .diff-controls {
+    gap: 12px;
+  }
+  .diff-inspector .diff-lesson .diff-panel {
+    padding: 16px 12px;
+  }
+  .diff-inspector .diff-playback {
+    padding: 12px;
+  }
+  .diff-inspector .diff-playback > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .diff-inspector .diff-playback input {
+    grid-row: 1;
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  .diff-inspector .diff-playback .secondary {
+    width: auto;
+  }
+  .diff-inspector .diff-lesson .diff-filmstrip figcaption {
+    font-size: 10px;
+  }
+  .diff-inspector .diff-chart-readout {
+    gap: 15px;
+    flex-wrap: wrap;
+  }
+  .diff-inspector .diff-equation {
+    padding: 12px 9px;
+    gap: 6px;
+  }
+  .diff-inspector .diff-lesson .diff-pixels figcaption {
+    font-size: 12px;
+  }
+  .diff-inspector .diff-next {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .diff-inspector .diff-lesson .diff-pixel-grid {
+    gap: 1px;
+    padding: 2px;
+  }
+}
+.lesson-reader .panel .diff-lab button.action svg {
+  color: inherit;
+}
+.lesson-reader .panel .diff-lab .df-unet button[aria-pressed='true'] {
+  outline: 1px solid var(--accent);
+}

@@ -1,5 +1,8 @@
+import '../../components/lesson-reader.css';
+import '../../components/calculations.css';
 import '../../lessons/diffusion/styles.css';
-import DiffusionLesson from '../../lessons/diffusion/lesson';
+import '../../lessons/diffusion/reader.css';
+import DiffusionLesson from '../../lessons/diffusion/reader';
 export const metadata = {
   title: 'Layerwise — Inside Diffusion',
   description:

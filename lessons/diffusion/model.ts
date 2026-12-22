@@ -1,6 +1,9 @@
 import recording from './recording.json';
 export const data = recording;
 export const timeOptions = [10, 40, 80] as const;
+// Representative channels with visible detail across all recorded examples.
+// Shrink and Enlarge keep their input channel. Joined channel 40 is skip channel 8.
+export const previewChannels = [8, 8, 14, 14, 40, 4];
 export type NoiseTime = (typeof timeOptions)[number];
 export const steps = [
   {
@@ -25,7 +28,7 @@ export const steps = [
     name: 'Measure the error',
     id: 'noise-prediction',
     question: 'What should the U-Net learn to predict?',
-    cue: 'Compare the predicted noise with the noise we deliberately added—not with a digit label.',
+    cue: 'Choose a pixel and compare the noise we saved with the network’s guess.',
     takeaway: 'The sampled noise is the target.',
     text: 'The loss averages squared prediction errors over all pixels and examples in a training batch. A digit label is never supplied to this unconditional model.',
     code: 'predicted_noise = unet(noisy, t)\nloss = mean((predicted_noise - epsilon) ** 2)\n# The target is epsilon, not the clean image or its label.',
@@ -36,16 +39,16 @@ export const steps = [
     question: 'What changes while the model learns?',
     cue: 'Weights change across optimizer updates. Timesteps are resampled inside each training batch.',
     takeaway: 'Training updates and diffusion timesteps are different.',
-    text: 'An optimizer update learns from a batch of noisy examples. A diffusion timestep specifies a noise level. This recorded run trained one network across many noise levels, rather than training a separate network for each step.',
+    text: 'Each update adjusts the same network using a batch of 128 pictures. The pictures in that batch can have different noise levels.',
     code: 'for update in range(4000):\n    clean = sample_training_batch(128)\n    t, epsilon = sample_timesteps_and_noise()\n    loss = noise_prediction_loss(clean, t, epsilon)\n    loss.backward()\n    adam.step()\n    adam.zero_grad()',
   },
   {
     name: 'Take a reverse step',
     id: 'reverse-step',
-    question: 'How does one noise prediction move a sample forward?',
+    question: 'How do we go down one noise level?',
     cue: 'Use the predicted noise to estimate the clean image, form a reverse-step mean, then add the scheduled randomness.',
-    takeaway: 'One prediction informs one sampling step.',
-    text: 'The denoiser predicts noise; the sampler calculates the next image. This DDPM sampler uses a clipped clean estimate and a posterior variance. At the last step, no fresh noise is added.',
+    takeaway: 'The sampler takes us down one noise level.',
+    text: 'The U-Net guesses the noise. The DDPM sampler uses that guess to estimate the clean picture and take one step toward it. On the last step it leaves out the random change.',
     code: 'noise_hat = unet(x_t, t)\nclean_hat = clip((x_t - sqrt(1-a_bar[t])*noise_hat)\n                 / sqrt(a_bar[t]), -1, 1)\nmean = c1[t]*clean_hat + c2[t]*x_t\nx_previous = mean + sqrt(variance[t])*z\n# z = 0 at t = 1; weights stay fixed',
   },
   {
@@ -54,7 +57,7 @@ export const steps = [
     question: 'Can the same network make a new sample?',
     cue: 'Start from fresh Gaussian noise and reuse the trained U-Net at every reverse step.',
     takeaway: 'Generation starts without a reference image.',
-    text: 'The selected seed controls the initial noise and later random draws. This is a recorded 100-step sampling run, not a reversal of one of the training images. The tiny model produces imperfect digit-like samples.',
+    text: 'The selected seed controls the initial noise and later random draws. These 100 frames show one recorded run. Try another seed and see which shapes come out more clearly.',
     code: 'x = gaussian_noise(seed)\nfor t in reversed(range(1, 101)):\n    x = ddpm_step(x, unet(x, t), t)\n# No target, loss, gradient or weight update during sampling.',
   },
 ];
@@ -67,6 +70,13 @@ export function noisyImage(example: number, t: number) {
 export function errors(example: number, t: number) {
   const e = data.examples[example];
   return e.noise.map((x, i) => (e.predictions[t - 1][i] - x) ** 2);
+}
+export function cleanEstimate(noisy: number[], noise: number[], t: number) {
+  const signal = Math.sqrt(data.alphaBar[t]);
+  const strength = Math.sqrt(1 - data.alphaBar[t]);
+  return noisy.map((v, i) =>
+    Math.max(-1, Math.min(1, (v - strength * noise[i]) / signal)),
+  );
 }
 export function average(xs: number[]) {
   return xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -114,7 +124,7 @@ export const unetStages = [
     side: 4,
     channels: 16,
     detail:
-      'Average each 2 × 2 window. The spatial dimensions halve; the 16 channels remain.',
+      'Average each 2 × 2 window. Each map shrinks to 4 × 4. We still have 16 maps.',
   },
   {
     name: 'Bottleneck',
@@ -138,7 +148,7 @@ export const unetStages = [
     side: 8,
     channels: 48,
     detail:
-      'Concatenate 32 upsampled channels with the 16 encoder channels. Channels 0–31 come from the bottleneck path; 32–47 come from the skip. This is not addition.',
+      'Concatenate 32 upsampled channels with the 16 encoder channels. Channels 0–31 come from the bottleneck path; 32–47 come from the skip. Each map keeps its own values.',
   },
   {
     name: 'Decode',

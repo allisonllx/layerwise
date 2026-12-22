@@ -1,6 +1,6 @@
 'use client';
 import LessonSummary from '../../components/lesson-summary';
-import LessonOverview from '../../components/lesson-overview';
+import type { Experiment } from './experiments';
 import LessonStep from '../../components/lesson-step';
 /* eslint-disable nextjs/no-html-link-for-pages */
 import ModelScale from '../../components/model-scale';
@@ -8,17 +8,18 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  Layers3,
+  Calculator,
+  X,
   Pause,
   Play,
   RotateCcw,
 } from 'lucide-react';
-import LessonSwitcher from '../../components/lesson-switcher';
-import { replaceLessonStep, useLessonLink } from '../../lib/use-lesson-link';
 import PixelGrid from './pixel-grid';
 import UnetOverview from './unet-overview';
 import {
   data,
+  cleanEstimate,
+  previewChannels,
   steps,
   timeOptions,
   type NoiseTime,
@@ -28,19 +29,35 @@ import {
   reverseTerms,
   unetStages,
 } from './model';
-const stepIds = steps.map((s) => s.id);
+
 const fmt = (n: number) => n.toFixed(3);
-export default function DiffusionLesson() {
-  const [step, setStep] = useState(0),
-    [example, setExample] = useState(1),
-    [noiseTime, setNoiseTime] = useState<NoiseTime>(40);
-  const [progress, setProgress] = useState(0),
+export default function Calculations({
+  initial,
+  initialStep,
+  close,
+}: {
+  initial: Experiment;
+  initialStep: number;
+  close: () => void;
+}) {
+  const [step, setStep] = useState(initialStep),
+    [example, setExample] = useState(initial.example),
+    [noiseTime, setNoiseTime] = useState<NoiseTime>(initial.time);
+  const [progress, setProgress] = useState(
+      [
+        1,
+        (initial.stage / 6) * 0.85 + 0.001,
+        0,
+        initial.update / (data.history.length - 1),
+        initial.phase / 4,
+        initial.frame / 100,
+      ][initialStep],
+    ),
     [playing, setPlaying] = useState(false),
-    [pixel, setPixel] = useState(27);
-  const [channel, setChannel] = useState(0),
-    [sample, setSample] = useState(0),
-    [reverseTime, setReverseTime] = useState(40);
-  const [answer, setAnswer] = useState<number | null>(null);
+    [pixel, setPixel] = useState(initial.pixel);
+  const [channel, setChannel] = useState(previewChannels[initial.stage]),
+    [sample, setSample] = useState(initial.sample),
+    [reverseTime, setReverseTime] = useState(initial.reverse);
   const heading = useRef<HTMLHeadingElement>(null),
     canvas = useRef<HTMLElement>(null);
   const current = steps[step],
@@ -55,7 +72,7 @@ export default function DiffusionLesson() {
   const safeChannel = Math.min(channel, node.channels - 1),
     feature = e.traces[noiseTime][stage][safeChannel];
   const s = data.samples[sample],
-    frame = Math.min(100, Math.floor(progress * 100));
+    frame = Math.min(100, Math.floor(progress * 100 + 1e-8));
   const inspectedTime =
     step === 5 ? Math.max(1, Math.min(100, 101 - frame)) : reverseTime;
   const terms = reverseTerms(sample, inspectedTime, pixel),
@@ -65,17 +82,10 @@ export default function DiffusionLesson() {
     Math.floor(progress * (data.history.length - 1)),
   );
   const lossPoint = data.history[learnedPoint];
-  const forecast = s.frames[reverseIndex].map((x, i) =>
-    Math.max(
-      -1,
-      Math.min(
-        1,
-        (x -
-          Math.sqrt(1 - data.alphaBar[reverseTime]) *
-            s.predictions[reverseIndex][i]) /
-          Math.sqrt(data.alphaBar[reverseTime]),
-      ),
-    ),
+  const forecast = cleanEstimate(
+    s.frames[reverseIndex],
+    s.predictions[reverseIndex],
+    reverseTime,
   );
   useEffect(() => {
     if (!playing || done) return;
@@ -107,14 +117,13 @@ export default function DiffusionLesson() {
     setStep(next);
     setPlaying(false);
     setProgress(0);
-    setAnswer(null);
-    replaceLessonStep(stepIds, next);
+    setChannel(previewChannels[0]);
     requestAnimationFrame(() => {
       heading.current?.focus({ preventScroll: true });
       heading.current?.scrollIntoView({ block: 'start' });
     });
   }
-  useLessonLink(stepIds, go);
+
   function seek(p: number) {
     setProgress(p);
     setPlaying(false);
@@ -127,84 +136,63 @@ export default function DiffusionLesson() {
   );
   return (
     <main className="diff-lesson">
-      <header className="topbar">
-        <a href="/" className="brand">
-          <Layers3 size={23} />
-          layerwise<span className="prototype-label">EXPLORER</span>
-        </a>
-        <span className="lesson-title">04 / Inside Diffusion</span>
-        <LessonSwitcher />
+      <header className="calculation-header">
+        <strong>
+          <Calculator size={20} /> Diffusion calculations
+        </strong>
+        <button
+          className="calc-close"
+          aria-label="Close calculations"
+          onClick={close}
+        >
+          <X size={19} />
+        </button>
       </header>
-      <div className="diff-layout">
-        <aside className="diff-outline">
-          <span className="section-label">THE DIFFUSION JOURNEY</span>
-          <h2>
-            Learn to denoise.
-            <br />
-            Start from noise.
-          </h2>
-          <p>
-            A digit, a small U-Net, and the difference between learning and
-            generating.
-          </p>
-          {steps.map((st, i) => (
-            <LessonStep
-              key={st.name}
-              index={i}
-              label={st.name}
-              active={step === i}
-              onClick={() => go(i)}
-              badge={i < 4 ? 'TRAIN' : 'SAMPLE'}
-            />
+      <div className="workspace">
+        <nav className="calc-index" aria-label="Calculation steps">
+          {['Training', 'Generation'].map((label, group) => (
+            <div key={label}>
+              <h2>{label}</h2>
+              {steps.map((st, i) =>
+                i < 4 === (group === 0) ? (
+                  <LessonStep
+                    key={st.id}
+                    index={i}
+                    label={st.name}
+                    active={step === i}
+                    onClick={() => go(i)}
+                  />
+                ) : null,
+              )}
+            </div>
           ))}
-          <div className="diff-model-note">
-            <span className="section-label">THIS MODEL</span>
-            <p>
-              8 × 8 handwritten digits
-              <br />
-              {data.meta.parameters.toLocaleString('en-US')} trained parameters
-              <br />
-              100 diffusion timesteps
-            </p>
-            <p>
-              Recorded model calculations. Playback does not retrain the
-              network.
-            </p>
-          </div>
-        </aside>
-        <div className="diff-content">
-          <LessonOverview
-            eyebrow="DDPM · ONE MECHANISM, TWO JOURNEYS"
-            title="How can random speckles become an image?"
-            action="Follow this image"
-            onStart={() => go(0)}>
-              <p>First, watch a digit become harder to see as we add random speckles—called noise. Explore how a model learns to remove them, then follow it as it creates an image starting from speckles alone.</p>
-              <p>You’ll follow a small digit image while the model learns, and a separate run when it generates a new sample.</p>
-</LessonOverview>
-          <div className="diff-mobile-step">
-            <label htmlFor="diff-step">Lesson step</label>
+          <p>
+            Recorded calculations from a network with 25,777 learned parameters.
+          </p>
+        </nav>
+        <div className="lesson diff-content">
+          <label className="calc-picker">
+            Calculation
             <select
-              id="diff-step"
+              aria-label="Jump to calculation"
               value={step}
-              onChange={(ev) => go(Number(ev.target.value))}
+              onChange={(ev) => go(+ev.target.value)}
             >
               {steps.map((st, i) => (
-                <option key={st.id} value={i}>
+                <option value={i} key={st.id}>
                   {i + 1}. {st.name}
                 </option>
               ))}
             </select>
-          </div>
+          </label>
           <span className="section-label">
             {step < 4 ? 'TRAINING' : 'GENERATION · FIXED WEIGHTS'} · STEP{' '}
             {step + 1} OF 6
           </span>
-          <h1 ref={heading} tabIndex={-1}>
+          <h1 className="lesson-heading" ref={heading} tabIndex={-1}>
             {current.question}
           </h1>
-          <p className="diff-watch">
-            <b>Watch for:</b> {current.cue}
-          </p>
+          <p className="diff-watch">{current.cue}</p>
           <div className="diff-controls">
             {step < 3 ? (
               <>
@@ -284,7 +272,7 @@ export default function DiffusionLesson() {
             )}
           </div>
           <section
-            className="diff-canvas"
+            className="diff-canvas canvas"
             ref={canvas}
             aria-label={current.name}
           >
@@ -305,7 +293,7 @@ export default function DiffusionLesson() {
                       selected={pixel}
                       onSelect={setPixel}
                       tone="signed"
-                      caption="Gaussian values, not a digit"
+                      caption="One random value per pixel"
                     />
                     <PixelGrid
                       title={`Noisy input · x${t}`}
@@ -346,9 +334,9 @@ export default function DiffusionLesson() {
                     <b>= {fmt(xt[pixel])}</b>
                   </div>
                   <p className="diff-caption">
-                    These bars are mixing coefficients, not probabilities. The
-                    slider uses the same sampled noise to compare noise levels;
-                    it is not a recorded forward Markov chain.
+                    The bars show how much each term contributes to the mix.
+                    Dragging the slider changes the weights while keeping the
+                    same random numbers.
                   </p>
                 </div>
               </>
@@ -372,7 +360,7 @@ export default function DiffusionLesson() {
                   overview={progress >= 0.85}
                   trace={e.traces[noiseTime]}
                   onSelect={(i) => {
-                    setChannel(0);
+                    setChannel(previewChannels[i]);
                     seek((i / 6) * 0.85 + 0.001);
                   }}
                 />
@@ -436,7 +424,7 @@ export default function DiffusionLesson() {
                           title="Predicted noise · 1 × 8 × 8"
                           values={prediction}
                           tone="signed"
-                          caption="Not a clean image yet"
+                          caption="One guess per pixel"
                         />
                       </div>
                     )}
@@ -444,7 +432,7 @@ export default function DiffusionLesson() {
                 </div>
                 <p className="diff-caption">
                   All shapes omit the batch axis and use channels × height ×
-                  width. Mint / purple show positive / negative activations.
+                  width. The color key shows the sign of each activation.
                   Feature channels do not correspond to individual pixels or
                   classes.
                 </p>
@@ -475,7 +463,7 @@ export default function DiffusionLesson() {
                     onSelect={setPixel}
                     caption={
                       progress >= 0.4
-                        ? 'Gold marks larger errors'
+                        ? 'Darker squares show larger errors'
                         : 'Play to reveal the errors'
                     }
                   />
@@ -535,8 +523,20 @@ export default function DiffusionLesson() {
                     viewBox="0 0 600 220"
                     aria-label={`Recorded held-out noise prediction loss: ${data.history[0].loss.toFixed(3)} initially, ${lossPoint.loss.toFixed(3)} after ${lossPoint.step} updates`}
                   >
-                    <line x1="45" y1="185" x2="570" y2="185" stroke="#34434d" />
-                    <line x1="45" y1="20" x2="45" y2="185" stroke="#34434d" />
+                    <line
+                      x1="45"
+                      y1="185"
+                      x2="570"
+                      y2="185"
+                      stroke="var(--line)"
+                    />
+                    <line
+                      x1="45"
+                      y1="20"
+                      x2="45"
+                      y2="185"
+                      stroke="var(--line)"
+                    />
                     <text x="5" y="28">
                       1.1
                     </text>
@@ -558,7 +558,7 @@ export default function DiffusionLesson() {
                         )
                         .join(' ')}
                       fill="none"
-                      stroke="#7cdbcf"
+                      stroke="var(--accent)"
                       strokeWidth="3"
                     />
                     {data.history.slice(0, learnedPoint + 1).map((pt) => (
@@ -567,7 +567,7 @@ export default function DiffusionLesson() {
                         cx={45 + (pt.step / 4000) * 525}
                         cy={185 - (pt.loss / 1.1) * 160}
                         r="3"
-                        fill="#7cdbcf"
+                        fill="var(--accent)"
                       />
                     ))}
                   </svg>
@@ -583,10 +583,9 @@ export default function DiffusionLesson() {
                 </div>
                 <p className="diff-caption">
                   Every point evaluates the same 297 held-out digits with fixed
-                  timesteps and noise. The curve is recorded from the real
-                  training run; scrubbing reveals measurements, not live
-                  training. Lower noise-prediction error alone is not a full
-                  measure of generation quality.
+                  timesteps and noise. Dragging the slider replays the training
+                  measurements. To judge the images themselves, try the three
+                  recorded runs.
                 </p>
               </div>
             )}
@@ -731,16 +730,26 @@ export default function DiffusionLesson() {
                   ))}
                 </div>
                 <p className="diff-caption">
-                  All three runs use the same weights and sampler. The seed
-                  changes the random draws. Samples are recorded model outputs,
-                  not a crossfade from noise into a stored clean digit.
+                  All three runs use the same weights and sampler. Changing the
+                  seed changes the starting noise and each random draw along the
+                  way.
                 </p>
                 <p className="diff-caption">
                   No specific digit is requested. Finishing all 100 steps
-                  doesn’t guarantee a recognisable result. A larger model,
-                  more training and higher-resolution training images could
-                  improve sample quality.
+                  doesn’t guarantee a recognisable result. A larger model, more
+                  training and higher-resolution training images could improve
+                  sample quality.
                 </p>
+              </div>
+            )}
+            {(step === 0 ||
+              step === 1 ||
+              step === 2 ||
+              (step === 4 && progress < 0.25)) && (
+              <div className="df-key">
+                Negative
+                <i />0<i />
+                Positive
               </div>
             )}
             <div className="diff-playback">
@@ -826,9 +835,9 @@ export default function DiffusionLesson() {
             <p>
               Image brightness is displayed on a fixed −1…1 scale, clipping
               out-of-range values for display only. Signed noise/activation
-              colors saturate at ±3 (mint positive, purple negative);
-              squared-error colors saturate at 4. Arithmetic uses stored values,
-              not their display colors. Values are rounded on screen.
+              colors saturate at ±3. Squared-error colors saturate at 4.
+              Arithmetic uses stored values, not their display colors. Values
+              are rounded on screen.
             </p>
             <p>
               <a
@@ -848,38 +857,40 @@ export default function DiffusionLesson() {
               </a>
             </p>
           </details>
-          <details className="diff-details">
-            <summary>How was the selected pixel calculated?</summary>
-            {step < 4 ? (
-              <>
-                <p>
-                  At t = {t}, ᾱ = {data.alphaBar[t].toFixed(6)}. This is the
-                  cumulative product of the schedule’s signal-retention factors.
-                  The square roots of ᾱ and 1 − ᾱ weight the clean image and
-                  sampled noise.
-                </p>
-                <pre>{`x_t = sqrt(alpha_bar) × x_0 + sqrt(1-alpha_bar) × noise\n    = ${fmt(Math.sqrt(data.alphaBar[t]))} × ${fmt(e.clean[pixel])} + ${fmt(Math.sqrt(1 - data.alphaBar[t]))} × ${fmt(e.noise[pixel])}\n    = ${fmt(xt[pixel])}\n\nAt training noise level ${noiseTime}:\nsquared error = (${fmt(prediction[pixel])} - ${fmt(e.noise[pixel])})²\n              = ${fmt(squared[pixel])}`}</pre>
-              </>
-            ) : (
-              <>
-                <p>
-                  The sampler uses αₜ = 1 − βₜ and ᾱₜ = the product of α₁…αₜ.
-                  {step === 5
-                    ? frame === 0
-                      ? 'For the first transition from initial noise'
-                      : 'For the transition that produced the displayed frame'
-                    : 'For the selected reverse step'}{' '}
-                  (t = {inspectedTime}), the coefficients are:
-                </p>
-                <pre>{`clean estimate = (x_t - sqrt(1-ᾱ_t) × noise_hat) / sqrt(ᾱ_t)\n               = ${fmt(terms.estimate)} → clipped to ${fmt(terms.clean)}\nc1 = sqrt(ᾱ_previous) × β_t / (1-ᾱ_t) = ${fmt(terms.c1)}\nc2 = sqrt(α_t) × (1-ᾱ_previous) / (1-ᾱ_t) = ${fmt(terms.c2)}\nmean = c1 × clean_estimate + c2 × x_t = ${fmt(terms.mean)}\nvariance = β_t × (1-ᾱ_previous) / (1-ᾱ_t) = ${fmt(terms.variance)}\nx_previous = mean + sqrt(variance) × z = ${fmt(terms.next)}`}</pre>
-              </>
-            )}
-            <p>
-              Pixel coordinates here start at 1. Rounded operands can appear not
-              to sum exactly. Generating a sample never consults a ground-truth
-              clean image.
-            </p>
-          </details>
+          {step !== 3 && (
+            <details className="diff-details">
+              <summary>How was the selected pixel calculated?</summary>
+              {step < 4 ? (
+                <>
+                  <p>
+                    At t = {t}, ᾱ = {data.alphaBar[t].toFixed(6)}. This is the
+                    cumulative product of the schedule’s signal-retention
+                    factors. The square roots of ᾱ and 1 − ᾱ weight the clean
+                    image and sampled noise.
+                  </p>
+                  <pre>{`x_t = sqrt(alpha_bar) × x_0 + sqrt(1-alpha_bar) × noise\n    = ${fmt(Math.sqrt(data.alphaBar[t]))} × ${fmt(e.clean[pixel])} + ${fmt(Math.sqrt(1 - data.alphaBar[t]))} × ${fmt(e.noise[pixel])}\n    = ${fmt(xt[pixel])}\n\nAt training noise level ${noiseTime}:\nsquared error = (${fmt(prediction[pixel])} - ${fmt(e.noise[pixel])})²\n              = ${fmt(squared[pixel])}`}</pre>
+                </>
+              ) : (
+                <>
+                  <p>
+                    The sampler uses αₜ = 1 − βₜ and ᾱₜ = the product of α₁…αₜ.
+                    {step === 5
+                      ? frame === 0
+                        ? 'For the first transition from initial noise'
+                        : 'For the transition that produced the displayed frame'
+                      : 'For the selected reverse step'}{' '}
+                    (t = {inspectedTime}), we use the following weights.
+                  </p>
+                  <pre>{`clean estimate = (x_t - sqrt(1-ᾱ_t) × noise_hat) / sqrt(ᾱ_t)\n               = ${fmt(terms.estimate)} → clipped to ${fmt(terms.clean)}\nc1 = sqrt(ᾱ_previous) × β_t / (1-ᾱ_t) = ${fmt(terms.c1)}\nc2 = sqrt(α_t) × (1-ᾱ_previous) / (1-ᾱ_t) = ${fmt(terms.c2)}\nmean = c1 × clean_estimate + c2 × x_t = ${fmt(terms.mean)}\nvariance = β_t × (1-ᾱ_previous) / (1-ᾱ_t) = ${fmt(terms.variance)}\nx_previous = mean + sqrt(variance) × z = ${fmt(terms.next)}`}</pre>
+                </>
+              )}
+              <p>
+                Pixel coordinates here start at 1. Rounded operands can appear
+                not to sum exactly. Generating a sample never consults a
+                ground-truth clean image.
+              </p>
+            </details>
+          )}
           <details className="diff-details">
             <summary>How do the dimensions fit?</summary>
             <div className="diff-shapes">
@@ -933,44 +944,6 @@ export default function DiffusionLesson() {
               when helpful.
             </p>
           </details>
-          {(step === 2 || step === 5) && (
-            <details className="diff-details">
-              <summary>Try a quick prediction · optional</summary>
-              <p>
-                {step === 2
-                  ? 'What is the training target in this noise-prediction model?'
-                  : 'Does generation need the clean digit it should produce?'}
-              </p>
-              <div className="diff-answers">
-                {(step === 2
-                  ? ['The digit class', 'The Gaussian noise we sampled']
-                  : [
-                      'Yes, to reverse its corruption',
-                      'No, it starts from fresh noise',
-                    ]
-                ).map((label, i) => (
-                  <button
-                    className="secondary"
-                    key={label}
-                    aria-pressed={answer === i}
-                    onClick={() => setAnswer(i)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {answer !== null && (
-                <output>
-                  {answer === 1
-                    ? 'Exactly. '
-                    : 'Look again at what is supplied. '}
-                  {step === 2
-                    ? 'The chosen noise provides a numerical target at every pixel. No class labels are needed.'
-                    : 'Only the trained denoiser, timestep schedule and random draws are needed here. No reference digit is supplied.'}
-                </output>
-              )}
-            </details>
-          )}
         </div>
       </div>
     </main>

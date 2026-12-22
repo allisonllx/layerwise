@@ -1,5 +1,7 @@
 'use client';
-export default function PixelGrid({
+import { memo } from 'react';
+
+function PixelGrid({
   values,
   side = 8,
   title,
@@ -21,16 +23,18 @@ export default function PixelGrid({
       const c = Math.round(Math.max(0, Math.min(1, (v + 1) / 2)) * 255);
       return `rgb(${c},${c},${c})`;
     }
-    if (tone === 'error')
-      return `rgba(231,185,120,${0.07 + Math.min(1, v / 4) * 0.93})`;
-    const a = Math.min(1, Math.abs(v) / 3);
-    return v >= 0
-      ? `rgba(124,219,207,${0.07 + 0.93 * a})`
-      : `rgba(184,167,239,${0.07 + 0.93 * a})`;
+    const end =
+      tone === 'error'
+        ? 'var(--accent)'
+        : v >= 0
+          ? 'var(--positive)'
+          : 'var(--negative)';
+    const strength = Math.min(1, Math.abs(v) / (tone === 'error' ? 4 : 3));
+    return `color-mix(in srgb, ${end} ${strength * 100}%, var(--zero))`;
   }
   return (
     <figure className="diff-pixels">
-      <figcaption>{title}</figcaption>
+      {title && <figcaption>{title}</figcaption>}
       <div
         className="diff-pixel-grid"
         style={{ gridTemplateColumns: `repeat(${side},1fr)` }}
@@ -43,6 +47,25 @@ export default function PixelGrid({
               className={i === selected ? 'selected' : ''}
               aria-label={`${title}, row ${Math.floor(i / side) + 1}, column ${(i % side) + 1}: ${v.toFixed(3)}`}
               aria-pressed={i === selected}
+              tabIndex={i === (selected ?? 0) ? 0 : -1}
+              onKeyDown={(ev) => {
+                const next =
+                  ev.key === 'ArrowUp'
+                    ? i - side
+                    : ev.key === 'ArrowDown'
+                      ? i + side
+                      : ev.key === 'ArrowLeft' && i % side > 0
+                        ? i - 1
+                        : ev.key === 'ArrowRight' && i % side < side - 1
+                          ? i + 1
+                          : null;
+                if (next === null || next < 0 || next >= values.length) return;
+                ev.preventDefault();
+                ev.currentTarget.parentElement
+                  ?.querySelectorAll('button')
+                  [next]?.focus();
+                onSelect(next);
+              }}
               onClick={() => onSelect(i)}
             />
           ) : (
@@ -58,3 +81,4 @@ export default function PixelGrid({
     </figure>
   );
 }
+export default memo(PixelGrid);

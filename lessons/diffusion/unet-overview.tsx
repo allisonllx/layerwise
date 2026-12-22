@@ -1,4 +1,4 @@
-import { unetStages } from './model';
+import { unetStages, previewChannels } from './model';
 
 const positions = [
   [80, 130],
@@ -86,7 +86,7 @@ export default function UnetOverview({
               refY="3"
               orient="auto"
             >
-              <path d="M0 0 L6 3 L0 6" fill="#749a98" />
+              <path d="M0 0 L6 3 L0 6" fill="var(--muted)" />
             </marker>
             <marker
               id="unet-skip-tip"
@@ -96,7 +96,7 @@ export default function UnetOverview({
               refY="3"
               orient="auto"
             >
-              <path d="M0 0 L6 3 L0 6" fill="#c5a4e9" />
+              <path d="M0 0 L6 3 L0 6" fill="var(--accent)" />
             </marker>
           </defs>
           <g className="diff-unet-connectors" aria-hidden="true">
@@ -182,14 +182,14 @@ export default function UnetOverview({
                       className="stack-face"
                     />
                     <g className="stack-activation">
-                      {trace[i][0].map((v, j) => (
+                      {trace[i][previewChannels[i]].map((v, j) => (
                         <rect
                           key={j}
                           x={left + (j % node.side) * 8}
                           y={top + Math.floor(j / node.side) * 8}
                           width="8"
                           height="8"
-                          fill={v >= 0 ? '#7cdbcf' : '#b8a7ef'}
+                          fill={v >= 0 ? 'var(--positive)' : 'var(--negative)'}
                           opacity={0.08 + Math.min(1, Math.abs(v) / 3) * 0.75}
                         />
                       ))}
@@ -226,15 +226,15 @@ export default function UnetOverview({
       <p className="diff-unet-map-legend">
         <span>Face = spatial size</span>
         <span>Depth = channel count</span>
-        <span>Lavender line = encoder skip</span>
+        <span>Top shortcut = encoder skip</span>
         <span className="diff-unet-change-key">
           Gold = dimensions changed by this operation
         </span>
       </p>
       <p className="diff-caption">
-        Our small U-Net has one downsampling level; larger U-Nets repeat this
-        pattern at several resolutions. Stack depth is proportional to channel
-        count; drawn sheets are illustrative. Select any stack to inspect its
+        Our U-Net shrinks its maps once. Larger U-Nets repeat this pattern at
+        several resolutions. Stack depth is proportional to channel count. We
+        draw a few sheets from each stack. Select any stack to inspect its
         channels.
       </p>
     </div>

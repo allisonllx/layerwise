@@ -1,16 +1,48 @@
+/* eslint-disable typescript/no-require-imports -- Node runs this check as CommonJS. */
 const assert = require('node:assert/strict');
 const d = require('../lessons/diffusion/recording.json');
+const ts = require('typescript');
+const fs = require('node:fs');
+const Module = require('node:module');
+const filename = require.resolve('../lessons/diffusion/model.ts');
+const model = new Module(filename);
+model.filename = filename;
+model._compile(
+  ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true },
+  }).outputText,
+  filename,
+);
+const { noisyImage, errors, cleanEstimate, previewChannels, reverseTerms } =
+  model.exports;
 let checks = 0;
 function near(a, b, eps = 1e-4) {
   assert.ok(Number.isFinite(a) && Math.abs(a - b) < eps, `${a} != ${b}`);
   checks++;
 }
 assert.equal(d.alphaBar[0], 1);
+assert.equal(d.examples[1].label, 3);
+assert.equal(d.samples[2].seed, 43);
+assert.ok(Math.sqrt(d.alphaBar[100]) < 0.001);
+for (const [i, e] of d.examples.entries()) {
+  assert.deepEqual(noisyImage(i, 0), e.clean);
+  for (let t = 1; t <= 100; t++) {
+    const mixed = noisyImage(i, t);
+    const recovered = cleanEstimate(mixed, e.noise, t);
+    const guesses = cleanEstimate(mixed, e.predictions[t - 1], t);
+    const squared = errors(i, t);
+    for (let p = 0; p < 64; p++) {
+      near(recovered[p], e.clean[p], 1e-9);
+      near(squared[p], (e.noise[p] - e.predictions[t - 1][p]) ** 2, 1e-9);
+      assert.ok(guesses[p] >= -1 && guesses[p] <= 1);
+    }
+  }
+}
 for (let t = 1; t <= 100; t++)
   assert.ok(
     d.alphaBar[t] < d.alphaBar[t - 1] && d.beta[t] > 0 && d.beta[t] < 1,
   );
-for (const s of d.samples) {
+for (const [i, s] of d.samples.entries()) {
   assert.equal(s.frames.length, 101);
   for (let t = 100; t >= 1; t--) {
     const k = 100 - t,
@@ -28,6 +60,9 @@ for (const s of d.samples) {
         ((Math.sqrt(prev) * b) / (1 - a)) * clean +
         ((Math.sqrt(1 - b) * (1 - prev)) / (1 - a)) * x;
       near(mean, s.means[k][p]);
+      const result = reverseTerms(i, t, p);
+      near(result.clean, clean, 1e-9);
+      near(result.next, s.frames[k + 1][p]);
       near(
         mean + Math.sqrt((b * (1 - prev)) / (1 - a)) * s.innovations[k][p],
         s.frames[k + 1][p],
@@ -38,7 +73,9 @@ for (const s of d.samples) {
 }
 for (const e of d.examples)
   for (const trace of Object.values(e.traces)) {
-    const [enc, down, mid, up, join, dec] = trace;
+    const [enc, down, mid, up, join] = trace;
+    for (const [i, c] of previewChannels.entries()) assert.ok(trace[i][c]);
+    assert.deepEqual(join[previewChannels[4]], enc[previewChannels[0]]);
     assert.deepEqual(
       trace.map((x) => x.length),
       [16, 16, 32, 32, 48, 16],
@@ -68,5 +105,5 @@ for (const e of d.examples)
   }
 assert.ok(d.history.at(-1).loss < d.history[0].loss);
 console.log(
-  `Diffusion: ${checks} numerical checks passed (all reverse steps, average pooling, upsampling and skip concatenation).`,
+  `Diffusion: ${checks} numerical checks passed (recovery, errors, reverse steps, pooling, upsampling and skip concatenation).`,
 );
