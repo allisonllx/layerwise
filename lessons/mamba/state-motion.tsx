@@ -88,7 +88,7 @@ export default function StateMotion({
             <path
               d="M25 0H0V25"
               fill="none"
-              stroke="#24353d"
+              stroke="var(--line)"
               strokeWidth=".5"
             />
           </pattern>
@@ -101,13 +101,13 @@ export default function StateMotion({
           rx="12"
           fill="url(#m-motion-grid)"
         />
-        <line x1="70" y1="150" x2="570" y2="150" stroke="#52616b" />
+        <line x1="70" y1="150" x2="570" y2="150" stroke="var(--muted)" />
         <line
           x1="320"
           y1="65"
           x2="320"
           y2="188"
-          stroke="#81949c"
+          stroke="var(--muted)"
           strokeDasharray="3 5"
         />
         <text x="70" y="207" textAnchor="middle" className="m-motion-axis">
@@ -124,7 +124,7 @@ export default function StateMotion({
           y1="150"
           x2={x(before)}
           y2="150"
-          stroke="#56616a"
+          stroke="var(--muted)"
           strokeWidth="14"
           strokeLinecap="round"
           opacity=".35"
@@ -134,7 +134,7 @@ export default function StateMotion({
           cy="150"
           r="11"
           fill="none"
-          stroke="#a1adb4"
+          stroke="var(--muted)"
           strokeDasharray="3 3"
         />
         <line
@@ -142,7 +142,7 @@ export default function StateMotion({
           y1="150"
           x2={x(retainedNow)}
           y2="150"
-          stroke="#75d5c9"
+          stroke="var(--accent)"
           strokeWidth="8"
           strokeLinecap="round"
         />
@@ -152,7 +152,7 @@ export default function StateMotion({
             y1="122"
             x2={x(current)}
             y2="122"
-            stroke="#bca5ef"
+            stroke="var(--purple)"
             strokeWidth="5"
             strokeLinecap="round"
           />
@@ -161,17 +161,23 @@ export default function StateMotion({
             y1="122"
             x2={x(current)}
             y2="150"
-            stroke="#bca5ef"
+            stroke="var(--purple)"
             strokeDasharray="3 3"
           />
         </g>
-        <circle cx={x(current)} cy="150" r="19" fill="#eabd72" opacity=".1" />
+        <circle
+          cx={x(current)}
+          cy="150"
+          r="19"
+          fill="var(--gold)"
+          opacity=".1"
+        />
         <circle
           cx={x(current)}
           cy="150"
           r="8"
-          fill="#eabd72"
-          stroke="#fcdfaf"
+          fill="var(--gold)"
+          stroke="var(--gold)"
           strokeWidth="2"
         />
         <g
@@ -183,13 +189,13 @@ export default function StateMotion({
             width="102"
             height="36"
             rx="18"
-            fill="#26271f"
-            stroke="#8d774f"
+            fill="var(--wash)"
+            stroke="var(--gold)"
           />
           <text
             textAnchor="middle"
             y="4"
-            fill="#f0cc8f"
+            fill="var(--gold)"
             fontSize="17"
             fontFamily="monospace"
           >
@@ -233,10 +239,9 @@ export default function StateMotion({
         />
       </label>
       <p className="m-motion-note">
-        Play below follows the sequence; this slider inspects one update. Motion
-        shows the arithmetic in stages, not extra model timesteps. The faint
-        outline marks the original value. Scale stays fixed for this cell and
-        sequence.
+        Use the slider to slow down one update. The faint outline marks where
+        the cell started. Press Play sequence to follow the same cell across all
+        the cards.
       </p>
     </section>
   );

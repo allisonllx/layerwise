@@ -1,0 +1,399 @@
+/* Five cards on a ruled page */
+.mb-desk,
+.mb-lab {
+  container-type: inline-size;
+}
+.mb-desk {
+  color: var(--accent);
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  background:
+    repeating-linear-gradient(transparent 0 28px, var(--wash) 28px 29px),
+    linear-gradient(160deg, var(--paper), var(--pale));
+  padding: 16% 6% 8%;
+}
+.playbook .mb-desk {
+  background: none;
+  border: none;
+  padding: 12% 2% 5%;
+}
+.mb-pack {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2cqw;
+}
+.mb-pack > li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 0.67;
+  width: 18cqw;
+  transform: rotate(4deg);
+  border: 1px solid var(--edge);
+  border-radius: 2cqw;
+  background: var(--paper);
+  box-shadow:
+    1px 3px 0 var(--edge),
+    0 8px 13px #70462121;
+  color: var(--ink);
+  font:
+    550 12cqw/1 fraunces,
+    serif;
+}
+.mb-pack > li:nth-child(1) {
+  transform: rotate(-9deg) translateY(6%);
+}
+.mb-pack > li:nth-child(3) {
+  transform: rotate(-4deg) translateY(-10%);
+}
+.mb-pack > li:nth-child(4) {
+  transform: rotate(6deg) translateY(4%);
+}
+.mb-pack > li.marked {
+  color: var(--accent);
+  border-color: var(--color);
+}
+.mb-pack > li.question {
+  color: var(--paper);
+  background: var(--accent);
+  border-color: var(--accent);
+  transform: rotate(-3deg);
+}
+.mb-pack > li:after {
+  content: '';
+  position: absolute;
+  inset: 5%;
+  border: 1px solid currentColor;
+  opacity: 0.3;
+  border-radius: 1.4cqw;
+}
+.mb-pack > li svg {
+  position: absolute;
+  top: -3.6cqw;
+  right: -1.6cqw;
+  width: 8cqw;
+  height: 8cqw;
+  color: var(--color);
+  stroke: var(--paper);
+  stroke-width: 1.2;
+  z-index: 1;
+  transform: rotate(13deg);
+}
+.playbook .mb-pack > li {
+  font: 800 13cqw/1 var(--font);
+  border: 2px solid var(--ink);
+  box-shadow: var(--shadow);
+}
+.playbook .mb-pack > li svg {
+  color: #ffbf54;
+  stroke: var(--ink);
+}
+.mb-desk > svg {
+  display: block;
+  width: 85%;
+  margin: 5% auto 0;
+}
+.mb-answers,
+.mb-presets,
+.mb-vector,
+.mb-row,
+.mb-notes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.lesson-reader .mb-answers button {
+  font: 600 24px fraunces;
+  min-height: 56px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+}
+.lesson-reader.playbook .mb-answers button {
+  font: 750 24px var(--font);
+  border: 2px solid;
+  box-shadow: var(--shadow);
+}
+.lesson-reader .mb-answers button[aria-pressed='true'] {
+  background: var(--pale);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.lesson-reader .mb-first .note {
+  margin-top: 18px;
+}
+.mb-lab {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.lesson-reader .mb-lab p {
+  font: inherit;
+  line-height: 1.55;
+}
+.lesson-reader .mb-lab button {
+  padding: 6px 9px;
+  line-height: 1.25;
+  min-height: 42px;
+}
+.lesson-reader .mb-lab button[aria-pressed='true'] {
+  background: var(--pale);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.lesson-reader.playbook .mb-lab button[aria-pressed='true'] {
+  color: var(--on);
+  background: var(--color);
+  border-color: var(--ink);
+}
+.mb-row {
+  gap: clamp(4px, 2cqw, 10px);
+  padding: 5px 0;
+}
+.lesson-reader .mb-row button {
+  font:
+    550 clamp(21px, 7cqw, 31px) fraunces,
+    serif;
+  position: relative;
+  min-height: clamp(54px, 16cqw, 75px);
+  padding: 0;
+  box-shadow: 0 2px 0 var(--edge);
+}
+.lesson-reader.playbook .mb-row button {
+  font-family: var(--font);
+  font-weight: 760;
+}
+.lesson-reader .mb-row button svg {
+  position: absolute;
+  top: -8px;
+  right: -3px;
+  color: var(--color);
+  stroke: var(--paper);
+  width: clamp(18px, 6cqw, 27px);
+  height: auto;
+}
+.lesson-reader.playbook .mb-row button svg {
+  color: #ffbf54;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.mb-pick,
+.mb-pick label,
+.mb-play,
+.mb-total {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.mb-pick {
+  gap: 10px 20px;
+}
+.mb-play button:first-child {
+  flex: 1;
+}
+.mb-notes > div,
+.mb-vector > div,
+.mb-callout {
+  display: grid;
+  place-items: center;
+  gap: 5px;
+  padding: 14px 8px;
+  text-align: center;
+  border-radius: var(--r);
+  background: var(--wash);
+}
+.mb-notes > div {
+  margin: 8px auto;
+  position: relative;
+  width: min(100%, 185px);
+  padding: 20px 5px 12px;
+  background: #f9edb8;
+  box-shadow: 2px 4px 8px #5337011c;
+  border-radius: 1px;
+  transform: rotate(-2deg);
+}
+.mb-notes > div + div {
+  transform: rotate(2deg);
+  background: var(--pale);
+}
+.mb-notes > div:before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  background: #b4ad855e;
+  width: 34%;
+  height: 16px;
+  transform: rotate(-6deg);
+}
+.mb-notes strong {
+  font:
+    580 48px fraunces,
+    serif;
+}
+.playbook .mb-notes > div {
+  border: 2px solid;
+  box-shadow: var(--shadow);
+  border-radius: 12px;
+}
+.playbook .mb-notes strong {
+  font: 800 48px var(--font);
+}
+.mb-lab .lit {
+  color: var(--accent);
+  background: var(--pale);
+}
+.mb-vector strong {
+  font-size: clamp(15px, 4cqw, 20px);
+}
+.mb-total {
+  justify-content: space-between;
+  gap: 3px 10px;
+}
+.mb-total b {
+  color: var(--accent);
+  font-size: 16px;
+}
+.mb-total:last-of-type {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.mb-map {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;
+  gap: 0 12px;
+}
+.mb-map > button {
+  grid-column: 1/-1;
+}
+.mb-path,
+.mb-path > div,
+.mb-branch {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+}
+.mb-path > div,
+.mb-map button {
+  width: 100%;
+}
+.mb-map :is(.mb-path, .mb-branch) svg {
+  width: 17px;
+  height: 21px;
+}
+.mb-path span {
+  font-size: 12px;
+  color: var(--accent);
+  margin: 5px auto 0;
+  font-weight: 650;
+}
+.mb-branch {
+  background: linear-gradient(var(--line), var(--line)) center/2px 100%
+    no-repeat;
+}
+.lesson-reader .mb-branch button {
+  background: var(--paper);
+}
+.mb-branch > svg {
+  background: var(--paper);
+}
+.mb-compare {
+  border-collapse: collapse;
+  text-align: right;
+  width: 100%;
+}
+.mb-compare th,
+.mb-compare td {
+  padding: 7px;
+  border-bottom: 1px solid var(--line);
+}
+.mb-compare th:first-child {
+  text-align: left;
+}
+.mb-compare tbody th {
+  font-weight: 500;
+}
+.mb-compare tr:last-child td {
+  font-weight: 750;
+}
+.mb-grid,
+.mb-history {
+  display: grid;
+  align-items: center;
+  gap: 7px;
+  text-align: center;
+  grid-template-columns: auto 1fr 1fr;
+}
+.mb-grid > span,
+.mb-history > b {
+  font-weight: 650;
+  font-size: 13px;
+}
+.mb-cells,
+.mb-history > div {
+  display: contents;
+}
+.mb-history {
+  grid-template-columns: auto auto auto 1fr;
+  gap: 10px;
+  text-align: left;
+}
+.mb-history i {
+  display: block;
+  height: 10px;
+  border-radius: 6px;
+  background: var(--wash);
+}
+.mb-history i i {
+  background: var(--color);
+}
+@container (width < 340px) {
+  .mb-lab :is(.mb-notes, .mb-compare, .mb-history, .mb-vector) {
+    font-size: 13px;
+  }
+  .mb-play,
+  .mb-row,
+  .mb-grid,
+  .mb-presets,
+  .mb-history,
+  .mb-map {
+    column-gap: 5px;
+  }
+  .lesson-reader .mb-lab button {
+    font-size: 13px;
+    padding-inline: 4px;
+    gap: 4px;
+  }
+  .lesson-reader .mb-lab .mb-row button {
+    font-size: 22px;
+  }
+  .mb-compare th,
+  .mb-compare td {
+    padding: 6px 3px;
+  }
+  .mb-path span {
+    font-size: 11px;
+  }
+  .mb-vector > div {
+    padding-inline: 4px;
+  }
+}
+.mb-why summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 650;
+}
+.mb-why p {
+  padding-top: 8px;
+}
+@media (max-width: 360px) {
+  .lesson-reader.playbook .scene.mb-opening {
+    width: 96%;
+  }
+}

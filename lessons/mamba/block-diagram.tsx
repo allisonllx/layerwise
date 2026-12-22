@@ -47,7 +47,7 @@ export default function BlockDiagram({ go }: { go: (step: number) => void }) {
               <path
                 d="M1 1 L7 4 L1 7"
                 fill="none"
-                stroke="#648b87"
+                stroke="var(--accent)"
                 strokeWidth="1.2"
               />
             </marker>
@@ -63,7 +63,7 @@ export default function BlockDiagram({ go }: { go: (step: number) => void }) {
               <path
                 d="M1 1 L7 4 L1 7"
                 fill="none"
-                stroke="#a493d5"
+                stroke="var(--purple)"
                 strokeWidth="1.2"
               />
             </marker>
@@ -113,12 +113,18 @@ export default function BlockDiagram({ go }: { go: (step: number) => void }) {
               d="M320 523 V548"
               markerEnd="url(#mamba-flow-arrow)"
             />
-            <circle cx="320" cy="504" r="19" fill="#29271e" stroke="#d6b16f" />
+            <circle
+              cx="320"
+              cy="504"
+              r="19"
+              fill="var(--wash)"
+              stroke="var(--gold)"
+            />
             <text
               x="320"
               y="510"
               textAnchor="middle"
-              fill="#f0c682"
+              fill="var(--gold)"
               fontSize="22"
             >
               ×

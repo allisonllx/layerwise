@@ -11,7 +11,13 @@ mod._compile(
   }).outputText,
   filename,
 );
-const { recallExamples, recallState, recallVector } = mod.exports;
+const { recallExamples, recallState, recallVector, encodeCards } = mod.exports;
+const first = encodeCards(recallExamples[0].tokens);
+assert.deepEqual(first.values, [0.5, 0.2, 1, 0.2]);
+assert.deepEqual(first.marks, [1, 0, 1, 0]);
+const other = encodeCards(recallExamples[1].tokens);
+assert.deepEqual(first.values, other.values);
+assert.deepEqual(other.marks, [1, 0, 0, 0]);
 for (const [i, e] of recallExamples.entries()) {
   assert.equal(recallState(e.tokens, 0, true), null);
   assert.equal(

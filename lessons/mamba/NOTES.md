@@ -26,8 +26,10 @@ Step 4 adds a signed number-line close-up linked to sequence progress and the se
 
 Run `node scripts/check-mamba-motion.cjs` to check interpolation endpoints, signs, cancellation and bounds. Visual evidence and the production brief are local under `.incline/studies/mamba-state-motion-v1`.
 
-## Concept-first introduction — 4 October 2026
+## Reader and calculations
 
-The default route now renders `journey.tsx`; the original numerical lesson remains at `/mamba/calculations`. `recall.ts` implements explicit latest-letter and latest-starred-letter rules for a pedagogical comparison. This is not the paper’s full selective-copy task, not a trained Mamba, and not evidence that general nonselective models cannot solve it. The one-hot state slots are named for clarity; actual Mamba coordinates are learned features.
+The game in `/mamba` compares two handwritten rules. Readers can edit the stars, then follow the same cards through a separate numerical example. The question mark ends the game. Each preceding card gives the mixer a letter code and a binary marker. The mixer has no trained letter predictor. Its two outputs are features.
 
-The first chapter teaches purpose, state, selection, block roles and readout; the second independently teaches arithmetic. State the discontinuity in inputs/dimensions rather than implying a shared trained forward pass.
+The reader shares card selection and state coordinates across chapters. The calculation dialog opens a copy of the current example. The standalone `/mamba/calculations` route retains the original numerical examples and links. Both views use the saved reading theme.
+
+Run `node scripts/check-mamba-recall.cjs` for the game and its input encoding. The model checks also compare the surviving contributions from each position against an independent expansion of the recurrence.

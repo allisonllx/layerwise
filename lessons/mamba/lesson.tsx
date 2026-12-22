@@ -2,8 +2,16 @@
 import LessonStep from '../../components/lesson-step';
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { useEffect, useRef, useState } from 'react';
-import { Layers3, Play, Pause, RotateCcw, ArrowRight } from 'lucide-react';
-import LessonSwitcher from '../../components/lesson-switcher';
+import {
+  Calculator,
+  X,
+  Play,
+  Pause,
+  RotateCcw,
+  ArrowRight,
+} from 'lucide-react';
+import { useStoredReaderTheme } from '../../components/lesson-reader';
+import type { Experiment } from './experiments';
 import { useLessonLink, replaceLessonStep } from '../../lib/use-lesson-link';
 import { A, D, examples, run, steps } from './model';
 import BlockDiagram from './block-diagram';
@@ -26,13 +34,38 @@ function Values({ title, values }: { title: string; values: number[] }) {
   );
 }
 export default function MambaLesson() {
-  const [step, setStep] = useState(0),
+  const theme = useStoredReaderTheme();
+  return (
+    <div
+      className={
+        'calculation-inspector reader-palette mamba-inspector mb-standalone ' +
+        theme
+      }
+    >
+      <Calculations />
+    </div>
+  );
+}
+const noLinks: string[] = [];
+export function Calculations({
+  initial,
+  initialStep = 0,
+  close,
+}: {
+  initial?: Experiment;
+  initialStep?: number;
+  close?: () => void;
+}) {
+  const sequences = initial ? [initial.input, ...examples] : examples;
+  const [step, setStep] = useState(initialStep),
     [example, setExample] = useState(0),
-    [progress, setProgress] = useState(0),
+    [progress, setProgress] = useState(
+      initial ? (initial.position + 0.999999) / initial.trace.length : 0,
+    ),
     [playing, setPlaying] = useState(false),
     [reduceMotion, setReduceMotion] = useState(false),
-    [channel, setChannel] = useState(0),
-    [coordinate, setCoordinate] = useState(0),
+    [channel, setChannel] = useState(initial?.channel ?? 0),
+    [coordinate, setCoordinate] = useState(initial?.coordinate ?? 0),
     [answer, setAnswer] = useState<number | null>(null);
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -43,7 +76,7 @@ export default function MambaLesson() {
   }, []);
   const heading = useRef<HTMLHeadingElement>(null),
     canvas = useRef<HTMLElement>(null);
-  const e = examples[example],
+  const e = sequences[example],
     trace = run(e.values, e.marks),
     index = Math.min(trace.length - 1, Math.floor(progress * trace.length)),
     r = trace[index],
@@ -51,6 +84,20 @@ export default function MambaLesson() {
     n = coordinate,
     current = steps[step],
     done = progress >= 1;
+  useEffect(() => {
+    // Keep the current card and history bar visible without moving the page.
+    for (const strip of canvas.current?.querySelectorAll<HTMLElement>(
+      '.m-sequence, .m-timeline',
+    ) ?? []) {
+      const button = strip.querySelector<HTMLElement>('[aria-pressed=true]');
+      if (!button) continue;
+      const bounds = strip.getBoundingClientRect();
+      const item = button.getBoundingClientRect();
+      if (item.left < bounds.left || item.right > bounds.right)
+        strip.scrollLeft +=
+          item.left - bounds.left + (item.width - bounds.width) / 2;
+    }
+  }, [index, step, example]);
   const trajectoryMax = Math.max(
     1e-6,
     ...trace.flatMap((v) => [
@@ -75,13 +122,13 @@ export default function MambaLesson() {
     setStep(i);
     setPlaying(false);
     setAnswer(null);
-    replaceLessonStep(ids, i);
+    if (!initial) replaceLessonStep(ids, i);
     requestAnimationFrame(() => {
       heading.current?.focus({ preventScroll: true });
       heading.current?.scrollIntoView({ block: 'start' });
     });
   }
-  useLessonLink(ids, go);
+  useLessonLink(initial ? noLinks : ids, go);
   useEffect(() => {
     if (!playing || done) return;
     let id: number, last: number | undefined;
@@ -116,52 +163,43 @@ export default function MambaLesson() {
   }
   return (
     <main className="mamba-lesson">
-      <header className="topbar">
-        <a className="brand" href="/">
-          <Layers3 size={23} />
-          layerwise
-        </a>
-        <span className="lesson-title">Inside Mamba</span>
-        <LessonSwitcher />
+      <header className="calculation-header">
+        <strong>
+          <Calculator size={20} /> Mamba calculations
+        </strong>
+        {close ? (
+          <button
+            className="calc-close"
+            aria-label="Close calculations"
+            onClick={close}
+          >
+            <X size={19} />
+          </button>
+        ) : (
+          <a href="/mamba">Back to lesson</a>
+        )}
       </header>
-      <div className="m-layout">
-        <aside className="m-outline">
-          <span className="section-label">FOLLOW A CHANGING STATE</span>
-          <h2>
-            A sequence arrives.
-            <br />A state evolves.
-          </h2>
-          <p>A tiny Mamba-1 block with fixed, illustrative weights.</p>
-          {steps.map((s, i) => (
-            <LessonStep
-              key={s.id}
-              index={i}
-              label={s.name}
-              active={step === i}
-              onClick={() => go(i)}
-            />
-          ))}
-          <p className="m-boundary">
-            No training or language predictions here. Every displayed number
-            comes from the same computed forward pass.
-          </p>
-        </aside>
-        <article className="m-content">
-          <div className="m-orientation">
-            <a className="recall-lab-link" href="/mamba">
-              ← Start with the memory-task introduction
-            </a>
-            <span className="section-label">
-              MAMBA-1 · SELECTIVE STATE SPACES
-            </span>
-            <p>
-              Choose a position, play through the sequence or inspect a state
-              cell. Each lesson step reveals another part of the same block.
-              Playback stays within the current step.
-            </p>
+      <div className="workspace">
+        <nav className="calc-index" aria-label="Calculation steps">
+          <div>
+            <h2>Inside the block</h2>
+            {steps.map((s, i) => (
+              <LessonStep
+                key={s.id}
+                index={i}
+                label={s.name}
+                active={step === i}
+                onClick={() => go(i)}
+              />
+            ))}
           </div>
-          <label className="m-mobile">
-            Lesson step
+          <p>
+            We chose the weights by hand. Each step uses the same Mamba-1 block.
+          </p>
+        </nav>
+        <article className="lesson m-content">
+          <label className="calc-picker">
+            Calculation
             <select value={step} onChange={(ev) => go(+ev.target.value)}>
               {steps.map((s, i) => (
                 <option key={s.id} value={i}>
@@ -173,11 +211,11 @@ export default function MambaLesson() {
           <span className="section-label">
             FORWARD PASS · STEP {step + 1} OF {steps.length}
           </span>
-          <h1 ref={heading} tabIndex={-1}>
+          <h1 className="lesson-heading" ref={heading} tabIndex={-1}>
             {current.question}
           </h1>
           <p className="m-watch">
-            <b>Watch for:</b> {current.cue}
+            <b>Follow along</b> · {current.cue}
           </p>
           <div className="m-controls">
             <label>
@@ -190,7 +228,7 @@ export default function MambaLesson() {
                   setPlaying(false);
                 }}
               >
-                {examples.map((v, i) => (
+                {sequences.map((v, i) => (
                   <option key={v.name} value={i}>
                     {v.name}
                   </option>
@@ -211,7 +249,11 @@ export default function MambaLesson() {
               </label>
             )}
           </div>
-          <section className="m-canvas" ref={canvas} aria-label={current.name}>
+          <section
+            className="m-canvas canvas"
+            ref={canvas}
+            aria-label={current.name}
+          >
             <div className="m-sequence">
               {trace.map((v, i) => (
                 <button
@@ -219,7 +261,11 @@ export default function MambaLesson() {
                   aria-pressed={i === index}
                   onClick={() => select(i)}
                 >
-                  <small>POSITION {i + 1}</small>
+                  <small>
+                    {initial && example === 0
+                      ? 'Card ' + (i + 1) + ' · ' + initial.cards[i].letter
+                      : 'Position ' + (i + 1)}
+                  </small>
                   <b>
                     {v.value > 0 ? '+' : ''}
                     {v.value}
@@ -331,9 +377,9 @@ export default function MambaLesson() {
                     <b>{r.retain[d].map(f).join(' · ')}</b>
                   </div>
                   <p className="m-caption">
-                    With negative A, larger Δ reduces retained history. It also
-                    changes the new input contribution; Δ alone is not a simple
-                    “importance score”.
+                    A is negative, so a larger Δ leaves less of the old state.
+                    It also changes how much we add. You need B and u to work
+                    out that amount.
                   </p>
                 </>
               )}
@@ -433,8 +479,8 @@ export default function MambaLesson() {
                             height: `${(90 * Math.abs(i === index ? animatedValue : v.state[d][n])) / trajectoryMax}px`,
                             background:
                               (i === index ? animatedValue : v.state[d][n]) < 0
-                                ? '#b8a7ef'
-                                : '#7cdbcf',
+                                ? 'var(--purple)'
+                                : 'var(--accent)',
                           }}
                         />
                         <code>
@@ -444,9 +490,9 @@ export default function MambaLesson() {
                     ))}
                   </div>
                   <p className="m-caption">
-                    The selected bar follows the animated update; other bars
-                    show completed values. Bar height shows magnitude; numbers
-                    retain the sign. Shared scale: 0–
+                    The selected bar moves as the cell updates. The others show
+                    the final value at each position. The numbers show the sign.
+                    Bar heights use a scale of 0 to
                     {f(trajectoryMax)} for this cell and sequence. Choosing
                     another cell or sequence changes the scale.
                   </p>
@@ -473,13 +519,13 @@ export default function MambaLesson() {
                     values={r.gated}
                   />
                   <Values
-                    title="Block output · two features, not class probabilities"
+                    title="Block output · two features"
                     values={r.output}
                   />
                   <p className="m-caption">
-                    The SiLU gate is not a probability. It can be negative or
-                    greater than one. The D × u path is inside the mixer; an
-                    outer residual connection is not included in this trial.
+                    The gate can be negative or greater than one. The shortcut
+                    adds D × u inside the mixer. In a full model there’s also a
+                    residual connection around the mixer.
                   </p>
                 </>
               )}
@@ -549,8 +595,7 @@ export default function MambaLesson() {
               className="primary"
               onClick={() => go(step === 4 ? 0 : step + 1)}
             >
-              {step === 4 ? 'Restart journey' : 'Next step'}{' '}
-              <ArrowRight size={16} />
+              {step === 4 ? 'First step' : 'Next step'} <ArrowRight size={16} />
             </button>
           </nav>
           <h2 className="m-deeper">Go deeper</h2>
@@ -560,13 +605,12 @@ export default function MambaLesson() {
               A recurrent computation carries a state from one position to the
               next. Here, each state cell follows “retention × previous state +
               new contribution”. At the first position, every state cell starts
-              at zero. The state changes during inference; the learned weights
-              would stay fixed.
+              at zero. As the model reads, the state changes and the weights
+              stay fixed.
             </p>
             <p>
-              A state coordinate is a numerical feature, not a storage slot
-              assigned to a particular symbol. Several past inputs can influence
-              the same coordinate.
+              Think of a cell as a running total. Several earlier inputs can
+              contribute to the number you see.
             </p>
             <button className="secondary" onClick={() => go(3)}>
               Inspect a state update
@@ -626,9 +670,10 @@ export default function MambaLesson() {
               How are the input-dependent coefficients computed?
             </summary>
             <p>
-              These are fixed linear projections of the processed input u. Only
-              their outputs change with the position. A rank-1 intermediate
-              generates the four positive step sizes.
+              We reuse the same weights on every card. For B and C, we take
+              weighted sums of the four values in u. For Δ, we start with one
+              weighted sum called rank here. Each channel scales that number,
+              subtracts 1.2 and applies softplus to make the result positive.
             </p>
             <pre>{`rank = 0.4u₀ + 0.3u₁ − 0.2u₂ + 0.1u₃ = ${f(r.rank)}
 Δ = softplus([1, 0.7, 1.2, 0.5] × rank − 1.2)
@@ -647,10 +692,10 @@ o₁ = −0.2g₀ + 0.5g₁ + 0.1g₂ + 0.7g₃`}</pre>
             <summary>How was this state cell calculated?</summary>
             <pre>{`channel ${d}, state ${n}, position ${index + 1}\nA = ${A[d][n]} (fixed)\nretention = exp(Δ × A) = ${f(r.retain[d][n])}\nwrite = Δ × B × u = ${f(r.written[d][n])}\nh = retention × previous_h + write\n  = ${f(r.kept[d][n])} + ${f(r.written[d][n])}\n  = ${f(r.state[d][n])}\n\nread = sum(C × h) = ${f(r.read[d])}\nD = ${D[d]} (fixed)`}</pre>
             <p>
-              Coordinates start at zero; sequence positions start at one. The
+              We count cells from zero and positions from one. The
               implementation uses exp(ΔA) for retention and ΔBu for the input
               term, matching the original Mamba reference recurrence. Displayed
-              numbers are rounded; calculations use full precision.
+              numbers are rounded. We use full precision in the calculations.
             </p>
           </details>
           <details className="m-details">
@@ -672,11 +717,10 @@ o₁ = −0.2g₀ + 0.5g₁ + 0.1g₂ + 0.7g₃`}</pre>
           <details className="m-details">
             <summary>How big is this in a real model?</summary>
             <p>
-              This trial uses four inner channels and two state coordinates per
+              Our example uses four inner channels and two state coordinates per
               channel: eight state values. The original implementation defaults
               to state width 16, convolution width 4 and expansion 2. Its inner
-              width is twice the chosen model width; there is no single
-              universal Mamba size.
+              width is twice the chosen model width.
             </p>
             <p>
               For example, choosing model width 768 with those defaults gives
@@ -688,8 +732,7 @@ o₁ = −0.2g₀ + 0.5g₁ + 0.1g₂ + 0.7g₃`}</pre>
             <p>
               For a fixed architecture, recurrent inference carries a fixed-size
               state and convolution cache as the sequence grows. Training
-              activations and model weights are separate memory costs; this does
-              not mean total memory is constant for all workloads.
+              activations and model weights are separate memory costs.
             </p>
           </details>
           <details className="m-details">

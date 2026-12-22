@@ -15,7 +15,7 @@ loaded._compile(
   }).outputText,
   filename,
 );
-const { run, examples, A, D } = loaded.exports;
+const { run, examples, A, D, survivingWrites } = loaded.exports;
 let count = 0;
 function near(a, b) {
   assert.ok(Math.abs(a - b) < 1e-10, `${a} != ${b}`);
@@ -27,13 +27,17 @@ for (const e of examples) {
   rows.forEach((r, t) => {
     for (let d = 0; d < 4; d++)
       for (let n = 0; n < 2; n++) {
+        const parts = survivingWrites(rows, t, d, n);
         let total = 0;
         for (let k = 0; k <= t; k++) {
           const survival = Math.exp(
             A[d][n] *
               rows.slice(k + 1, t + 1).reduce((s, v) => s + v.delta[d], 0),
           );
-          total += rows[k].delta[d] * rows[k].B[n] * rows[k].u[d] * survival;
+          const left =
+            rows[k].delta[d] * rows[k].B[n] * rows[k].u[d] * survival;
+          near(left, parts[k]);
+          total += left;
         }
         near(total, r.state[d][n]);
         assert.ok(r.retain[d][n] > 0 && r.retain[d][n] < 1);
