@@ -1,5 +1,7 @@
 # Layerwise: from model walkthroughs to a reusable learning skill
 
+> Archived for historical context. See the [current chapter overview](../../README.md#chapter-overview) for what’s available today.
+
 Status: exploration plan, updated 26 September 2026. This records the product direction discussed with the user; it does not implement new lessons or establish a universal teaching template.
 
 ## Direction and current decisions

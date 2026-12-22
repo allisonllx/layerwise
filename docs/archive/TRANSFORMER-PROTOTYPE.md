@@ -1,5 +1,7 @@
 # Prototype handoff
 
+> Archived for historical context. See the [current chapter overview](../../README.md#chapter-overview) for what’s available today.
+
 Question: does following a token through named tensor axes and real calculations make a transformer easier to learn?
 
 Implemented: twelve connected steps, three sentence lengths, Q/K/V selection, MLP substeps, causal masking, selectable values, numerical inspector, code, replay, automatic playback, keyboard navigation, diagram zoom, and expandable architecture. Mobile diagrams scroll horizontally to keep values legible. Reduced-motion settings are respected.

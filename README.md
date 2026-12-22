@@ -50,9 +50,9 @@ Start with a single reply. Then add more requests and watch what happens as they
 
 The lessons use small examples so you can inspect individual calculations. Systems timings and speedups come from illustrative models. They are not hardware benchmarks.
 
-- [Model notes](MODEL-NOTES.md) cover training examples, recorded data, assumptions and validation scripts.
+- [Model notes](docs/MODEL-NOTES.md) cover training examples, recorded data, assumptions and validation scripts.
 - [Inference systems guide](docs/inference/README.md) includes screenshots, simulation rules, primary sources and browser checks.
-- [Design guide](DESIGN.md) describes the visual language and interactions.
+- [Design guide](docs/DESIGN.md) explains the original model walkthroughs and their interaction patterns.
 
 ## Run locally
 
