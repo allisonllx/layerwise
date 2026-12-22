@@ -22,12 +22,14 @@ export const cnnStepIds = [
   'softmax',
 ];
 export const clipStepIds = [
+  'first-guess',
   'encoders',
   'similarity',
   'contrastive-learning',
   'cross-entropy',
   'sgd',
   'inference',
+  'recap',
 ];
 export const lessons = [
   {
@@ -73,12 +75,12 @@ export const lessons = [
     title: 'Inside CLIP',
     kind: 'Method',
     href: '/clip',
-    steps: 6,
+    steps: clipStepIds.length,
     question: 'How do images and words learn to align?',
     description:
       'Follow paired examples from similarity to a contrastive loss, a weight update and frozen-encoder inference.',
     unit: 'One image–caption pair',
-    scope: 'Toy training + inference · prototype',
+    scope: 'Toy training + inference',
     prerequisites: ['Vectors and dot products'],
     concepts: [
       { name: 'Contrastive learning', step: 'contrastive-learning' },

@@ -1,8 +1,10 @@
-# CLIP paced lesson trial
+# Inside CLIP
 
-The earlier 32-second Watch/Explore split is superseded. User feedback found the two modes redundant and contrastive learning insufficiently visualized. The approved revision preserves the examples and palette but adopts the CNN/Transformer lesson rhythm.
+The reader at `/clip` has eight chapters. The opening asks learners to match an image with a caption before seeing the model’s guess. Six chapters follow the calculation through inference. The recap compares all three training pairs before and after training.
 
-## Six steps
+Journal uses Paprika by default. Playbook uses Blueberry. The header switch changes presentation in place. The browser stores only the theme under `layerwise.clip.theme`. A chapter link preserves the reading position on reload. Experiment selections and predictions live in memory.
+
+## Six calculation chapters
 
 1. Supplied image/text features → separate linear encoders → unit vectors.
 2. Inspect coordinate products for one cosine similarity, then the batch matrix.
@@ -11,7 +13,9 @@ The earlier 32-second Watch/Explore split is superseded. User feedback found the
 5. Backpropagate through the symmetric objective and normalization into both weight matrices. Inspect a selected gradient, the SGD update and recomputed loss/matrix. Scrubbing reverses the demonstration; “Inspect next update” moves to the next computed snapshot.
 6. Fixed encoders after 40 updates compare a held-out toy feature vector with candidate descriptions. Removing a candidate renormalizes the probabilities without changing weights.
 
-Every step starts paused. Play/Pause/Replay and the slider control only that step. Back/Next precede optional origins, dimensions, arithmetic and pseudocode. Mobile uses a step selector. Selection is retained across the training steps.
+The reader offers optional predictions in chapters 4, 6 and 7. Training playback pauses at update 3, when “cat” takes the lead. Inference always uses the final snapshot, including when a learner skips training.
+
+Each calculation chapter has an **Explore the calculations** dialog. It opens paused with the relevant selections from the reader. Changes inside the dialog are local to that inspection. Close it to return to the original experiment. The dialog also provides dimensions, arithmetic, model scale and pseudocode.
 
 ## Numerical boundaries
 
@@ -26,4 +30,4 @@ Features are hand-picked inputs, not outputs of image decoding or text tokenizat
 - [Original CLIP paper](https://arxiv.org/abs/2103.00020): paired image/text training and transfer through candidate descriptions.
 - [Official implementation](https://github.com/openai/CLIP): encoder representations, normalization and similarity-based inference.
 
-The interface is a trial awaiting feedback; numerical and browser checks do not establish learning effectiveness.
+To check the reader, open `/clip#sgd`, play to update 3, switch themes and confirm the cat still leads at 46.5%. Reload to verify that the theme and chapter persist while the experiment resets. At `/clip#inference`, remove the cat caption and check that the remaining probabilities add to 100%.

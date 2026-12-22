@@ -1,4 +1,5 @@
 import '../../lessons/clip/styles.css';
-import ClipLesson from '../../lessons/clip/lesson';
+import '../../components/lesson-reader.css';
+import ClipLesson from '../../lessons/clip/reader';
 export const metadata = { title: 'Layerwise — Inside CLIP' };
 export default ClipLesson;
