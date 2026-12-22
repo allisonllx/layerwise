@@ -1,10 +1,9 @@
-/* eslint-disable typescript/no-require-imports -- Matches the repository numerical fixture runner. */
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const ts = require('typescript');
-const Module = require('node:module');
-const path = require('node:path');
-const filename = path.join(__dirname, '../lessons/clip/model.ts');
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import ts from 'typescript';
+import Module from 'node:module';
+import path from 'node:path';
+const filename = path.join(import.meta.dirname, '../lessons/clip/model.ts');
 const loaded = new Module(filename);
 loaded._compile(
   ts.transpileModule(fs.readFileSync(filename, 'utf8'), {

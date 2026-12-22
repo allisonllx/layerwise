@@ -71,9 +71,9 @@ The baseline used the working tree as found, including existing Mamba edits. The
 | --- | --- | --- |
 | `npm run build` | Passed | Passed. The build still warns about large chunks, Node module registration and route classification. |
 | `node_modules/.bin/tsc --noEmit` | Passed | Passed. The final repeat added `--incremental false` to avoid changing the tracked build cache. |
-| `npm run lint` | 47 errors | Same 47 diagnostics, compared as sorted lines. Shared UI, mobile hook and legacy CommonJS checks account for them. |
+| `npm run lint` | 47 errors | Passed after removing unused UI code and migrating the numerical checks to ES modules. |
 | `node_modules/.bin/oxlint app/systems app/page.tsx lessons/library lib/systems-catalog.ts lessons/systems scripts/check-systems-browser.mjs components/lesson-reader.tsx` | New scope | Passed |
-| `for f in scripts/check-*.cjs; do node "$f" || exit 1; done` | 7 passed | 7 passed. CLIP, CNN, diffusion, Mamba core, motion and recall, Transformer transitions. |
+| `for f in scripts/check-*.mjs; do [ "$f" = scripts/check-systems-browser.mjs ] && continue; node "$f" || exit 1; done` | 7 passed | 7 passed. CLIP, CNN, diffusion, Mamba core, motion and recall, Transformer transitions. |
 | `node --experimental-strip-types --test lessons/systems/*/test.mjs` | New | 30 passed, 0 failed |
 
 The optional [browser check](../../scripts/check-systems-browser.mjs) uses Playwright separately from application dependencies. Run it with a local server running. Set `BASE_URL` to the actual origin if using the development server. The commands below install the test runner in a temporary directory if needed.

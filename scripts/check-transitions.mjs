@@ -1,17 +1,18 @@
 // Check the numerical teaching sequence against the independent model outputs.
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const ts = require('typescript');
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import os from 'node:os';
+import path from 'node:path';
+import ts from 'typescript';
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'layerwise-transitions-'));
 try {
   for (const name of ['transformer', 'lesson-transitions']) {
-    const source = fs.readFileSync(path.join(__dirname, '..', 'lessons', 'transformer', 'lib', name + '.ts'), 'utf8');
+    const source = fs.readFileSync(path.join(import.meta.dirname, '..', 'lessons', 'transformer', 'lib', name + '.ts'), 'utf8');
     fs.writeFileSync(path.join(temporary, name + '.js'), ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText);
   }
-  const {runModel, examples, bankExamples, gelu} = require(path.join(temporary, 'transformer.js'));
-  const {lessonOperations, operationCalculation} = require(path.join(temporary, 'lesson-transitions.js'));
+  const {runModel, examples, bankExamples, gelu} = (await import(pathToFileURL(path.join(temporary, 'transformer.js')).href)).default;
+  const {lessonOperations, operationCalculation} = (await import(pathToFileURL(path.join(temporary, 'lesson-transitions.js')).href)).default;
   const near = (a,b) => assert.ok(a === b || Math.abs(a-b) < 1e-10, `${a} != ${b}`);
   // The reader swaps one clue. Earlier words cannot see it, and "bank"
   // starts in the same place in both sentences before attention adds context.

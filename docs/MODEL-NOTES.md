@@ -66,9 +66,9 @@ The model demonstrates computations, not learned language understanding. Its nex
 
 ## Validate guided calculations
 
-Run `node scripts/check-transitions.cjs` to check every new transition against the model across all examples, tokens, heads, projection choices and MLP stages.
+Run `node scripts/check-transitions.mjs` to check every new transition against the model across all examples, tokens, heads, projection choices and MLP stages.
 
-Run `node scripts/check-cnn.cjs` for independent convolution fixtures covering both kernel orientations, the complete feature map, stride and boundary patches.
+Run `node scripts/check-cnn.mjs` for independent convolution fixtures covering both kernel orientations, the complete feature map, stride and boundary patches.
 
 ## CLIP
 
@@ -76,7 +76,7 @@ Run `node scripts/check-cnn.cjs` for independent convolution fixtures covering b
 
 The cat, bicycle and tree use supplied three-number features. Two trainable 3 × 3 linear encoders, unit normalization, a fixed score scale of 5, bidirectional cross-entropy and SGD at learning rate 0.1 form a real, deterministic toy calculation. Select any weight to inspect its gradient and update. Inference uses the snapshot after 40 updates and a held-out toy feature vector; candidate removal changes probabilities without retraining. This is not a pretrained CLIP checkpoint, pixel/text processing, or evidence of real-world generalization.
 
-Run `node scripts/check-clip.cjs` to check all encoder gradients against independent finite differences, normalization, uniform-score loss, descent over the 40 updates, and inference with candidate subsets. See [the lesson notes](../lessons/clip/STORYBOARD.md) for the prototype’s scope and sources.
+Run `node scripts/check-clip.mjs` to check all encoder gradients against independent finite differences, normalization, uniform-score loss, descent over the 40 updates, and inference with candidate subsets. See [the lesson notes](../lessons/clip/STORYBOARD.md) for the prototype’s scope and sources.
 
 ## Diffusion
 
@@ -84,14 +84,14 @@ Run `node scripts/check-clip.cjs` to check all encoder gradients against indepen
 
 The tiny U-Net was trained for 4,000 Adam updates on 1,500 8 × 8 handwritten digits. The browser uses bundled recordings of its feature maps, predictions, held-out loss and three 100-step sampling runs. No checkpoint download, API or live training is required. Outputs are imperfect digit-like samples; this is not Stable Diffusion or MNIST.
 
-The route is `app/diffusion/page.tsx`; implementation and recordings live in `lessons/diffusion/`. See [scope and provenance](../lessons/diffusion/NOTES.md). Run `node scripts/check-diffusion.cjs` to validate the recorded reverse steps and U-Net shape operations. To regenerate the recordings with Python, PyTorch, scikit-learn, NumPy and Pillow installed, run `python3 scripts/train-diffusion.py --steps 4000`.
+The route is `app/diffusion/page.tsx`; implementation and recordings live in `lessons/diffusion/`. See [scope and provenance](../lessons/diffusion/NOTES.md). Run `node scripts/check-diffusion.mjs` to validate the recorded reverse steps and U-Net shape operations. To regenerate the recordings with Python, PyTorch, scikit-learn, NumPy and Pillow installed, run `python3 scripts/train-diffusion.py --steps 4000`.
 
 ## Mamba
 
-`/mamba` now opens a five-step introduction built around remembering the latest starred letter. Compare two explicit memory rules on the same inputs before connecting the behaviour to Mamba-1. This is a labelled, scripted illustration, not trained recall. The existing numerical lesson is preserved at `/mamba/calculations`, with different inputs and illustrative weights clearly stated. `node scripts/check-mamba-recall.cjs` checks the teaching examples and causal prefixes.
+`/mamba` now opens a five-step introduction built around remembering the latest starred letter. Compare two explicit memory rules on the same inputs before connecting the behaviour to Mamba-1. This is a labelled, scripted illustration, not trained recall. The existing numerical lesson is preserved at `/mamba/calculations`, with different inputs and illustrative weights clearly stated. `node scripts/check-mamba-recall.mjs` checks the teaching examples and causal prefixes.
 
 The `/mamba/calculations` lesson follows a numerical sequence through five steps: input projection, causal convolution, input-dependent parameters, recurrent state updates, and the full mixer block with readout and gating. Select a sequence position and any of eight state cells; play or scrub at your own pace. Three examples include the same values with different explicit markers.
 
 This uses fixed, illustrative, untrained weights. It demonstrates the Mamba-1 computation, not learned selective recall, a trained language model, or Mamba-2. Optional detail panels include dimensions, exact projections, pseudocode, and a clearly labelled real-scale example. See [the lesson notes](../lessons/mamba/NOTES.md) for scope and sources.
 
-Run `node scripts/check-mamba.cjs` for 444 numerical comparisons, causal-prefix checks, independently unrolled recurrence checks and saved PyTorch reference outputs. Regenerate those reference outputs with `python3 scripts/mamba-reference.py` in an environment with PyTorch.
+Run `node scripts/check-mamba.mjs` for 444 numerical comparisons, causal-prefix checks, independently unrolled recurrence checks and saved PyTorch reference outputs. Regenerate those reference outputs with `python3 scripts/mamba-reference.py` in an environment with PyTorch.

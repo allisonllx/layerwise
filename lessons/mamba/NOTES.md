@@ -10,7 +10,7 @@ The browser evaluates a sequential scan. It does not implement the hardware-awar
 
 ## Validation
 
-`node scripts/check-mamba.cjs` compares against an independently unrolled recurrence, all causal prefixes, zero inputs, and saved float64 PyTorch fixtures. `scripts/mamba-reference.py` independently expresses the projections as matrices and the convolution as grouped conv1d. These validate arithmetic for the examples, not model quality.
+`node scripts/check-mamba.mjs` compares against an independently unrolled recurrence, all causal prefixes, zero inputs, and saved float64 PyTorch fixtures. `scripts/mamba-reference.py` independently expresses the projections as matrices and the convolution as grouped conv1d. These validate arithmetic for the examples, not model quality.
 
 ## Sources
 
@@ -24,7 +24,7 @@ The real-scale panel uses official Mamba-1 defaults (expansion 2, state size 16,
 
 Step 4 adds a signed number-line close-up linked to sequence progress and the selected history bar. Retention and addition are interpolated for teaching; they are not extra recurrent timesteps. The before/after matrices and equation show exact completed model values. Reduced-motion preference uses discrete stage values. Playback is user-initiated; the local phase slider and stage buttons allow inspection without playback. No sound or generated assets are used.
 
-Run `node scripts/check-mamba-motion.cjs` to check interpolation endpoints, signs, cancellation and bounds. Visual evidence and the production brief are local under `.incline/studies/mamba-state-motion-v1`.
+Run `node scripts/check-mamba-motion.mjs` to check interpolation endpoints, signs, cancellation and bounds. Visual evidence and the production brief are local under `.incline/studies/mamba-state-motion-v1`.
 
 ## Reader and calculations
 
@@ -32,4 +32,4 @@ The game in `/mamba` compares two handwritten rules. Readers can edit the stars,
 
 The reader shares card selection and state coordinates across chapters. The calculation dialog opens a copy of the current example. The standalone `/mamba/calculations` route retains the original numerical examples and links. Both views use the saved reading theme.
 
-Run `node scripts/check-mamba-recall.cjs` for the game and its input encoding. The model checks also compare the surviving contributions from each position against an independent expansion of the recurrence.
+Run `node scripts/check-mamba-recall.mjs` for the game and its input encoding. The model checks also compare the surviving contributions from each position against an independent expansion of the recurrence.

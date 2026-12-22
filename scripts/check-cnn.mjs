@@ -1,11 +1,11 @@
 // Independent fixtures: boundary placements, stride subsampling, signed outputs,
 // and kernel orientation (CNN cross-correlation does not flip the weights).
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const ts = require('typescript');
-const path = require('node:path');
-const Module = require('node:module');
-const filename = path.join(__dirname, '../lessons/cnn/model.ts');
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import ts from 'typescript';
+import path from 'node:path';
+import Module from 'node:module';
+const filename = path.join(import.meta.dirname, '../lessons/cnn/model.ts');
 const source = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
 const loaded = new Module(filename); loaded._compile(source, filename);
 const {convolve, contributions, image, kernels, outputSize} = loaded.exports;
@@ -70,7 +70,7 @@ for (const {values} of letters) {
   }
 }
 console.log('All eight filter settings match physical removal on T, L and the cross.');
-const stageFile=path.join(__dirname,'../lessons/cnn/stages.ts');
+const stageFile=path.join(import.meta.dirname,'../lessons/cnn/stages.ts');
 const stagesModule=new Module(stageFile);
 stagesModule.require=()=>loaded.exports;
 stagesModule._compile(ts.transpileModule(fs.readFileSync(stageFile,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,stageFile);
@@ -92,7 +92,7 @@ for (const m of cases){
 console.log('All edge and letter cases passed, including pooled features, shared weights, scores and shapes.');
 
 // Scrubbing must keep highlighted operands and outputs in the same operation.
-const focusFile=path.join(__dirname,'../lessons/cnn/stage-focus.ts');
+const focusFile=path.join(import.meta.dirname,'../lessons/cnn/stage-focus.ts');
 const focusModule=new Module(focusFile);
 focusModule.require=name=>name==='./stages'?stagesModule.exports:loaded.exports;
 focusModule._compile(ts.transpileModule(fs.readFileSync(focusFile,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,focusFile);
@@ -114,7 +114,7 @@ console.log('Animation focus checks passed: every revealed output, pooling windo
 
 // Compare every backpropagated filter gradient with a numerical derivative
 // of the full CNN loss. Check the learned scoring weights and biases too.
-const trainFile = path.join(__dirname, '../lessons/cnn/training.ts');
+const trainFile = path.join(import.meta.dirname, '../lessons/cnn/training.ts');
 const trainModule = new Module(trainFile);
 trainModule.require = () => loaded.exports;
 trainModule._compile(ts.transpileModule(fs.readFileSync(trainFile,'utf8'), {

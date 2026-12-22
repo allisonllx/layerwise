@@ -26,7 +26,7 @@ The reader rounds numbers for display. The calculation dialog usually shows thre
 
 ## Verification
 
-`node scripts/check-diffusion.cjs` independently checks every recorded reverse step and posterior mean, the zero-noise last step, feature dimensions, average pooling, nearest-neighbor upsampling and exact skip concatenation. It also checks that mixing and undoing the mix with the saved noise recovers all 64 pixels at every timestep for all three digits. Browser checks cover chapter links, the pixel selection, playback and responsive layouts.
+`node scripts/check-diffusion.mjs` independently checks every recorded reverse step and posterior mean, the zero-noise last step, feature dimensions, average pooling, nearest-neighbor upsampling and exact skip concatenation. It also checks that mixing and undoing the mix with the saved noise recovers all 64 pixels at every timestep for all three digits. Browser checks cover chapter links, the pixel selection, playback and responsive layouts.
 
 ## U-Net overview
 

@@ -20,4 +20,4 @@ At `#training`, a separate network starts with reproducible random weights and z
 
 Each image keeps its edits across chapters and themes. The calculation dialog opens with the current settings. Changes inside it reset when the dialog closes.
 
-Run `node scripts/check-cnn.cjs` from the project root to check the model, gradients, training and animation focus. For UI checks, change stride on the lighthouse, edit a letter, follow a pooled value into both scores, and compare training steps in the replay. Check both themes on a narrow screen.
+Run `node scripts/check-cnn.mjs` from the project root to check the model, gradients, training and animation focus. For UI checks, change stride on the lighthouse, edit a letter, follow a pooled value into both scores, and compare training steps in the replay. Check both themes on a narrow screen.

@@ -1,9 +1,9 @@
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const Module = require('node:module');
-const ts = require('typescript');
-const filename = path.resolve(__dirname, '../lessons/mamba/model.ts');
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import Module from 'node:module';
+import ts from 'typescript';
+const filename = path.resolve(import.meta.dirname, '../lessons/mamba/model.ts');
 const loaded = new Module(filename);
 loaded.filename = filename;
 loaded._compile(
@@ -74,7 +74,7 @@ assert.notDeepEqual(
   run(examples[1].values, examples[1].marks).at(-1).state,
 );
 // Fixtures independently computed with float64 PyTorch matrix projections and conv1d.
-const fixtures = require('./fixtures/mamba-reference.json');
+import fixtures from './fixtures/mamba-reference.json' with { type: 'json' };
 fixtures.forEach((fixture, i) => {
   const result = run(examples[i].values, examples[i].marks);
   result.forEach((r, t) => {

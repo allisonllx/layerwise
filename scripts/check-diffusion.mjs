@@ -1,10 +1,10 @@
-/* eslint-disable typescript/no-require-imports -- Node runs this check as CommonJS. */
-const assert = require('node:assert/strict');
-const d = require('../lessons/diffusion/recording.json');
-const ts = require('typescript');
-const fs = require('node:fs');
-const Module = require('node:module');
-const filename = require.resolve('../lessons/diffusion/model.ts');
+import assert from 'node:assert/strict';
+import d from '../lessons/diffusion/recording.json' with { type: 'json' };
+import ts from 'typescript';
+import fs from 'node:fs';
+import Module from 'node:module';
+import path from 'node:path';
+const filename = path.resolve(import.meta.dirname, '../lessons/diffusion/model.ts');
 const model = new Module(filename);
 model.filename = filename;
 model._compile(

@@ -1,10 +1,10 @@
-const fs = require('node:fs');
-const ts = require('typescript');
-const Module = require('node:module');
-const assert = require('node:assert/strict');
-const path = require('node:path');
-const filename = path.resolve(__dirname, '../lessons/mamba/recall.ts');
-const mod = new Module(filename, module);
+import fs from 'node:fs';
+import ts from 'typescript';
+import Module from 'node:module';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+const filename = path.resolve(import.meta.dirname, '../lessons/mamba/recall.ts');
+const mod = new Module(filename);
 mod._compile(
   ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS },

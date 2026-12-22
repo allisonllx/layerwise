@@ -23,7 +23,7 @@ Features are hand-picked inputs, not outputs of image decoding or text tokenizat
 
 ## Checks
 
-`node scripts/check-clip.cjs` independently checks all 18 gradients at two training snapshots using central differences, checks the uniform-score loss equals ln(3), verifies unit vectors and normalized probabilities, descent across 40 updates, and candidate subset/reordering behavior.
+`node scripts/check-clip.mjs` independently checks all 18 gradients at two training snapshots using central differences, checks the uniform-score loss equals ln(3), verifies unit vectors and normalized probabilities, descent across 40 updates, and candidate subset/reordering behavior.
 
 ## References
 

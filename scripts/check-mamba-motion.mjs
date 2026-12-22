@@ -1,9 +1,10 @@
-const fs = require('node:fs');
-const ts = require('typescript');
-const Module = require('node:module');
-const assert = require('node:assert/strict');
-const filename = require('node:path').resolve(__dirname, '../lessons/mamba/motion.ts');
-const mod = new Module(filename, module);
+import fs from 'node:fs';
+import ts from 'typescript';
+import Module from 'node:module';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+const filename = path.resolve(import.meta.dirname, '../lessons/mamba/motion.ts');
+const mod = new Module(filename);
 mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {compilerOptions:{module: ts.ModuleKind.CommonJS}}).outputText, filename);
 const {stateMotion} = mod.exports;
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-10, `${a} != ${b}`);
