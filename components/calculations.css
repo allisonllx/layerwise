@@ -1,0 +1,637 @@
+/* Keep the reader's paper, ink and accents, including inside SVG diagrams. */
+.calculation-inspector {
+  --panel: var(--paper);
+  --zero: #eee9db;
+  --positive: #e69171;
+  --negative: #78b8a9;
+  --purple: #28664f;
+  --gold: #90530e;
+  --title-font: fraunces, Georgia, serif;
+  --title-weight: 450;
+  --border: 1px solid var(--edge);
+  --card-radius: 14px;
+  font:
+    16px/1.5 dm-sans,
+    sans-serif;
+  background-color: var(--bg);
+  color: var(--ink);
+  border: var(--border);
+  border-radius: 20px;
+  padding: 0;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(96vw, 1370px);
+  height: 94dvh;
+  max-width: none;
+  max-height: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 20px 100px #30271438;
+}
+.calculation-inspector.playbook {
+  --title-font: var(--font);
+  --title-weight: 780;
+  --zero: #e7edf4;
+  --positive: #83b1f0;
+  --negative: #f6ac66;
+  --border: 2px solid var(--ink);
+  --card-radius: 18px;
+}
+.calculation-inspector::backdrop {
+  background: #17252373;
+}
+.calculation-inspector :is(h1, h2, .calculation-header strong) {
+  font-family: var(--title-font);
+  font-weight: var(--title-weight);
+  letter-spacing: -0.035em;
+}
+.calculation-inspector .calculation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--paper);
+  padding: 0 24px;
+  border-bottom: var(--border);
+  min-height: 62px;
+}
+.calculation-inspector .calculation-header :is(strong, button, .header-tools) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.calculation-inspector .calculation-header strong {
+  font-size: 21px;
+}
+.calculation-inspector .calculation-header strong svg {
+  color: var(--accent);
+}
+.calculation-inspector .calculation-header button {
+  font-size: 14px;
+  border: 1px solid transparent;
+  text-decoration: none;
+  padding: 7px 10px;
+  color: var(--muted);
+  border-radius: 9px;
+}
+.calculation-inspector .calculation-header .calc-close {
+  border-color: var(--line);
+  padding: 8px;
+}
+.calculation-inspector .workspace {
+  grid-template-columns: 242px minmax(0, 1fr);
+  align-items: start;
+}
+.calculation-inspector .calc-index {
+  position: sticky;
+  top: 62px;
+  max-height: calc(94dvh - 64px);
+  overflow: auto;
+  padding: 24px 16px;
+  scrollbar-width: thin;
+}
+.calculation-inspector .calc-index h2 {
+  margin: 0 0 5px 10px;
+  font:
+    700 11px/1.35 dm-sans,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--muted);
+}
+.calculation-inspector .calc-index > div + div {
+  margin-top: 15px;
+}
+.calculation-inspector .calc-index p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 18px 10px;
+}
+.calculation-inspector .calc-index .lesson-nav-step {
+  font-size: 14px;
+  line-height: 1.35;
+  gap: 10px;
+  align-items: center;
+  margin: 1px 0;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+}
+.calculation-inspector .lesson-nav-step .lesson-nav-number {
+  font:
+    600 11px/1 dm-sans,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.calculation-inspector .calc-index [aria-current='step'] {
+  color: var(--accent);
+  background: var(--pale);
+  font-weight: 700;
+  border-color: var(--line);
+}
+.calculation-inspector .calc-picker {
+  display: none;
+}
+.calculation-inspector .lesson {
+  padding: 26px clamp(22px, 3vw, 50px) 28px;
+  border-left: 1px solid var(--line);
+}
+.calculation-inspector :is(.lesson-heading, .orientation-anchor) {
+  scroll-margin-top: 84px;
+}
+.calculation-inspector .eyebrow {
+  font-weight: 750;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  margin-bottom: 8px;
+}
+.calculation-inspector h1 {
+  font-size: clamp(30px, 3vw, 46px);
+  line-height: 1.1;
+  text-wrap: balance;
+  margin: 0;
+}
+.calculation-inspector .journey-question {
+  margin: 12px 0 18px;
+}
+.calculation-inspector .journey-question p {
+  font-size: 18px;
+  margin: 0 0 3px;
+}
+.calculation-inspector .watch-for {
+  font-size: 15px;
+}
+.calculation-inspector .section-label {
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  font-size: 11px;
+}
+.calculation-inspector .input-strip {
+  gap: 12px 18px;
+  margin-bottom: 18px;
+}
+.calculation-inspector .tokens button {
+  padding: 7px 10px;
+  gap: 8px;
+  font-weight: 600;
+}
+.calculation-inspector .example-picker select {
+  max-width: min(220px, 70vw);
+  font-size: 13px;
+}
+.calculation-inspector
+  :is(
+    .primary,
+    .secondary,
+    .tokens button,
+    .mini-button,
+    .icon-button,
+    .operation-stages button,
+    select,
+    input[type='number']
+  ) {
+  border: 1px solid var(--line);
+  background-color: var(--paper);
+  color: var(--ink);
+  border-radius: 8px;
+}
+.calculation-inspector select {
+  padding-block: 7px;
+  max-width: 100%;
+}
+.calculation-inspector input[type='number'] {
+  padding: 6px;
+  max-width: 100%;
+}
+.calculation-inspector .tokens button small {
+  color: inherit;
+  opacity: 0.8;
+}
+.calculation-inspector :is(.primary, .secondary) {
+  font-weight: 650;
+  font-size: 14px;
+  min-height: 36px;
+  padding: 8px 15px;
+}
+.calculation-inspector .primary,
+.calculation-inspector .tokens button.selected {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.calculation-inspector.playbook
+  :is(
+    .primary,
+    .secondary,
+    .tokens button,
+    .calc-close,
+    .calc-index [aria-current='step']
+  ) {
+  border: 1.5px solid var(--ink);
+  box-shadow: 1px 2px var(--ink);
+}
+.calculation-inspector button:not(:disabled):hover {
+  background: var(--pale);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.calculation-inspector .canvas {
+  background: var(--paper);
+  border: var(--border);
+  border-radius: var(--card-radius);
+  box-shadow: 0 6px 16px #50352008;
+}
+.calculation-inspector.playbook .canvas {
+  box-shadow: var(--shadow);
+}
+.calculation-inspector .canvas-toolbar {
+  background: var(--pale);
+  padding: 10px 20px;
+  font-size: 14px;
+}
+.calculation-inspector .canvas-toolbar > span {
+  font-weight: 700;
+}
+.calculation-inspector .canvas-toolbar .display-options summary {
+  font-size: 13px;
+  color: var(--accent);
+  font-weight: 650;
+}
+.calculation-inspector .display-options summary::after {
+  content: ' +';
+}
+.calculation-inspector .display-options[open] summary::after {
+  content: ' −';
+}
+.calculation-inspector .tensor-tabs {
+  margin: 16px 20px;
+  gap: 8px;
+}
+.calculation-inspector .tensor-tabs button {
+  font-size: 13px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+.calculation-inspector .tensor-tabs button span {
+  color: inherit;
+  font-size: inherit;
+  font-weight: 500;
+}
+.calculation-inspector .heatmap-mode {
+  border-color: var(--line);
+  background: var(--paper);
+}
+.calculation-inspector .heatmap-mode button {
+  color: var(--ink);
+}
+.calculation-inspector
+  :is(.operation-transition, .value-mixing, .transformation) {
+  background: var(--paper);
+  border-color: var(--line);
+  padding: 18px 20px;
+}
+.calculation-inspector .transformation-heading {
+  color: var(--accent);
+  align-items: center;
+  font-size: 14px;
+  font-weight: 700;
+}
+.calculation-inspector .transformation-heading .section-label {
+  color: var(--accent);
+}
+.calculation-inspector :is(.mix-caption, .transformation p) {
+  color: var(--ink);
+  min-height: 0;
+  margin: 6px 0 12px;
+  line-height: 1.5;
+}
+.calculation-inspector .transformation-selectors {
+  margin: 12px 0;
+}
+.calculation-inspector
+  :is(
+    .transformation-selectors,
+    .mix-arithmetic,
+    .transformation-controls output,
+    .result-shortcut-note,
+    .tensor-tabs button,
+    .rounding-note,
+    .heatmap-legend,
+    .scale-note,
+    .model-disclaimer
+  ) {
+  color: var(--muted);
+}
+.calculation-inspector .result-shortcut-note {
+  font-size: 13px;
+  margin: 5px 0 10px;
+}
+.calculation-inspector .transformation-controls input {
+  accent-color: var(--accent);
+}
+.calculation-inspector .transformation-controls {
+  margin-top: 12px;
+}
+.calculation-inspector .transformation-controls .secondary:first-child {
+  background: var(--accent);
+  color: white;
+}
+.calculation-inspector
+  :is(
+    .operation-stages button[aria-pressed='true'],
+    .heatmap-mode button[aria-pressed='true'],
+    .tensor-tabs button.active,
+    .intuition-options button[aria-pressed='true']
+  ) {
+  background: var(--pale);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.calculation-inspector .operation-transition .mix-arithmetic input {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.calculation-inspector .diagram-scroll {
+  background: color-mix(in srgb, var(--bg) 60%, var(--paper));
+  border-radius: 10px;
+}
+.calculation-inspector .diagram-scroll svg {
+  font-variant-numeric: tabular-nums;
+  font-family: dm-sans, sans-serif;
+}
+.calculation-inspector :is(.column-label, .diagram-label, .row-label) {
+  fill: var(--muted);
+}
+.calculation-inspector .diagram-equation {
+  fill: var(--ink);
+}
+.calculation-inspector .selected-label {
+  fill: var(--accent);
+  font-weight: 800;
+}
+.calculation-inspector .colour-ramp {
+  background: linear-gradient(
+    90deg,
+    var(--negative),
+    var(--zero),
+    var(--positive)
+  );
+  border-color: var(--line);
+}
+.calculation-inspector .colour-ramp.positive {
+  background: linear-gradient(90deg, var(--zero), var(--positive));
+}
+.calculation-inspector .journey-takeaway {
+  padding: 16px 20px;
+  border-radius: var(--card-radius);
+  background: var(--pale);
+  border: 0;
+  margin: 20px 0;
+  max-width: none;
+}
+.calculation-inspector .journey-takeaway h2 {
+  font-size: 24px;
+  margin: 5px 0;
+}
+.calculation-inspector
+  :is(
+    .journey-detail,
+    .code-box,
+    .model-scale,
+    .orientation,
+    .lesson-summary,
+    .about-panel
+  ) {
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.calculation-inspector :is(.shape-strip, .dimension-example) {
+  background: var(--bg);
+}
+.calculation-inspector
+  :is(
+    .about-panel p,
+    .orientation p,
+    .orientation .section-label,
+    .orientation-actions span,
+    .orientation-top button,
+    .lesson-summary p,
+    .lesson-summary .lesson-summary-scope,
+    .model-scale td,
+    .symbol-guide dd,
+    .symbol-guide summary,
+    .dimension-equation p,
+    .dimension-equation p > span,
+    .math-operator,
+    .shape-key dd,
+    .shape-role,
+    .shape-strip small,
+    .tensor-flow-row small,
+    .tensor-parameter-note,
+    .contraction-note,
+    .residual-explainer p,
+    .dim-batch
+  ) {
+  color: var(--muted);
+}
+.calculation-inspector
+  :is(
+    .dimension-equation b,
+    .tensor-flow-row strong,
+    .residual-explainer strong,
+    .code-box pre
+  ) {
+  color: var(--ink);
+}
+.calculation-inspector
+  :is(.dim-token, .symbol-guide dt, .tensor-source, .tensor-flow-operation) {
+  color: var(--accent);
+}
+.calculation-inspector .dim-head {
+  color: var(--gold);
+}
+.calculation-inspector .dim-feature {
+  color: var(--purple);
+}
+.calculation-inspector .tensor-shape {
+  color: var(--muted) !important;
+}
+.calculation-inspector .progress-dots button::after {
+  background: var(--line);
+}
+.calculation-inspector .progress-dots .active::after {
+  background: var(--accent);
+}
+.calculation-inspector :is(.lesson-summary li, .residual-explainer) {
+  border-color: var(--line);
+}
+@media (max-width: 1050px) {
+  .calculation-inspector .lesson-heading {
+    scroll-margin-top: 150px;
+  }
+  .calculation-inspector .workspace {
+    display: block;
+  }
+  .calculation-inspector .calc-index {
+    display: none;
+  }
+  .calculation-inspector .lesson {
+    border-left: 0;
+  }
+  .calculation-inspector .calc-picker {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+    font-size: 14px;
+  }
+  .calculation-inspector .calc-picker select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+@media (max-width: 760px) {
+  .calculation-inspector {
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .calculation-inspector .calculation-header {
+    padding: 0 12px;
+    gap: 4px;
+    min-height: 56px;
+  }
+  .calculation-inspector .calculation-header strong {
+    font-size: 17px;
+    line-height: 1.1;
+  }
+  .calculation-inspector .calculation-header .header-tools {
+    gap: 2px;
+  }
+  .calculation-inspector .calculation-header button {
+    padding: 7px;
+  }
+  .calculation-inspector .calculation-header button span {
+    display: none;
+  }
+  .calculation-inspector .lesson {
+    padding: 16px;
+  }
+  .calculation-inspector .journey-question p {
+    font-size: 16px;
+  }
+  .calculation-inspector .input-strip > .section-label {
+    max-width: none;
+  }
+  .calculation-inspector .tokens {
+    gap: 5px;
+  }
+  .calculation-inspector .tokens button {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  .calculation-inspector .canvas-toolbar {
+    padding: 9px 12px;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .calculation-inspector
+    :is(.operation-transition, .value-mixing, .transformation) {
+    padding: 14px 12px;
+  }
+  .calculation-inspector .transformation-heading {
+    flex-wrap: wrap;
+  }
+  .calculation-inspector .transformation-selectors {
+    gap: 8px;
+  }
+  .calculation-inspector .tensor-tabs {
+    margin: 12px;
+    gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .calculation-inspector .tensor-tabs:has(button:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .calculation-inspector .tensor-tabs button {
+    font-size: 12px;
+    padding: 8px 3px;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .calculation-inspector .display-options[open] {
+    width: 100%;
+  }
+  .calculation-inspector .diagram-scroll {
+    overscroll-behavior-x: contain;
+  }
+  .calculation-inspector .transformation-controls {
+    gap: 8px;
+  }
+  .calculation-inspector .transformation-controls .secondary {
+    min-width: 70px;
+  }
+}
+
+.calculation-inspector .transformation-controls {
+  margin: 12px 0 14px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.calculation-inspector .transformation-controls output {
+  font-size: 14px;
+}
+.calculation-inspector .transformation-controls label {
+  display: flex;
+  align-items: center;
+}
+.calculation-inspector [data-cell]:focus-visible rect {
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+.calculation-inspector [data-cell]:focus-visible {
+  outline: none;
+}
+@media (max-width: 550px) {
+  .calculation-inspector .transformation-selectors label {
+    justify-content: space-between;
+    flex: 1 1 auto;
+  }
+  .calculation-inspector .transformation-controls {
+    padding: 6px;
+    gap: 5px;
+  }
+  .calculation-inspector .transformation-controls .secondary {
+    font-size: 13px;
+    padding: 6px;
+    min-width: 65px;
+  }
+  .calculation-inspector .transformation-controls label {
+    min-width: 50px;
+  }
+  .calculation-inspector .transformation-controls input {
+    min-width: 0;
+  }
+  .calculation-inspector .tokens button {
+    gap: 3px;
+    padding: 6px;
+    font-size: 13px;
+  }
+  .calculation-inspector .tokens button small {
+    font-size: 10px;
+  }
+}
