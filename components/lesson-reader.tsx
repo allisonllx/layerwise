@@ -128,13 +128,12 @@ function subscribeToTheme(notify: () => void) {
   return () => window.removeEventListener('storage', notify);
 }
 
+export function useStoredReaderTheme() {
+  return useSyncExternalStore(subscribeToTheme, readTheme, defaultTheme);
+}
 // Keep the same part of a tall chapter in view when typography and artwork change.
-function useReaderTheme(reader: RefObject<HTMLDivElement | null>) {
-  const preference = useSyncExternalStore(
-    subscribeToTheme,
-    readTheme,
-    defaultTheme,
-  );
+export function useReaderTheme(reader: RefObject<HTMLDivElement | null>) {
+  const preference = useStoredReaderTheme();
   const [choice, setChoice] = useState<Theme>();
   const theme = choice ?? preference;
   const position = useRef<{ element: HTMLElement; top: number } | null>(null);
@@ -174,6 +173,37 @@ function useReaderTheme(reader: RefObject<HTMLDivElement | null>) {
     }
   }
   return { theme, selectTheme };
+}
+
+export function ThemePicker({
+  theme,
+  selectTheme,
+}: {
+  theme: Theme;
+  selectTheme: (next: Theme) => void;
+}) {
+  return (
+    <fieldset className="theme-picker" aria-label="Reading theme">
+      <button
+        aria-label="Journal"
+        title="Journal · Paprika"
+        aria-pressed={theme === 'journal'}
+        onClick={() => selectTheme('journal')}
+      >
+        <BookOpen />
+        <span>Journal</span>
+      </button>
+      <button
+        aria-label="Playbook"
+        title="Playbook · Blueberry"
+        aria-pressed={theme === 'playbook'}
+        onClick={() => selectTheme('playbook')}
+      >
+        <Gamepad2 />
+        <span>Playbook</span>
+      </button>
+    </fieldset>
+  );
 }
 
 export default function LessonReader({
@@ -331,26 +361,7 @@ export default function LessonReader({
               ))}
             </div>
             <div className="tools">
-              <fieldset className="theme-picker" aria-label="Reading theme">
-                <button
-                  aria-label="Journal"
-                  title="Journal · Paprika"
-                  aria-pressed={!play}
-                  onClick={() => selectTheme('journal')}
-                >
-                  <BookOpen />
-                  <span>Journal</span>
-                </button>
-                <button
-                  aria-label="Playbook"
-                  title="Playbook · Blueberry"
-                  aria-pressed={play}
-                  onClick={() => selectTheme('playbook')}
-                >
-                  <Gamepad2 />
-                  <span>Playbook</span>
-                </button>
-              </fieldset>
+              <ThemePicker theme={theme} selectTheme={selectTheme} />
               <button
                 ref={trigger}
                 className="openmenu"

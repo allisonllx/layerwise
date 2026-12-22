@@ -1,0 +1,270 @@
+import { useState } from 'react';
+import { Range, Choice } from '../controls';
+import type { SystemLesson } from '../types';
+import { run, type Policy } from './model';
+
+type Run = ReturnType<typeof run>;
+function Trace({
+  name,
+  result,
+  scale,
+}: {
+  name: string;
+  result: Run;
+  scale: number;
+}) {
+  const { calls, duration, ttft, gap } = result;
+  return (
+    <div>
+      <div className="chunking-key">
+        <strong>{name}</strong>
+        <span>
+          {duration} ms · {calls.length} calls
+        </span>
+      </div>
+      <div className="chunking-time">
+        {calls.map((c) => (
+          <div
+            key={c.start}
+            className="chunking-call"
+            style={{ width: ((c.end - c.start) / scale) * 100 + '%' }}
+            title={c.start + '–' + c.end + ' ms'}
+          >
+            <span data-on={!!c.decode}>{c.decode ? '1' : ''}</span>
+            <span data-on={!!c.prompt} data-first={c.first}>
+              {c.prompt || ''}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="sys-caption">
+        Your longest wait <strong>{gap} ms</strong> · ◆ Their first token{' '}
+        <strong>{ttft} ms</strong>
+      </div>
+    </div>
+  );
+}
+function Stall() {
+  const [tokens, setTokens] = useState(12);
+  const whole = run(tokens, 4, 'Whole prompt');
+  const mixed = run(tokens, 4, 'Decode first');
+  const scale = Math.max(whole.duration, mixed.duration);
+  return (
+    <div className="sys-stack">
+      <Range
+        label="New prompt"
+        min={2}
+        max={18}
+        step={2}
+        value={tokens}
+        onChange={setTokens}
+        unit=" tokens"
+      />
+      <div className="sys-caption">
+        Time → Each column lasts one model call. Each 1 on top adds a token to
+        your reply. The bottom row counts how many tokens of the new prompt the
+        server reads.
+      </div>
+      <Trace name="Whole prompt first" result={whole} scale={scale} />
+      <Trace name="Mix in chunks" result={mixed} scale={scale} />
+      <div className="sys-result">
+        Mixing cuts the longest gap by {whole.gap - mixed.gap} ms. The new user
+        waits {mixed.ttft - whole.ttft} ms longer for a first token.
+      </div>
+      <p className="sys-caption">
+        Simulated · 2 ms per call + 1 ms per input token. Mixed calls reserve
+        one decode and take up to three prompt tokens. The final prompt call
+        emits the first reply (◆).
+      </p>
+    </div>
+  );
+}
+function Budget() {
+  const [budget, setBudget] = useState(1);
+  const [policy, setPolicy] = useState<Policy>('Decode first');
+  const priority = run(12, budget, policy);
+  const other: Policy =
+    policy === 'Decode first' ? 'Prompt first' : 'Decode first';
+  const alt = run(12, budget, other);
+  const mixedCount = priority.calls.filter((c) => c.prompt && c.decode).length;
+  const scale = Math.max(alt.duration, priority.duration);
+  return (
+    <div className="sys-stack">
+      <Range
+        label="Total tokens per call"
+        min={1}
+        max={13}
+        value={budget}
+        onChange={setBudget}
+      />
+      <Choice
+        label="Inspect a policy"
+        options={['Decode first', 'Prompt first']}
+        value={policy}
+        onChange={setPolicy}
+      />
+      <Trace name={policy} result={priority} scale={scale} />
+      <p className="sys-caption">
+        Each 1 on top delivers a live token at the right edge. Below, only the
+        final prompt chunk (◆) delivers the new user’s first token. Width shows
+        time.
+      </p>
+      <table className="chunking-table">
+        <thead>
+          <tr>
+            <th>Policy</th>
+            <th>
+              Gap
+              <br />
+              (max)
+            </th>
+            <th>
+              First
+              <br />
+              reply
+            </th>
+            <th>
+              Output
+              <br />
+              tok/s
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {[priority, alt].map((r, i) => (
+            <tr key={i}>
+              <th>{i ? other : policy}</th>
+              <td>{r.gap} ms</td>
+              <td>{r.ttft} ms</td>
+              <td>{Math.round(r.rate)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="sys-result">
+        {mixedCount} mixed {mixedCount === 1 ? 'call' : 'calls'}. Seven output
+        tokens in {priority.duration} ms → {Math.round(priority.rate)} tokens/s.
+      </div>
+      <p className="sys-caption">
+        Fixed 12-token prompt and six remaining decodes · same 2 ms per call + 1
+        ms per input. Simulated rates rounded.
+      </p>
+    </div>
+  );
+}
+
+const lesson: SystemLesson = {
+  chapters: [
+    {
+      id: 'stall',
+      label: 'Prefill interference',
+      title: (
+        <>
+          Why did my reply <em>stop mid-sentence?</em>
+        </>
+      ),
+      intro: (
+        <>
+          <p>
+            You’ve just received a token and expect six more. Someone else sends
+            a long prompt. Even if there’s room for both caches, you still have
+            to share the GPU.
+          </p>
+          <p>
+            The first schedule reads the entire new prompt before your next
+            decode step. Your reply pauses. The second splits that initial work,
+            called <b>prefill</b>, into chunks and fits one of your tokens into
+            each call while you’re still waiting.
+          </p>
+          <p>
+            Each chunk leaves its keys and values in the cache so the next chunk
+            can use them.
+          </p>
+        </>
+      ),
+      tryThis:
+        'Make the new prompt longer. Watch the first 1 in the top row and the diamond marking the other person’s first token.',
+      Lab: Stall,
+      takeaway:
+        'Smaller chunks give the server more chances to continue your reply. The other person may wait longer because their prompt now takes several calls.',
+      caption:
+        'Both timelines start when the new prompt arrives. Times are simulated.',
+      explain: 'How are the two waits measured?',
+      next: 'Choose a token budget',
+      deeper: (
+        <>
+          <p>
+            The clock starts when the prompt arrives, just as an earlier token
+            appears. The longest gap includes that first wait. The new user asks
+            for only one output, emitted by the last prompt call. Each
+            old-stream decode consumes one input and emits one output.
+          </p>
+          <p>
+            This comparison changes both splitting and mixing. The whole prompt
+            runs alone. Mixed execution shares a fixed call cost. Real
+            efficiency also depends on attention over earlier chunks, kernel
+            shapes and how much memory traffic can overlap computation.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'budget',
+      label: 'Token budgets',
+      title: (
+        <>
+          Who gets the <em>last token</em> in the budget?
+        </>
+      ),
+      intro: (
+        <>
+          <p>
+            Keep the same two people. This time the new prompt has 12 tokens and
+            you have six left to receive. You get to choose the{' '}
+            <b>token budget</b>, the most input tokens the GPU may process per
+            call.
+          </p>
+          <p>
+            With decode first, continuing your reply uses one token from the
+            budget. The prompt can use the rest. With prompt first, the new
+            arrival can take the entire budget. At a budget of one, the two
+            requests can’t share a call.
+          </p>
+        </>
+      ),
+      tryThis:
+        'Can you keep your longest gap under 7 ms and give the other person a first token within 25 ms?',
+      Lab: Budget,
+      takeaway:
+        'A smaller budget can shorten each call but force the server to make more calls. A budget of 13 fits the entire prompt and a decode step together. We still get just one new token for your reply per call.',
+      caption:
+        'The two policies share the same simulated workload and token budget.',
+      explain: 'Which budget meets both deadlines?',
+      deeper: (
+        <>
+          <p>
+            At four inputs, each of four mixed calls spends 2 + 4 = 6 ms on one
+            decode and three prompt tokens. The new reply arrives after 24 ms.
+            Two more decodes at 3 ms each bring the total to 30 ms.
+          </p>
+          <p>
+            vLLM documents decode priority with a shared{' '}
+            <code>max_num_batched_tokens</code> budget. A busy system can have
+            many decodes, more than one waiting prompt, limits on active
+            sequences and KV memory constraints. A token budget alone cannot
+            guarantee a latency target.
+          </p>
+        </>
+      ),
+    },
+  ],
+  sources: [
+    ['Agrawal et al. · SARATHI', 'https://arxiv.org/abs/2308.16369'],
+    ['Holmes et al. · Dynamic SplitFuse', 'https://arxiv.org/abs/2401.08671'],
+    [
+      'vLLM · Chunked prefill and performance tuning',
+      'https://docs.vllm.ai/en/stable/configuration/optimization/#chunked-prefill',
+    ],
+  ],
+};
+export default lesson;

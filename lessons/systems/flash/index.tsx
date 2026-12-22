@@ -1,0 +1,410 @@
+import { useState } from 'react';
+import { Choice, Playback, Range } from '../controls';
+import type { SystemLesson } from '../types';
+import { traffic, stream, reference } from './model';
+
+const size = (bytes: number) =>
+  bytes >= 1048576
+    ? Number((bytes / 1048576).toFixed(2)) + ' MiB'
+    : bytes / 1024 + ' KiB';
+
+function Matrix() {
+  const [tokens, setTokens] = useState('2048');
+  const n = Number(tokens);
+  const { vector, matrix } = traffic(n, 64);
+  return (
+    <div className="sys-stack">
+      <Choice
+        label="Tokens in the prompt"
+        options={['512', '1024', '2048', '4096']}
+        value={tokens}
+        onChange={setTokens}
+      />
+      <div className="flash-arrays">
+        <div className="flash-shapes" aria-hidden="true">
+          <span style={{ height: (n / 4096) * 100 + '%' }} />
+          <i>→</i>
+          <b style={{ width: (n / 4096) * 100 + '%' }} />
+        </div>
+        <div className="flash-summary">
+          <span>
+            One input
+            <br />
+            <b>{n} × 64</b>
+            <br />
+            {size(vector)}
+          </span>
+          <span>
+            Scores
+            <br />
+            <b>
+              {n} × {n}
+            </b>
+            <br />
+            {size(matrix)}
+          </span>
+        </div>
+      </div>
+      <p className="sys-result">
+        One score matrix takes <b>{matrix / vector}×</b> the space of one input.
+        A separate probability matrix costs another {size(matrix)}.
+      </p>
+      <div className="sys-caption">
+        One unmasked attention head · 64 channels · two bytes per element. The
+        narrow input is widened for visibility.
+      </div>
+    </div>
+  );
+}
+
+function Online() {
+  const [last, setLast] = useState(4);
+  const [tile, setTile] = useState('2');
+  const [frame, seek] = useState(0);
+  const scores = [1, 0, 2, -1, 0, last],
+    values = [2, 4, 1, 3, 8, 9];
+  const steps = stream(scores, values, Number(tile));
+  const step = steps[frame];
+  const dense = reference(scores, values);
+  return (
+    <div className="sys-stack">
+      <Choice
+        label="Keys per tile"
+        options={['1', '2', '3']}
+        value={tile}
+        onChange={(v) => {
+          setTile(v);
+          seek(0);
+        }}
+      />
+      <Range
+        label="Final score"
+        min={-2}
+        max={10}
+        value={last}
+        onChange={setLast}
+      />
+      <div>
+        <div className="flash-tiles">
+          <span>
+            Score
+            <br />
+            Value
+          </span>
+          {scores.map((score, i) => (
+            <span
+              key={i}
+              data-state={
+                i < step.start ? 'done' : i < step.end ? 'current' : 'next'
+              }
+            >
+              {score}
+              <br />
+              {values[i]}
+            </span>
+          ))}
+        </div>
+        <div className="sys-caption">
+          Boxed columns just entered. The running totals cover columns 1–
+          {step.end}.
+        </div>
+      </div>
+      <Playback
+        key={tile + ':' + last}
+        frame={frame}
+        max={steps.length - 1}
+        onChange={seek}
+        delay={2000}
+      />
+      <div>
+        <b>
+          {frame === 0
+            ? 'Start with maximum ' + step.max
+            : 'Maximum ' + step.oldMax + ' → ' + step.max}
+        </b>
+        <p>
+          {frame === 0
+            ? 'Start both totals at zero.'
+            : step.max > step.oldMax
+              ? 'First multiply both old totals by ' +
+                step.scale.toPrecision(3) +
+                '.'
+              : 'Keep both old totals unchanged.'}{' '}
+          Add this tile’s contributions.
+        </p>
+      </div>
+      <div className="sys-result">
+        <div>Weighted sum ÷ weight sum</div>
+        <b>
+          {step.sum.toFixed(3)} ÷ {step.mass.toFixed(3)} ≈{' '}
+          {step.result.toFixed(3)}
+        </b>
+        <div>Full row at once ≈ {dense.toFixed(3)}</div>
+      </div>
+      <details>
+        <summary>Inspect this tile</summary>
+        {scores.slice(step.start, step.end).map((s, j) => {
+          const weight = Math.exp(s - step.max);
+          return (
+            <div key={j}>
+              e^({s} − {step.max}) ≈ {weight.toPrecision(3)}
+              <br /> × value {values[step.start + j]} ≈{' '}
+              {(weight * values[step.start + j]).toPrecision(3)}
+            </div>
+          );
+        })}
+      </details>
+    </div>
+  );
+}
+
+function Traffic() {
+  const [tile, setTile] = useState('64');
+  const [tokens, setTokens] = useState('1024');
+  const { fused, baseline, groups, matrix, vector } = traffic(
+    Number(tokens),
+    Number(tile),
+  );
+  const high = Math.max(fused, baseline);
+  function bar(
+    title: string,
+    total: number,
+    fixed: number,
+    explanation: string,
+  ) {
+    return (
+      <div>
+        <b>
+          {title} · {size(total)}
+        </b>
+        <div className="flash-bar" aria-hidden="true">
+          <span style={{ width: (100 * fixed) / high + '%' }} />
+          <span style={{ width: (100 * (total - fixed)) / high + '%' }} />
+        </div>
+        <div className="sys-caption">{explanation}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="sys-stack">
+      <Choice
+        label="Prompt length"
+        options={['512', '1024', '2048', '4096']}
+        value={tokens}
+        onChange={setTokens}
+      />
+      <Choice
+        label="Query rows kept on chip"
+        options={['16', '32', '64', '128']}
+        value={tile}
+        onChange={setTile}
+      />
+      {bar(
+        'Separate kernels',
+        baseline,
+        4 * vector,
+        size(4 * vector) +
+          ' inputs and output + ' +
+          size(4 * matrix) +
+          ' intermediate traffic',
+      )}
+      {bar(
+        'Fused attention',
+        fused,
+        2 * vector,
+        size(2 * vector) +
+          ' queries and output + ' +
+          groups +
+          ' passes over ' +
+          size(2 * vector) +
+          ' of keys and values',
+      )}
+      <p className="sys-result">
+        The fused loop requests{' '}
+        <b>
+          {size(Math.abs(fused - baseline))}{' '}
+          {fused > baseline ? 'more' : 'less'}
+        </b>{' '}
+        from global memory in this model.
+      </p>
+      <div className="sys-caption">
+        Estimated reads and writes for one full head. Cache hits can reduce
+        off-chip traffic. No timings are measured.
+      </div>
+    </div>
+  );
+}
+
+const lesson: SystemLesson = {
+  chapters: [
+    {
+      id: 'matrix',
+      label: 'Attention matrices',
+      title: (
+        <>
+          Where do all those <em>scores</em> go?
+        </>
+      ),
+      intro: (
+        <>
+          <p>
+            Let’s look at one attention head. Here each token can see every
+            other token. A causal language model would hide future tokens.
+          </p>
+          <p>
+            Compare one token’s <b>query</b> with every token’s <b>key</b> and
+            you get a row of scores. Stack those rows to make a square. Softmax
+            turns each row into weights that add up to one. We use them to mix
+            the corresponding <b>values</b>.
+          </p>
+          <p>
+            If separate GPU programs handle these steps, one program can write
+            the entire square to global memory just so the next one can read it
+            back.
+          </p>
+        </>
+      ),
+      tryThis:
+        'Double the prompt from 2,048 to 4,096 tokens. How much bigger is the input? What about the score matrix?',
+      Lab: Matrix,
+      takeaway:
+        'Twice as many queries meet twice as many keys, so the score matrix takes four times the space. But we only need to keep the final mixture for each query. Could we work out that mixture a few scores at a time?',
+      caption:
+        'The diagram compares array sizes for one unmasked attention head.',
+      explain: 'What does each row contain?',
+      next: 'Work through one row',
+      deeper: (
+        <>
+          <p>
+            Q, K and V are query, key and value arrays with N rows and 64
+            columns. Scores are QKᵀ ÷ √64. Multiplying the row-wise softmax by V
+            yields an N × 64 result. The two square arrays can reuse storage if
+            softmax overwrites scores.
+          </p>
+          <p>
+            We use full attention to expose scaling. Causal prefill masks future
+            positions and can skip whole tiles. Single-token decode has just one
+            query row and a different bottleneck.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'online',
+      label: 'Online softmax',
+      title: (
+        <>
+          What if the biggest score <em>comes last?</em>
+        </>
+      ),
+      intro: (
+        <>
+          <p>
+            Take a row of six scores and read two at a time. Each pair is a{' '}
+            <b>tile</b>. We can’t make the weights add up to one yet because we
+            haven’t seen the whole row.
+          </p>
+          <p>
+            Instead, keep two totals as we go. Add up the raw weights, then add
+            up the values multiplied by those weights. Divide the weighted sum
+            by the weight total to get the mixture so far.
+          </p>
+          <p>
+            For numerical stability we measure scores relative to the largest
+            one so far. When a bigger score arrives, all previous weights shrink
+            by the same factor. We can apply it to both totals at once.
+          </p>
+        </>
+      ),
+      tryThis:
+        'Step to the last tile. Change the final score to 10, then −2. Compare the running result with “Full row at once”.',
+      Lab: Online,
+      takeaway:
+        'This is online softmax. Carry the maximum and both totals into the next tile and you can let go of every score you’ve already read.',
+      caption:
+        'The calculation keeps full precision. Only the displayed numbers are rounded.',
+      explain: 'Why does rescaling both totals work?',
+      next: 'Count the memory reads',
+      deeper: (
+        <>
+          <p>
+            For a score s and maximum m, the unnormalized weight is exp(s − m),
+            where exp(x) means e to the power x. Changing the maximum from m to
+            M turns each old weight exp(s − m) into exp(s − M). The ratio is
+            exp(m − M). With a jump from 2 to 4, both old totals shrink to about
+            13.5% before the new additions.
+          </p>
+          <p>
+            The demo shows one value channel and rounds only the display. A real
+            head keeps a vector of weighted sums, shares one denominator across
+            channels and can divide just once at the end. The result is
+            mathematically equivalent to ordinary softmax, subject to
+            floating-point differences.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'traffic',
+      label: 'Tiling and traffic',
+      title: (
+        <>
+          How many rows should we <em>keep on chip?</em>
+        </>
+      ),
+      intro: (
+        <>
+          <p>
+            We just kept three running quantities for one row. FlashAttention
+            does this for a group of queries at once, using fast registers and
+            shared memory. One GPU program scores each tile, updates the mixture
+            and writes out the finished rows.
+          </p>
+          <p>
+            That saves a trip to global memory for the big square. But each new
+            group of queries needs the keys and values again. Smaller groups
+            mean more reads.
+          </p>
+        </>
+      ),
+      tryThis:
+        'Keep the prompt at 1,024 tokens. Shrink the group from 64 rows to 16. Which version now requests more bytes?',
+      Lab: Traffic,
+      takeaway:
+        'Larger groups share more reads but leave less on-chip space for other work. FlashAttention still evaluates every query and key pair in this example. Its advantage comes from changing where the intermediate results live.',
+      caption:
+        'These counts estimate bytes requested. Cache hits can reduce actual transfers.',
+      explain: 'Which reads and writes do the bars count?',
+      deeper: (
+        <>
+          <p>
+            Let X be one input array in bytes and S the square score array. A
+            favorable baseline reads Q, K, V once and writes the output once. It
+            writes and reads scores, then writes and reads probabilities. Total
+            4X + 4S.
+          </p>
+          <p>
+            Our query-major loop reads Q and writes the result once, then counts
+            a K and V read for each query group G. Total 2X + 2GX. This
+            simplified count ignores caches, extra passes, register spills and
+            launch costs. Implementations such as Triton’s fused attention tune
+            both tile dimensions and the work assigned to warps.
+          </p>
+        </>
+      ),
+    },
+  ],
+  sources: [
+    ['Dao et al. · FlashAttention', 'https://arxiv.org/abs/2205.14135'],
+    ['Dao · FlashAttention-2', 'https://arxiv.org/abs/2307.08691'],
+    [
+      'Milakov and Gimelshein · Online normalizer',
+      'https://arxiv.org/abs/1805.02867',
+    ],
+    [
+      'Triton · Fused attention kernel',
+      'https://triton-lang.org/main/getting-started/tutorials/06-fused-attention.html',
+    ],
+  ],
+};
+export default lesson;

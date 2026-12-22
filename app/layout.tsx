@@ -1,23 +1,14 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { GeistSans } from 'geist/font/sans';
+import { GeistMono } from 'geist/font/mono';
 import './globals.css';
 import BackToTop from '../components/back-to-top';
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
-});
-
 export const metadata: Metadata = {
   icons: { icon: '/favicon.svg' },
-  title: 'Layerwise — Inside a transformer',
+  title: 'Layerwise — Interactive AI lessons',
   description:
-    'Explore attention, tensor dimensions, and each transformation inside a tiny transformer.',
+    'Explore neural networks and inference systems through interactive lessons.',
 };
 
 export default function RootLayout({
@@ -28,7 +19,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${GeistSans.variable} ${GeistMono.variable} antialiased`}
       >
         {children}
         <BackToTop />

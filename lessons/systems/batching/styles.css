@@ -1,0 +1,91 @@
+.batching-summary,
+.batching-lane,
+.batching-cost {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.batching-summary {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.batching-lane {
+  margin: 7px 0;
+}
+.batching-lane span {
+  flex: 1;
+  border: 1px solid transparent;
+  text-align: center;
+  border-radius: 4px;
+  font: bold 14px/28px monospace;
+}
+.batching-lane span[data-job] {
+  background: var(--wash);
+  border: 1px solid var(--edge);
+}
+.batching-lane span[data-job='A'] {
+  background: var(--pale);
+  color: var(--accent);
+}
+.batching-lane span[data-job='B'] {
+  background: var(--mint);
+  color: var(--teal);
+}
+.batching-lane span[data-job='C'] {
+  background: var(--sand);
+  color: var(--golden);
+}
+.batching-lane span[data-focus='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.batching-cost {
+  margin: 12px 0;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  text-align: center;
+}
+.batching-cost b,
+.batching-cost span {
+  background: var(--mint);
+  color: var(--teal);
+  padding: 6px 0;
+  border-radius: 4px;
+}
+.batching-cost b {
+  grid-column: span 4;
+  background: var(--pale);
+  color: var(--accent);
+}
+.batching-bars {
+  display: grid;
+  grid-template-columns: 1.6em 1fr 5.4em 3.4em;
+  align-items: center;
+  gap: 6px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.batching-bars > div {
+  background: var(--wash);
+  border-radius: 3px;
+}
+.batching-bars > div > div {
+  height: 13px;
+  background: var(--teal);
+  border-radius: inherit;
+}
+.batching-bars[data-focus='true'] {
+  font-weight: bold;
+  color: var(--accent);
+}
+.batching-bars[data-focus='true'] > div > div {
+  background: var(--accent);
+}
+
+@container (max-width: 322px) {
+  .batching-run .sys-caption {
+    min-height: 3em;
+  }
+}

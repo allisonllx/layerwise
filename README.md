@@ -1,12 +1,12 @@
 # Layerwise
 
-**Understand a neural network by following the data through it.**
+**How AI works, layer by layer.**
 
-Layerwise is an interactive learning tool for exploring neural network architectures, tensor dimensions, and the calculations behind each layer. The transformer lesson walks through a small decoder transformer, from word embeddings to next-token probabilities. A separate CNN walkthrough follows a complete small classifier from pixels to probabilities.
+Layerwise is an interactive guide to neural networks and the systems that run them. Explore a model one step at a time or experiment with a workload to see how scheduling, memory and hardware affect the time it takes to get a reply.
 
-It grew out of a practical learning problem: architecture diagrams show the blocks, but it can still be hard to understand what a tensor represents, why its shape changes, or how a reshape differs from a permutation.
+## Explore inference systems
 
-[Open the hosted demo](https://layerwise.allisonlixuan.chatgpt.site/) — currently private; access is restricted to the owner. You can run the app locally using the instructions below.
+Choose **Inference systems** in the local library to follow one request through generation, scheduling, GPU execution and memory management. The [review guide](docs/inference/README.md) includes all nine lessons, example experiments, source links, screenshots, assumptions and test commands.
 
 ## Follow a token through the transformer
 
@@ -89,7 +89,7 @@ No model download or inference API key is needed.
 
 ```sh
 npm run build     # Create the production build
-npm run start     # Serve the built Worker locally with Wrangler
+npm run start     # Serve the production build with Next.js
 npm run lint      # Run the configured linter
 npm run format    # Format the project
 npx tsc --noEmit  # Check TypeScript types
@@ -99,7 +99,11 @@ Run `npm run build` before `npm run start`.
 
 ## Built with
 
-React, TypeScript, Vinext/Vite, Tailwind CSS, SVG visualisations, and Lucide icons. The project includes shadcn/Base UI components and Cloudflare Workers tooling. The hosted version uses Sites; its configuration is in `.openai/hosting.json`.
+Next.js App Router, React, TypeScript, Tailwind CSS, SVG visualisations and Lucide icons. Fonts are bundled locally. The build generates all lesson routes from the app pages and systems catalog. Interactive experiments run in the browser.
+
+## Hosting
+
+Vercel builds this repository from its root using the Next.js preset and `npm run build`. Push to `main` to publish an update. Review changes on a separate branch for a preview URL. No environment variables are required.
 
 ## Project structure
 
@@ -157,9 +161,9 @@ Run `node scripts/check-clip.cjs` to check all encoder gradients against indepen
 
 ### Lesson library and concept links
 
-The landing page at `/` lists the available Transformer, CNN, CLIP and Diffusion lessons, with a central question, the followed example, taught concepts and separate helpful prerequisites. Search matches lesson names and covered concepts. Concept links open the relevant step, for example `/transformer#attention`, `/cnn#convolution` and `/clip#cross-entropy`. The Transformer now lives at `/transformer`; all lessons link back to the library.
+The [homepage](docs/inference/home-Journal.png) at `/` opens with two learning tracks. **Models and methods** (`/#models`) covers Transformers, CNNs, CLIP, diffusion and Mamba. **Inference systems** (`/#systems`) covers generation, scheduling, memory and GPU execution. Search spans both tracks. Concept links open the relevant step or chapter, for example `/cnn#convolution` and `/systems/inference#latency`.
 
-`lib/lesson-catalog.ts` holds library metadata and stable step slugs. Only concepts actually taught in the current lessons are listed. Standalone concept lessons and prerequisite paths remain future work.
+`lib/lesson-catalog.ts` and `lib/systems-catalog.ts` hold the lesson metadata and concept links. The homepage uses these catalogs to count lessons in each track.
 
 ### Diffusion: a trained toy DDPM
 

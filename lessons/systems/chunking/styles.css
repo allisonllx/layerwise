@@ -1,0 +1,66 @@
+.chunking-key {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 14px;
+}
+.chunking-time {
+  margin: 8px 0;
+  display: flex;
+  background: var(--wash);
+  font: bold 13px/29px monospace;
+  text-align: center;
+}
+.chunking-call {
+  display: grid;
+  gap: 3px;
+  border-right: 1px solid var(--paper);
+}
+.chunking-call span {
+  height: 29px;
+  background: var(--wash);
+}
+.chunking-call span[data-on='true']:first-child {
+  background: var(--mint);
+  color: var(--teal);
+}
+.chunking-call span[data-on='true']:last-child {
+  background: var(--pale);
+  color: var(--accent);
+}
+.chunking-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.chunking-table :is(th, td) {
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.chunking-table th:first-child {
+  text-align: left;
+}
+.chunking-table td {
+  white-space: nowrap;
+}
+.chunking-table tbody tr:first-child {
+  color: var(--accent);
+  font-weight: bold;
+}
+.chunking-call [data-first='true'] {
+  position: relative;
+}
+.chunking-call [data-first='true']::after {
+  content: '';
+  position: absolute;
+  background: var(--ink);
+  bottom: 0;
+  right: 0;
+  width: 7px;
+  height: 7px;
+  transform: translate(0, 50%) rotate(45deg);
+}

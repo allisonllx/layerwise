@@ -1,0 +1,65 @@
+.gpu-warps,
+.gpu-sectors {
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  gap: 3px;
+  margin: 12px 0;
+}
+.gpu-warps span {
+  display: grid;
+  place-items: center;
+  font: 600 12px/1 monospace;
+  min-height: 23px;
+  color: var(--muted);
+  background: var(--wash);
+  border-radius: 3px;
+}
+.gpu-warps span[data-active='true'] {
+  background: var(--mint);
+  color: var(--teal);
+}
+.gpu-warps span[data-active='true'][data-first='true'] {
+  box-shadow: inset 2px 0 var(--teal);
+}
+.gpu-sectors {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.gpu-sectors span {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--wash);
+  padding: 3px 0;
+}
+.gpu-sectors span[data-active='true'] {
+  border-color: var(--accent);
+  background: var(--pale);
+}
+.gpu-sectors i {
+  font: 10px/1 sans-serif;
+  text-align: center;
+  color: var(--accent);
+  min-height: 10px;
+}
+.gpu-roof {
+  width: 100%;
+  max-width: 430px;
+  justify-self: center;
+  font:
+    14px dm-sans,
+    sans-serif;
+  fill: var(--ink);
+}
+@media (max-width: 600px) {
+  .gpu-warps {
+    gap: 1px;
+  }
+  .gpu-warps span {
+    font-size: 10px;
+  }
+  .gpu-sectors i {
+    font-size: 7px;
+  }
+}

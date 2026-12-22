@@ -1,0 +1,74 @@
+.speculation-line {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+}
+.speculation-line span {
+  background: var(--wash);
+  text-align: center;
+  border-radius: 5px;
+  font-weight: 600;
+  padding: 10px 0;
+  border: 1px solid var(--line);
+}
+.speculation-line [data-mark='draft'] {
+  background: var(--sand);
+  color: var(--golden);
+}
+.speculation-line [data-mark='keep'] {
+  background: var(--mint);
+  color: var(--teal);
+}
+.speculation-line [data-mark='miss'] {
+  background: var(--pale);
+  color: var(--accent);
+  text-decoration: line-through;
+}
+.speculation-line [data-mark='drop'] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.speculation-line [data-mark='add'] {
+  outline: 2px solid var(--accent);
+  background: var(--pale);
+  color: var(--accent);
+}
+.speculation-answer {
+  min-height: 7em;
+}
+.speculation-sweep {
+  margin-top: 8px;
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+}
+.speculation-sweep > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 3em 1fr 4.5em;
+  text-align: right;
+  gap: 9px;
+}
+.speculation-sweep > div > div {
+  position: relative;
+  background: var(--wash);
+}
+.speculation-sweep i {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 1px;
+  background: var(--ink);
+}
+.speculation-sweep > div > div > div {
+  height: 11px;
+  background: var(--teal);
+}
+.speculation-sweep > div[data-selected='true'] {
+  font-weight: bold;
+  color: var(--accent);
+}
+.speculation-sweep > div[data-selected='true'] > div > div {
+  background: var(--accent);
+}

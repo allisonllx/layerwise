@@ -1,0 +1,354 @@
+@import './batching/styles.css';
+@import './chunking/styles.css';
+@import './distributed/styles.css';
+@import './flash/styles.css';
+@import './gpu/styles.css';
+@import './inference/styles.css';
+@import './paging/styles.css';
+@import './speculation/styles.css';
+@import './tiering/styles.css';
+.lesson-reader.systems {
+  color-scheme: light;
+  --teal: #226358;
+  --mint: #d7ede3;
+  --golden: #814809;
+  --sand: #f9e9be;
+}
+.systems :is(a, input, button, summary, select):focus-visible {
+  outline-color: var(--accent);
+}
+.systems .reader main {
+  max-width: 1250px;
+  width: 90%;
+}
+.systems .reader .sys-page {
+  grid-template-columns: 40% 55%;
+  column-gap: 5%;
+}
+.systems .reader .work {
+  max-width: 610px;
+}
+.systems .reader h2 {
+  font-size: clamp(38px, 3.6vw, 55px);
+}
+.systems .reader .sys-lab {
+  padding: clamp(15px, 1.8vw, 24px);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.systems .sys-lab p,
+.systems .sys-notes p {
+  font: inherit;
+  line-height: 1.5;
+}
+.systems .sys-lab button {
+  padding: 7px 11px;
+  line-height: 1.25;
+}
+.systems .sys-lab select {
+  max-width: 100%;
+  background-color: var(--paper);
+}
+.systems .sys-lab button[aria-pressed='true'] {
+  color: var(--on);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.systems .sys-stack {
+  display: grid;
+  grid-template-columns: 100%;
+  gap: 16px;
+  min-width: 0;
+}
+.systems .sys-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.systems .sys-lab .sys-caption {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.systems .sys-result {
+  background: var(--pale);
+  padding: 12px 14px;
+  border-radius: var(--r);
+  line-height: 1.48;
+}
+.sys-choice,
+.sys-range,
+.sys-play {
+  min-width: 0;
+  display: block;
+  font-size: 14px;
+}
+.sys-choice > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.sys-choice legend {
+  margin-bottom: 7px;
+  font-weight: 600;
+}
+.sys-choice button {
+  flex: 1 1 auto;
+}
+.sys-range > span,
+.sys-play > div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+.sys-range b {
+  color: var(--accent);
+}
+.systems .sys-lab input[type='range'] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.systems .sys-play > div {
+  justify-content: flex-start;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+.systems .sys-play button {
+  padding: 0;
+  width: 42px;
+}
+.systems .sys-play .action {
+  width: 102px;
+}
+.sys-play span {
+  font-size: 13px;
+  margin-left: auto;
+  font-weight: 600;
+}
+.systems .sys-lab a,
+.systems .sys-notes a,
+.systems article a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.systems .sys-page .under {
+  width: 100%;
+}
+.systems .reader .sys-takeaway {
+  font-size: 15px;
+  border-left: 2px solid var(--accent);
+  padding-left: 14px;
+  margin: 6px 0 22px;
+}
+.systems .sys-notes {
+  margin-top: 24px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.systems details {
+  border-top: 1px solid var(--line);
+}
+.systems summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  font-weight: 600;
+}
+.systems summary:after {
+  content: '+';
+  font-size: 20px;
+}
+.systems details[open] > summary:after {
+  content: '−';
+}
+.sys-notes details > div {
+  padding-bottom: 18px;
+  display: grid;
+  gap: 12px;
+}
+.sys-notes a {
+  display: inline-block;
+}
+.systems .buttons .continue {
+  display: inline-flex;
+  align-items: center;
+  padding: 12px 20px;
+  min-height: 48px;
+  font-weight: 600;
+  border-radius: 32px;
+  background: var(--accent);
+  color: var(--on);
+}
+.sys-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  justify-content: space-between;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 600;
+}
+.sys-index a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.sys-index a:hover {
+  color: var(--accent);
+}
+.systems .reader .sys-page {
+  min-height: calc(100svh - var(--head) - 58px);
+}
+.systems .reader .panelhead small {
+  white-space: nowrap;
+}
+
+.systems .reader .sys-page article p + p {
+  margin-top: 12px;
+}
+.systems .sys-lab {
+  container-type: inline-size;
+}
+@container (max-width:320px) {
+  .systems .sys-play button {
+    width: 34px;
+  }
+  .systems .sys-play .action {
+    width: 82px;
+    gap: 4px;
+  }
+  .systems .sys-play > div {
+    gap: 4px;
+  }
+  .sys-play span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 850px) {
+  .systems .reader main {
+    max-width: 620px;
+  }
+  .systems .reader .sys-page {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .systems .reader .sys-page article,
+  .systems .reader .sys-page .work {
+    width: 100%;
+    max-width: 100%;
+  }
+  .systems .reader .sys-page .under {
+    margin-top: 16px;
+  }
+  .systems .reader .sys-page h2 {
+    font-size: clamp(34px, 7.8vw, 44px);
+  }
+  .sys-index {
+    font-size: 13px;
+    padding: 13px 0;
+  }
+}
+@media (max-width: 420px) {
+  .systems .reader main {
+    width: 92%;
+  }
+  .systems .sys-page .panelhead {
+    padding: 13px 15px;
+  }
+  .systems .sys-page .panelhead .over {
+    font-size: 11px;
+  }
+  .systems .reader .sys-lab {
+    padding: 13px;
+  }
+}
+
+.systems .chapbar button {
+  min-width: 25px;
+}
+@media (max-width: 1100px) {
+  .systems .reader .chapbar {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .systems .reader header {
+    padding: 0 4%;
+    gap: 6px;
+  }
+  .systems .reader .tools {
+    gap: 6px;
+  }
+
+  .systems .reader .theme-picker button span {
+    display: none;
+  }
+  .systems .reader .theme-picker button {
+    padding: 0 8px;
+  }
+  .systems .reader .reader-brand h1 {
+    display: none;
+  }
+}
+@media (max-width: 390px) {
+  .systems .reader .logo {
+    font-size: 18px;
+    gap: 4px;
+  }
+  .systems .reader .logo svg {
+    width: 18px;
+  }
+  .systems .reader .theme-picker button {
+    padding: 0 6px;
+  }
+}
+
+.systems .sys-picker {
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.systems .sys-picker span + span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.systems .sys-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  height: 100%;
+  min-height: 0;
+}
+.systems .sys-picker:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.systems .sys-picker {
+  min-height: 44px;
+}
+@media (max-width: 640px) {
+  .systems .sys-picker span:first-child {
+    display: none;
+  }
+}
+
+.systems .reader {
+  scroll-padding-top: var(--head);
+}

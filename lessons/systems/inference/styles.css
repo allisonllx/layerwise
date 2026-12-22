@@ -1,0 +1,129 @@
+.inference-sequence {
+  border-block: 1px solid var(--line);
+  padding: 16px 0;
+}
+.inference-words {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+  min-height: 137px;
+  align-content: flex-start;
+}
+.inference-words span,
+.inference-pick b {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  background: var(--pale);
+  color: var(--accent);
+  border-radius: 7px;
+  padding: 9px 10px;
+  font: 500 20px fraunces;
+}
+.inference-words [data-old='true'] {
+  color: var(--teal);
+  background: var(--mint);
+}
+.inference-words small {
+  font: 600 11px dm-sans;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.inference-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: center;
+  font-weight: 600;
+}
+.inference-pick b {
+  background: var(--accent);
+  color: var(--on);
+  min-width: 76px;
+}
+.inference-size > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 14px;
+}
+.inference-meter {
+  margin: 10px 0;
+}
+.inference-meter span {
+  height: 72px;
+  background: linear-gradient(var(--teal), var(--teal)) no-repeat var(--wash);
+  flex: 1;
+  border-radius: 4px;
+}
+.inference-bounds > div {
+  display: grid;
+  grid-template-columns: 95px 1fr 59px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.inference-bounds i {
+  background: var(--accent);
+  height: 13px;
+  border-radius: 3px;
+}
+.inference-bounds div + div i {
+  background: var(--teal);
+}
+.inference-time {
+  display: flex;
+  position: relative;
+  height: 28px;
+  background: var(--wash);
+  margin: 12px 4px;
+}
+.inference-time i {
+  background: #d6d5d1;
+}
+.inference-time i + i {
+  background: var(--accent);
+}
+.inference-time span {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--paper);
+}
+@container (max-width:365px) {
+  .inference-words {
+    min-height: 208px;
+  }
+}
+.inference-sentence {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.inference-sentence > div {
+  margin-top: 16px;
+  display: flex;
+  gap: 6px;
+  align-content: flex-start;
+  flex-wrap: wrap;
+  min-height: 110px;
+}
+.inference-sentence span {
+  background: var(--wash);
+  padding: 9px;
+  border-radius: 7px;
+  font: 500 20px fraunces;
+}
+.inference-sentence [data-latest='true'] {
+  color: var(--accent);
+  background: var(--pale);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+@container (max-width:390px) {
+  .inference-sentence > div {
+    min-height: 150px;
+  }
+}
