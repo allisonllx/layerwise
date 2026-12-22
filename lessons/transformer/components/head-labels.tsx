@@ -5,7 +5,7 @@ export default function HeadLabels({ head }: { head: number }) {
       <text
         x={99 + head * 245}
         y="35"
-        fill={['#70d2c4', '#e5ba7c', '#b8a4e7'][head]}
+        fill={['var(--cyan)', 'var(--gold)', 'var(--purple)'][head]}
         className="head-label"
       >
         HEAD {head + 1}

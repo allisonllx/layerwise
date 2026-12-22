@@ -1,7 +1,7 @@
 'use client';
 import TokenSelector from './token-selector';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Play, Pause, RotateCcw } from 'lucide-react';
+import PlaybackControls from './playback-controls';
 import type { Model } from '../lib/transformer';
 import {
   lessonOperations,
@@ -9,7 +9,7 @@ import {
   type ProjectionChoice,
   type MlpChoice,
 } from '../lib/lesson-transitions';
-import { heatmapCell } from '../../../lib/heatmap';
+import { heatmapCell } from '../../../lib/reader-heatmap';
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => {
@@ -78,6 +78,7 @@ export default function OperationTransition({
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [playing, duration]);
+  const hasStages = operations.length > 1;
   const timeline = (progress / 0.84) * operations.length;
   const index = Math.min(operations.length - 1, Math.floor(timeline));
   const op = operations[index];
@@ -119,7 +120,7 @@ export default function OperationTransition({
           w: (op.output.length === 48 ? 10 : 25) - 4,
         };
   const paint = (v: number) =>
-    Number.isFinite(v) ? heatmapCell(v, scale, false).color : '#14232b';
+    Number.isFinite(v) ? heatmapCell(v, scale, false).color : 'var(--soft)';
   const number = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : '−∞');
   const fmt = (value: number) =>
     Number.isFinite(value) ? value.toFixed(4) : '−∞';
@@ -139,7 +140,7 @@ export default function OperationTransition({
     norm: [
       'output = (feature − row mean) ÷ row scale',
       `(${fmt(inputValue)} − ${fmt(op.mean!)}) ÷ ${fmt(op.divisor!)} = ${fmt(outputValue)}`,
-      'Row scale = √(variance + 0.00001); variance measures the spread of this row.',
+      'Row scale = √(variance + 0.00001). Variance measures how spread out this row is.',
     ],
     exp: [
       'positive value = exp(score − row maximum)',
@@ -152,14 +153,14 @@ export default function OperationTransition({
       'Row total = sum of the input values. All output weights add up to 1.',
     ],
     mask: [
-      'masked score = original score if key position ≤ query position; otherwise −∞',
+      'Keep the score if the key is at or before the query. Otherwise use −∞.',
       `Key “${words[focus]}” (${focus}) ${focus <= token ? '≤' : '>'} query “${words[token]}” (${token}): ${fmt(inputValue)} → ${fmt(outputValue)}`,
-      'Positions start at 0. −∞ means negative infinity; softmax gives that token weight 0.',
+      'Positions start at 0. Softmax gives a score of −∞ (negative infinity) zero weight.',
     ],
     gelu: [
       'output = GELU(feature)',
       `GELU(${fmt(inputValue)}) = ${fmt(outputValue)}`,
-      'GELU is a smooth activation: it attenuates negative values.',
+      'GELU smoothly shrinks negative values toward zero.',
     ],
     join: [
       '4 features per head × 3 heads = 12 joined features',
@@ -179,7 +180,7 @@ export default function OperationTransition({
       <text
         x="24"
         y={y - 15}
-        fill="#aabcc5"
+        fill="var(--muted)"
         fontSize="13"
         opacity={output ? 1 - move : 1}
       >
@@ -214,7 +215,11 @@ export default function OperationTransition({
                   : paint(v)
               }
               stroke={
-                i === focus ? '#e6ecef' : output ? '#70d2c4' : 'transparent'
+                i === focus
+                  ? 'var(--ink)'
+                  : output
+                    ? 'var(--cyan)'
+                    : 'transparent'
               }
               strokeWidth={i === focus ? 2 : 1}
             />
@@ -223,12 +228,8 @@ export default function OperationTransition({
                 x={x + cellWidth(values.length) / 2}
                 y={yy + 19}
                 textAnchor="middle"
-                fill={
-                  Number.isFinite(v) && !heatmapCell(v, scale, false).lightText
-                    ? '#0b161c'
-                    : '#dce5e8'
-                }
-                fontSize="10"
+                fill="var(--ink)"
+                fontSize="12"
                 opacity={1 - shift}
               >
                 {number(v)}
@@ -240,8 +241,8 @@ export default function OperationTransition({
                 x={x + cellWidth(values.length) / 2}
                 y={yy + 46}
                 textAnchor="middle"
-                fill="#8dabb6"
-                fontSize="10"
+                fill="var(--muted)"
+                fontSize="12"
                 opacity={1 - shift}
               >
                 {op.labels?.[i] ??
@@ -262,33 +263,41 @@ export default function OperationTransition({
         <span className="section-label">
           {progress >= 0.84 ? 'REPEAT ACROSS TOKENS' : 'FOLLOW ONE TOKEN'}
         </span>
-        <span>
-          {progress === 1 ? 'Result' : `${index + 1} / ${operations.length}`}
-        </span>
+        {progress === 1 ? (
+          <span>Result</span>
+        ) : (
+          hasStages && (
+            <span>
+              {index + 1} / {operations.length}
+            </span>
+          )
+        )}
       </div>
       <p className="mix-caption">
         {progress >= 0.84
           ? 'The same operation applies to every token row. Explore the complete result below.'
           : brief}
       </p>
-      <div
-        className="operation-stages"
-        role="group"
-        aria-label="Transformation stages"
-      >
-        {operations.map((o, i) => (
-          <button
-            key={i}
-            aria-pressed={index === i && progress < 0.84}
-            onClick={() => {
-              setPlaying(false);
-              seek((i / operations.length) * 0.84);
-            }}
-          >
-            {i + 1}. {o.title}
-          </button>
-        ))}
-      </div>
+      {hasStages && (
+        <fieldset
+          className="operation-stages"
+          aria-label="Transformation stages"
+        >
+          {operations.map((o, i) => (
+            <button
+              key={i}
+              aria-pressed={index === i && progress < 0.84}
+              onClick={() => {
+                setPlaying(false);
+                // When jumping directly, show the input row in place.
+                seek(((i + (i === 0 ? 0 : 0.12)) / operations.length) * 0.84);
+              }}
+            >
+              {i + 1}. {o.title}
+            </button>
+          ))}
+        </fieldset>
+      )}
       <div className="transformation-selectors">
         <TokenSelector
           words={words}
@@ -330,9 +339,15 @@ export default function OperationTransition({
       </div>
       <p className="result-shortcut-note">
         {progress === 1
-          ? 'You’re viewing this step’s final result. Back to animation returns to the start, paused.'
+          ? 'Choose Back to animation to replay this step.'
           : 'Skip to result opens this step’s finished heatmap.'}
       </p>
+      <PlaybackControls
+        playing={playing}
+        progress={progress}
+        setPlaying={setPlaying}
+        seek={seek}
+      />
       <div className="mix-stage">
         <div
           className="mix-result"
@@ -356,14 +371,19 @@ export default function OperationTransition({
           <div style={{ width: `${zoom * 100}%`, minWidth: 640 }}>
             <svg
               viewBox="0 0 850 365"
-              role="img"
               aria-label={`${op.title}: ${op.input.length} inputs become ${op.output.length} outputs`}
             >
               <g opacity={1 - move}>
-                <text x="24" y="24" fill="#70d2c4" fontSize="15">
+                <text
+                  x="24"
+                  y="24"
+                  fill="var(--cyan)"
+                  fontSize="14"
+                  fontWeight="650"
+                >
                   {op.title}
                 </text>
-                <text x="24" y="46" fill="#aabcc5" fontSize="12">
+                <text x="24" y="46" fill="var(--muted)" fontSize="12">
                   One token row · input columns:{' '}
                   {isTokenAxis
                     ? 'key tokens'
@@ -377,68 +397,75 @@ export default function OperationTransition({
                   index > 0 ? 245 - 160 * smooth(local / 0.12) : 85,
                   op.inputName,
                 )}
-                {op.other &&
-                  renderRow(op.other, 154, op.otherName ?? 'Second input')}
-                {op.kind === 'add' && (
-                  <text x="65" y="175" fill="#70d2c4" fontSize="23">
-                    +
-                  </text>
-                )}
-                {op.kind === 'project' && (
-                  <>
-                    <text x="24" y="143" fill="#aabcc5" fontSize="13">
-                      To calculate output {active}, use all {op.input.length}{' '}
-                      input values.
+                <g opacity={index === 0 ? 1 : smooth((local - 0.08) / 0.04)}>
+                  {op.other &&
+                    renderRow(op.other, 154, op.otherName ?? 'Second input')}
+                  {op.kind === 'add' && (
+                    <text
+                      x="65"
+                      y="175"
+                      fill="var(--cyan)"
+                      fontSize="16"
+                      fontWeight="600"
+                    >
+                      +
                     </text>
-                    <text x="24" y="160" fill="#aabcc5" fontSize="13">
-                      Multiply each input by its matching weight below, then add
-                      the products.
+                  )}
+                  {op.kind === 'project' && (
+                    <>
+                      <text x="24" y="143" fill="var(--muted)" fontSize="13">
+                        To calculate output {active}, use all {op.input.length}{' '}
+                        input values.
+                      </text>
+                      <text x="24" y="160" fill="var(--muted)" fontSize="13">
+                        Multiply each input by its matching weight below, then
+                        add the products.
+                      </text>
+                      {op.input.map((v, i) => (
+                        <g key={i}>
+                          <path
+                            d={`M ${rowX(i, op.input.length) + cellWidth(op.input.length) / 2} 119 L ${rowX(active, op.output.length) + cellWidth(op.output.length) / 2} 230`}
+                            stroke="var(--cyan)"
+                            opacity=".13"
+                          />
+                          <rect
+                            x={rowX(i, op.input.length)}
+                            y="170"
+                            width={cellWidth(op.input.length)}
+                            height="20"
+                            fill={paint(op.weights![i][active])}
+                            rx="3"
+                          />
+                          <title>{`${v.toFixed(4)} × ${op.weights![i][active].toFixed(4)}`}</title>
+                        </g>
+                      ))}
+                    </>
+                  )}
+                  {formula.map((line, i) => (
+                    <text
+                      key={i}
+                      x="100"
+                      y={146 + i * 26}
+                      fill={
+                        i === 1
+                          ? 'var(--cyan)'
+                          : i === 2
+                            ? 'var(--muted)'
+                            : 'var(--ink)'
+                      }
+                      fontSize={i === 2 ? 13 : 14}
+                      fontWeight={i === 1 ? 600 : 450}
+                    >
+                      {line}
                     </text>
-                    {op.input.map((v, i) => (
-                      <g key={i}>
-                        <path
-                          d={`M ${rowX(i, op.input.length) + cellWidth(op.input.length) / 2} 119 L ${rowX(active, op.output.length) + cellWidth(op.output.length) / 2} 230`}
-                          stroke="#70d2c4"
-                          opacity=".13"
-                        />
-                        <rect
-                          x={rowX(i, op.input.length)}
-                          y="170"
-                          width={cellWidth(op.input.length)}
-                          height="20"
-                          fill={paint(op.weights![i][active])}
-                          rx="3"
-                        />
-                        <title>{`${v.toFixed(4)} × ${op.weights![i][active].toFixed(4)}`}</title>
-                      </g>
-                    ))}
-                  </>
-                )}
-                {formula.map((line, i) => (
-                  <text
-                    key={i}
-                    x="80"
-                    y={148 + i * 26}
-                    fill={i === 1 ? '#70d2c4' : i === 2 ? '#aabcc5' : '#dce5e8'}
-                    fontSize={
-                      i === 0
-                        ? op.kind === 'mask'
-                          ? 14
-                          : 18
-                        : i === 1
-                          ? 16
-                          : 12
-                    }
-                  >
-                    {line}
-                  </text>
-                ))}
+                  ))}
+                </g>
               </g>
               {renderRow(op.output, 245, op.outputName, true)}
               <text
                 x="24"
                 y="340"
-                fill="#aabcc5"
+                fill="var(--muted)"
                 fontSize="12"
                 opacity={1 - move}
               >
@@ -450,47 +477,7 @@ export default function OperationTransition({
           </div>
         </div>
       </div>
-      <div className="transformation-controls">
-        <button
-          className="secondary"
-          onClick={() => {
-            if (progress === 1) seek(0);
-            setPlaying(!playing);
-          }}
-        >
-          {playing ? <Pause size={16} /> : <Play size={16} />}{' '}
-          {playing
-            ? 'Pause'
-            : progress === 1
-              ? 'Replay'
-              : 'Play'}
-        </button>
-        <button
-          className="mini-button"
-          aria-label="Reset transformation"
-          onClick={() => {
-            setPlaying(false);
-            seek(0);
-          }}
-        >
-          <RotateCcw size={16} />
-        </button>
-        <label>
-          <span className="sr-only">Transformation progress</span>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step=".001"
-            value={progress}
-            onChange={(e) => {
-              setPlaying(false);
-              seek(Number(e.target.value));
-            }}
-          />
-        </label>
-        <output>{Math.round(progress * 100)}%</output>
-      </div>
+
       <details className="mix-arithmetic">
         <summary>Explanation and arithmetic</summary>
         <p>{op.caption}</p>

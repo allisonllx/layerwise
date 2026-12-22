@@ -1,10 +1,10 @@
 'use client';
 import TokenSelector from './token-selector';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Play, Pause, RotateCcw } from 'lucide-react';
+import PlaybackControls from './playback-controls';
 import type { Model } from '../lib/transformer';
 import HeadLabels from './head-labels';
-import { heatmapCell, heatmapScale } from '../../../lib/heatmap';
+import { heatmapCell, heatmapScale } from '../../../lib/reader-heatmap';
 
 export default function ValueMixing({
   model,
@@ -136,9 +136,16 @@ export default function ValueMixing({
       </div>
       <p className="result-shortcut-note">
         {progress === 1
-          ? 'You’re viewing this step’s final result. Back to animation returns to the start, paused.'
-          : 'Skip to result skips this animation and opens the current step’s finished heatmap. It does not advance the lesson.'}
+          ? 'Choose Back to animation to replay this step.'
+          : 'Skip to result shows the finished heatmap for this step.'}
       </p>
+      <PlaybackControls
+        playing={playing}
+        progress={progress}
+        setPlaying={setPlaying}
+        seek={seek}
+        mix
+      />
       <div className="mix-stage">
         <div
           className="mix-result"
@@ -162,28 +169,55 @@ export default function ValueMixing({
           <svg
             viewBox={`0 0 800 ${sceneHeight}`}
             style={{ width: '100%', minWidth: 640 }}
-            role="img"
             aria-label="Attention weights multiply matching value vectors; weighted vectors sum into one feature row"
           >
             <g opacity={fadeInputs}>
-              <text x="22" y="24" fill="#70d2c4" fontSize="15">
+              <text
+                x="22"
+                y="24"
+                fill="var(--cyan)"
+                fontSize="14"
+                fontWeight="650"
+              >
                 A · attention weights
               </text>
-              <text x="270" y="24" fill="#dce5e8" fontSize="15">
+              <text
+                x="270"
+                y="24"
+                fill="var(--ink)"
+                fontSize="14"
+                fontWeight="650"
+              >
                 V · value features
               </text>
-              <text x="520" y="24" fill="#dce5e8" fontSize="15">
+              <text
+                x="520"
+                y="24"
+                fill="var(--ink)"
+                fontSize="14"
+                fontWeight="650"
+              >
                 {stage === 3 ? 'Sum each feature ↓' : 'Weighted features'}
               </text>
-              <text x="22" y="48" fill="#aabcc5" fontSize="12">
+              <text x="22" y="48" fill="var(--muted)" fontSize="12">
                 One query row, listed by key token ↓
               </text>
               {[0, 1, 2, 3].map((f) => (
                 <g key={f}>
-                  <text x={278 + f * 55} y="48" fill="#aabcc5" fontSize="12">
+                  <text
+                    x={278 + f * 55}
+                    y="48"
+                    fill="var(--muted)"
+                    fontSize="12"
+                  >
                     f{f}
                   </text>
-                  <text x={528 + f * 55} y="48" fill="#aabcc5" fontSize="12">
+                  <text
+                    x={528 + f * 55}
+                    y="48"
+                    fill="var(--muted)"
+                    fontSize="12"
+                  >
                     f{f}
                   </text>
                 </g>
@@ -193,7 +227,7 @@ export default function ValueMixing({
                   <text
                     x="22"
                     y={83 + k * 32}
-                    fill={k === token ? '#70d2c4' : '#aabcc5'}
+                    fill={k === token ? 'var(--cyan)' : 'var(--muted)'}
                     fontSize="13"
                   >
                     {k} · {word}
@@ -210,7 +244,7 @@ export default function ValueMixing({
                     x="146"
                     y={82 + k * 32}
                     textAnchor="middle"
-                    fill={weights[k] > 0.5 ? '#0b161c' : '#dce5e8'}
+                    fill="var(--ink)"
                     fontSize="12"
                   >
                     {weights[k].toFixed(3)}
@@ -218,10 +252,10 @@ export default function ValueMixing({
                   <g opacity={stage >= 1 ? 1 : 0.12}>
                     <path
                       d={`M 180 ${77 + k * 32} H 258`}
-                      stroke="#49616b"
+                      stroke="var(--muted)"
                       strokeDasharray="3 4"
                     />
-                    <text x="212" y={82 + k * 32} fill="#70d2c4">
+                    <text x="212" y={82 + k * 32} fill="var(--cyan)">
                       ×
                     </text>
                     {values[k].map((v, f) => (
@@ -238,12 +272,8 @@ export default function ValueMixing({
                           x={294 + f * 55}
                           y={82 + k * 32}
                           textAnchor="middle"
-                          fill={
-                            heatmapCell(v, scale, false).lightText
-                              ? '#dce5e8'
-                              : '#0b161c'
-                          }
-                          fontSize="11"
+                          fill="var(--ink)"
+                          fontSize="12"
                         >
                           {v.toFixed(3)}
                         </text>
@@ -268,12 +298,8 @@ export default function ValueMixing({
                           x={544 + f * 55}
                           y={82 + k * 32}
                           textAnchor="middle"
-                          fill={
-                            heatmapCell(weights[k] * v, scale, false).lightText
-                              ? '#dce5e8'
-                              : '#0b161c'
-                          }
-                          fontSize="11"
+                          fill="var(--ink)"
+                          fontSize="12"
                         >
                           {(weights[k] * v).toFixed(3)}
                         </text>
@@ -298,8 +324,8 @@ export default function ValueMixing({
                         x={cellX(h, 0) - 7}
                         y={cellY(r) + 14}
                         textAnchor="end"
-                        fill={r === token ? '#70d2c4' : '#8599a4'}
-                        fontSize="11"
+                        fill={r === token ? 'var(--cyan)' : 'var(--muted)'}
+                        fontSize="12"
                       >
                         {words[r]}
                       </text>
@@ -326,7 +352,7 @@ export default function ValueMixing({
                   x="22"
                   y={outputY + 19}
                   opacity={1 - place}
-                  fill="#70d2c4"
+                  fill="var(--cyan)"
                   fontSize="14"
                 >
                   Output row · {words[token]}
@@ -346,7 +372,7 @@ export default function ValueMixing({
                           false,
                         ).color
                       }
-                      stroke="#70d2c4"
+                      stroke="var(--cyan)"
                     />
                     <text
                       x={
@@ -358,12 +384,8 @@ export default function ValueMixing({
                         (cellY(token) + 16) * place
                       }
                       textAnchor="middle"
-                      fill={
-                        heatmapCell(v, scale, false).lightText
-                          ? '#dce5e8'
-                          : '#0b161c'
-                      }
-                      fontSize="11"
+                      fill="var(--ink)"
+                      fontSize="12"
                       opacity={1 - place}
                     >
                       {v.toFixed(3)}
@@ -376,7 +398,7 @@ export default function ValueMixing({
               x="22"
               y={sceneHeight - 12}
               opacity={fadeInputs}
-              fill="#aabcc5"
+              fill="var(--muted)"
               fontSize="13"
             >
               {stage < 3
@@ -386,47 +408,7 @@ export default function ValueMixing({
           </svg>
         </div>
       </div>
-      <div className="transformation-controls">
-        <button
-          className="secondary"
-          onClick={() => {
-            if (progress === 1) seek(0);
-            setPlaying(!playing);
-          }}
-        >
-          {playing ? <Pause size={16} /> : <Play size={16} />}{' '}
-          {playing
-            ? 'Pause'
-            : progress === 1
-              ? 'Replay'
-              : 'Play'}
-        </button>
-        <button
-          className="mini-button"
-          aria-label="Reset value mixing transformation"
-          onClick={() => {
-            setPlaying(false);
-            seek(0);
-          }}
-        >
-          <RotateCcw size={16} />
-        </button>
-        <label>
-          <span className="sr-only">Value mixing transformation progress</span>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step=".001"
-            value={progress}
-            onChange={(e) => {
-              setPlaying(false);
-              seek(Number(e.target.value));
-            }}
-          />
-        </label>
-        <output>{Math.round(progress * 100)}%</output>
-      </div>
+
       <details className="mix-arithmetic">
         <summary>See the arithmetic for this query</summary>
         {[0, 1, 2, 3].map((f) => (

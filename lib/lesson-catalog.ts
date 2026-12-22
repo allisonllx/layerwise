@@ -1,3 +1,15 @@
+export const transformerChapterIds = [
+  'context',
+  'overview',
+  'embeddings',
+  'attention',
+  'projections',
+  'mask-softmax',
+  'value-mixture',
+  'residual',
+  'prediction',
+  'recap',
+];
 export const transformerStepIds = [
   'embeddings',
   'normalization',
@@ -37,13 +49,13 @@ export const lessons = [
     title: 'Inside a Transformer',
     kind: 'Model',
     href: '/transformer',
-    steps: 12,
-    question: 'How does a token gather context?',
+    steps: transformerChapterIds.length,
+    question: 'How does a Transformer use context?',
     description:
-      'Follow one token through attention, feature transformations and a next-token prediction.',
+      'Swap one word in a sentence and see how attention changes what the model predicts next.',
     unit: 'One token',
     scope: 'Forward pass · illustrative weights',
-    prerequisites: ['Vectors and matrices', 'Weighted sums'],
+    prerequisites: ['Basic arithmetic'],
     concepts: [
       { name: 'Embeddings', step: 'embeddings' },
       { name: 'Self-attention', step: 'attention' },

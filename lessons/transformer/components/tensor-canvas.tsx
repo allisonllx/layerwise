@@ -1,11 +1,11 @@
 'use client';
 import { type Model, type Matrix, vocabulary } from '../lib/transformer';
 import HeadLabels from './head-labels';
-import { heatmapCell, heatmapScale } from '../../../lib/heatmap';
+import { heatmapCell, heatmapScale } from '../../../lib/reader-heatmap';
 export type Selection = { row: number; col: number; head: number };
 export type Projection = 'q' | 'k' | 'v';
 export type MlpStage = 'n2' | 'up' | 'activated' | 'down';
-const colors = ['#70d2c4', '#e5ba7c', '#b8a4e7'];
+const colors = ['var(--cyan)', 'var(--gold)', 'var(--purple)'];
 export function getDisplay(
   model: Model,
   step: number,
@@ -97,7 +97,6 @@ export default function TensorCanvas({
     return (
       <svg
         viewBox="0 0 850 365"
-        role="img"
         aria-label={`Untrained next-token probabilities after ${words[token]}`}
       >
         <text x="70" y="35" className="diagram-label">
@@ -120,7 +119,7 @@ export default function TensorCanvas({
               height="24"
               width={Math.max(2, (v.p / max) * 430 * phase)}
               rx="4"
-              fill={i === 0 ? '#70d2c4' : '#344b52'}
+              fill={i === 0 ? 'var(--cyan)' : 'var(--muted)'}
               style={{ transition: 'width .8s ease' }}
             />
             <text
@@ -141,7 +140,6 @@ export default function TensorCanvas({
   return (
     <svg
       viewBox="0 0 850 365"
-      role="img"
       aria-label={`${score ? 'Attention matrices' : isHeads ? 'Three heads' : step === 3 ? 'Features split into three heads' : 'Feature matrix'}; ${T} tokens. Select a cell to inspect its calculation.`}
     >
       {isHeads ? (
@@ -222,8 +220,45 @@ export default function TensorCanvas({
               return (
                 <g
                   key={c}
+                  // SVG cells need an SVG group to move their label and fill together.
+                  // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
                   role="button"
-                  tabIndex={-1}
+                  data-cell={h + '-' + r + '-' + c}
+                  tabIndex={
+                    chosen || (!selection && r === token && h === 0 && c === 0)
+                      ? 0
+                      : -1
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelect({ row: r, col: c, head: h });
+                      return;
+                    }
+                    const x =
+                      h * cols +
+                      c +
+                      (e.key === 'ArrowRight'
+                        ? 1
+                        : e.key === 'ArrowLeft'
+                          ? -1
+                          : 0);
+                    const y =
+                      r +
+                      (e.key === 'ArrowDown'
+                        ? 1
+                        : e.key === 'ArrowUp'
+                          ? -1
+                          : 0);
+                    if (x === h * cols + c && y === r) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const key =
+                      Math.floor(x / cols) + '-' + y + '-' + (x % cols);
+                    e.currentTarget.ownerSVGElement
+                      ?.querySelector<SVGGElement>('[data-cell="' + key + '"]')
+                      ?.focus();
+                  }}
                   aria-label={`Token ${r} (${words[r]}), ${score ? `key token ${c} (${words[c]})` : step === 11 ? `vocabulary ${vocabulary[c]}` : `feature ${c}`}, head ${h + 1}: ${value.toFixed(4)}`}
                   onClick={() => onSelect({ row: r, col: c, head: h })}
                   style={{
@@ -239,7 +274,9 @@ export default function TensorCanvas({
                     rx="3"
                     fill={cell.color}
                     fillOpacity={cell.opacity}
-                    stroke={chosen ? '#fff' : r === token ? hue : 'transparent'}
+                    stroke={
+                      chosen ? 'var(--ink)' : r === token ? hue : 'transparent'
+                    }
                     strokeWidth={chosen ? 1.5 : 0.5}
                   />
                   {numbers && cols !== 48 && (
@@ -249,7 +286,7 @@ export default function TensorCanvas({
                       y="14"
                       textAnchor="middle"
                       fontSize={cellW > 26 ? 9 : 8}
-                      fill={cell.lightText ? '#d4e3eb' : '#071115'}
+                      fill="var(--ink)"
                     >
                       {masked ? '×' : value.toFixed(1)}
                     </text>
@@ -257,7 +294,7 @@ export default function TensorCanvas({
                   {masked && (
                     <path
                       d={`M4 7 l${cellW - 12} 8`}
-                      stroke="#50616b"
+                      stroke="var(--muted)"
                       strokeWidth=".6"
                     />
                   )}
@@ -309,7 +346,7 @@ export default function TensorCanvas({
         <g style={{ opacity: phase, transition: 'opacity .7s' }}>
           <path
             d="M515 165 H550 m-8 -6 8 6 -8 6"
-            stroke="#51636e"
+            stroke="var(--muted)"
             fill="none"
           />
           <text

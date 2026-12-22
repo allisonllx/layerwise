@@ -1,10 +1,8 @@
 'use client';
 import LessonSummary from '../../components/lesson-summary';
+import { stages, stepNames } from './architecture';
 import LessonStep from '../../components/lesson-step';
 import ModelScale from '../../components/model-scale';
-import { transformerStepIds } from '../../lib/lesson-catalog';
-import { useLessonLink, replaceLessonStep } from '../../lib/use-lesson-link';
-import LessonSwitcher from '../../components/lesson-switcher';
 import {
   useCallback,
   useEffect,
@@ -15,10 +13,12 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import {
+  X,
+  Calculator,
+  BookOpen,
   ArrowLeft,
   ArrowRight,
   ChevronDown,
-  Layers3,
   RotateCcw,
   Code2,
   Info,
@@ -44,16 +44,26 @@ import ValueMixing from './components/value-mixing';
 import OperationTransition from './components/operation-transition';
 import { heatmapScale } from '../../lib/heatmap';
 
-export default function Home() {
+export default function Calculations({
+  close,
+  initialStep,
+  initialToken,
+  initialExample,
+}: {
+  close: () => void;
+  initialStep: number;
+  initialToken: number;
+  initialExample: number;
+}) {
   const lessonStart = useRef<HTMLDivElement>(null);
   const orientationStart = useRef<HTMLDivElement>(null);
   const [navigation, setNavigation] = useState(0);
-  const [step, setStep] = useState(0),
-    [token, setToken] = useState(2),
+  const [step, setStep] = useState(initialStep),
+    [token, setToken] = useState(initialToken),
     [numbers, setNumbers] = useState(false),
     [focusToken, setFocusToken] = useState(false),
-    [showWelcome, setShowWelcome] = useState(true),
-    [example, setExample] = useState(0),
+    [showWelcome, setShowWelcome] = useState(false),
+    [example, setExample] = useState(initialExample),
     [projection, setProjection] = useState<Projection>('q'),
     [mlp, setMlp] = useState<MlpStage>('down'),
     [selection, setSelection] = useState<Selection | null>(null),
@@ -66,14 +76,13 @@ export default function Home() {
     steps = useMemo(() => getSteps(words.length), [words.length]),
     current = steps[step];
   const navigate = useCallback((n: number) => {
+    setAbout(false);
     setStep(Math.max(0, Math.min(11, n)));
-    replaceLessonStep(transformerStepIds, Math.max(0, Math.min(11, n)));
     setShowWelcome(false);
     setSelection(null);
     setPhase(1);
     setNavigation((n) => n + 1);
   }, []);
-  useLessonLink(transformerStepIds, navigate);
   useLayoutEffect(() => {
     if (!navigation) return;
     const target = showWelcome ? orientationStart.current : lessonStart.current;
@@ -85,7 +94,7 @@ export default function Home() {
   }, [navigation, showWelcome]);
   useEffect(() => {
     if (!replay) return;
-    setPhase(0);
+
     const timer = setTimeout(() => setPhase(1), 70);
     return () => clearTimeout(timer);
   }, [replay]);
@@ -183,6 +192,7 @@ export default function Home() {
     return () => lifecycle.abort();
   }, [navigate, steps, words.length]);
   const openWelcome = () => {
+    setAbout(false);
     setShowWelcome(true);
     setNavigation((n) => n + 1);
   };
@@ -237,44 +247,54 @@ export default function Home() {
   );
   return (
     <main>
-      <header className="topbar">
-        <a href="/" className="brand">
-          <Layers3 size={23} />
-          layerwise<span className="prototype-label">EXPLORER</span>
-        </a>
-        <span className="lesson-title">
-          01 <span>/</span> Inside a transformer
-        </span>
+      <header className="calculation-header">
+        <strong>
+          <Calculator size={20} /> Transformer calculations
+        </strong>
         <div className="header-tools">
-          <LessonSwitcher />
-          <button className="orientation-reopen" onClick={openWelcome}>
-            How to follow along
+          <button
+            aria-label="How to follow along"
+            className="orientation-reopen"
+            onClick={openWelcome}
+          >
+            <BookOpen size={15} /> <span>How to follow along</span>
           </button>
           <button
-            className="model-badge"
+            className="calc-info"
+            aria-label="About the model"
             aria-expanded={about}
-            onClick={() => setAbout(!about)}
+            onClick={(e) => {
+              if (!about)
+                e.currentTarget.closest('dialog')?.scrollTo({ top: 0 });
+              setAbout(!about);
+            }}
           >
-            <i />
-            Tiny model · 1 block
+            <span>About the model</span>
             <Info size={14} />
+          </button>
+          <button
+            className="calc-close"
+            onClick={close}
+            aria-label="Close calculations"
+          >
+            <X size={19} />
           </button>
         </div>
       </header>
       {about && (
         <section className="about-panel">
           <div>
-            <h2>A small model. Every operation visible.</h2>
+            <h2>What’s in this model?</h2>
             <p>
-              One pre-normalisation decoder block · 12 features · 3 heads · 4
-              features per head · 48 MLP features. Deterministic, untrained
-              weights and simplified word tokens. All calculations run in your
-              browser.
+              We use a single decoder block with three attention heads. Each
+              head gets four of the twelve features. The MLP expands them to 48
+              and brings them back to twelve. We normalize before attention and
+              again before the MLP.
             </p>
             <p>
-              Dropout is shown after attention softmax, attention output
-              projection, and the MLP output. It is disabled during inference.
-              Other architectures can place it differently.
+              Each word counts as one token. The weights are fixed and
+              untrained, so you can repeat any calculation in your browser.
+              Dropout is off for this example.
             </p>
           </div>
           <button className="secondary" onClick={() => setAbout(false)}>
@@ -283,60 +303,15 @@ export default function Home() {
         </section>
       )}
       <div className="workspace">
-        <aside className="architecture">
-          <div className="section-label">THE ARCHITECTURE</div>
-          <h2>A view of the whole.</h2>
-          <p className="muted">Select a step to look inside.</p>
-          <div className="model-node">
-            Text input <span>{words.length} tokens</span>
-          </div>
-          <div className="flow-line" />
-          {mapItem(0)}
-          <div className="flow-line" />
-          <details open className="block">
-            <summary>
-              Transformer block <span>× 1</span>
-              <ChevronDown size={15} />
-            </summary>
-            <div className="map-steps">
-              {mapItem(1)}
-              <details open className="attention-group">
-                <summary>
-                  Multi-head attention <ChevronDown size={13} />
-                </summary>
-                {[2, 3, 4, 5, 6].map((i) => mapItem(i))}
-                <div className="off-tag">
-                  Dropout <span>off</span>
-                </div>
-                {[7, 8].map((i) => mapItem(i))}
-                <div className="off-tag">
-                  Output dropout <span>off</span>
-                </div>
-              </details>
-              {mapItem(9)}
-              {mapItem(10)}
-              <div className="off-tag">
-                MLP dropout <span>off</span>
-              </div>
+        <nav className="calc-index" aria-label="Calculation steps">
+          {stages.map(({ title, steps: indices }) => (
+            <div key={title}>
+              <h2>{title}</h2>
+              {indices.map((i) => mapItem(i, stepNames[i]))}
             </div>
-            <div className="dropout-note">
-              Inference mode <span>Dropout preserves every value.</span>
-            </div>
-          </details>
-          <div className="flow-line" />
-          {mapItem(11, 'Final residual + output')}
-          <div className="architecture-footer">
-            <span className="section-label">THIS MODEL</span>
-            <div>
-              <b>12</b> features <b>3</b> heads <b>4</b> per head
-            </div>
-            <p>
-              One block, not three blocks.
-              <br />
-              The three heads work inside it.
-            </p>
-          </div>
-        </aside>
+          ))}
+          <p>Inference mode · Dropout off</p>
+        </nav>
         <section className="lesson">
           {showWelcome && (
             <div
@@ -353,18 +328,31 @@ export default function Home() {
               />
             </div>
           )}
-          <div className="breadcrumb">
-            Transformer walkthrough <span>/</span> {current.section}
-          </div>
+          <label className="calc-picker">
+            Calculation
+            <select
+              aria-label="Jump to calculation"
+              value={step}
+              onChange={(e) => navigate(+e.target.value)}
+            >
+              {stages.map(({ title, steps: indices }) => (
+                <optgroup key={title} label={title}>
+                  {indices.map((i) => (
+                    <option key={i} value={i}>
+                      {i + 1}. {stepNames[i]}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
           <div className="lesson-heading" ref={lessonStart} tabIndex={-1}>
             <div>
               <div className="eyebrow">
-                STEP {String(step + 1).padStart(2, '0')} OF 12
+                STEP {String(step + 1).padStart(2, '0')} OF 12 ·{' '}
+                {current.section}
               </div>
-              <h1>
-                {current.title}
-                <span>.</span>
-              </h1>
+              <h1>{current.title}</h1>
             </div>
             <button
               className="icon-button"
@@ -378,11 +366,8 @@ export default function Home() {
             </button>
           </div>
           <div className="journey-question" aria-live="polite">
-            <span className="section-label">
-              FOLLOWING “{words[token]}” · TOKEN {token + 1} OF {words.length}
-            </span>
             <p>{journey[step].question(words[token])}</p>
-            <span className="watch-for">Watch for: {journey[step].watch}</span>
+            <span className="watch-for">{journey[step].watch}</span>
           </div>
           <div className="input-strip">
             <span className="section-label">FOLLOW A TOKEN</span>
@@ -413,9 +398,11 @@ export default function Home() {
                   setSelection(null);
                 }}
               >
-                <option value={0}>Example 1 · 6 tokens</option>
-                <option value={1}>Example 2 · 4 tokens</option>
-                <option value={2}>Example 3 · 8 tokens</option>
+                {examples.map((sentence, i) => (
+                  <option value={i} key={i}>
+                    {sentence.join(' ')}
+                  </option>
+                ))}
               </select>
             </label>
           </div>
@@ -436,11 +423,7 @@ export default function Home() {
               <details className="display-options">
                 <summary>Display options</summary>
                 <div className="canvas-options">
-                  <div
-                    className="heatmap-mode"
-                    role="group"
-                    aria-label="Heatmap view"
-                  >
+                  <fieldset className="heatmap-mode" aria-label="Heatmap view">
                     <button
                       aria-pressed={!focusToken}
                       onClick={() => setFocusToken(false)}
@@ -453,7 +436,7 @@ export default function Home() {
                     >
                       Focus token
                     </button>
-                  </div>
+                  </fieldset>
                   <label>
                     <input
                       type="checkbox"
@@ -482,7 +465,10 @@ export default function Home() {
                     className="mini-button"
                     aria-label="Replay transformation"
                     title="Replay transformation"
-                    onClick={() => setReplay((r) => r + 1)}
+                    onClick={() => {
+                      setPhase(0);
+                      setReplay((r) => r + 1);
+                    }}
                   >
                     <RotateCcw size={14} />
                   </button>
@@ -584,10 +570,8 @@ export default function Home() {
             )}
           </div>
           <p className="rounding-note">
-            Displayed numbers are rounded; calculations use full precision.
-            Adding the displayed values may therefore differ slightly from the
-            shown result—for example, −1.05 + (−0.05) may display a result of
-            −1.09.
+            We round the numbers on screen. The model uses full precision, so
+            the last digit may differ if you check it by hand.
           </p>
           <div className="heatmap-legend" aria-label="Heatmap colour scale">
             <span>
@@ -661,11 +645,7 @@ export default function Home() {
             key={`depth-${step}`}
           >
             <div className="depth-heading">
-              <h2>Go a little deeper</h2>
-              <p>
-                Optional. Open the question you’re curious about, or continue
-                the journey above.
-              </p>
+              <h2>A closer look</h2>
             </div>
             <ModelScale lesson="transformer" />
             <details className="journey-detail">

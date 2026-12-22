@@ -10,9 +10,24 @@ try {
     const source = fs.readFileSync(path.join(__dirname, '..', 'lessons', 'transformer', 'lib', name + '.ts'), 'utf8');
     fs.writeFileSync(path.join(temporary, name + '.js'), ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText);
   }
-  const {runModel, examples, gelu} = require(path.join(temporary, 'transformer.js'));
+  const {runModel, examples, bankExamples, gelu} = require(path.join(temporary, 'transformer.js'));
   const {lessonOperations, operationCalculation} = require(path.join(temporary, 'lesson-transitions.js'));
   const near = (a,b) => assert.ok(a === b || Math.abs(a-b) < 1e-10, `${a} != ${b}`);
+  // The reader swaps one clue. Earlier words cannot see it, and "bank"
+  // starts in the same place in both sentences before attention adds context.
+  const [canoe, cash] = bankExamples.map(runModel);
+  assert.deepEqual(canoe.x[6], cash.x[6]);
+  assert.deepEqual(canoe.probabilities.slice(0, 3), cash.probabilities.slice(0, 3));
+  assert.notDeepEqual(canoe.projected[6], cash.projected[6]);
+  assert.notDeepEqual(canoe.probabilities[6], cash.probabilities[6]);
+  for (const model of [canoe, cash]) {
+    for (const head of model.attention) {
+      head.forEach((row, i) => {
+        near(row.reduce((a, b) => a + b, 0), 1);
+        assert.ok(row.slice(i + 1).every(weight => weight === 0));
+      });
+    }
+  }
   let sequences = 0;
   for (const words of examples) {
     const model = runModel(words);

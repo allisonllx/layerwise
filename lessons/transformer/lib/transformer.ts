@@ -3,10 +3,15 @@ export type Matrix = number[][];
 export const D = 12,
   H = 3,
   F = 4;
+export const bankExamples = [
+  ['We', 'took', 'the', 'canoe', 'to', 'the', 'bank'],
+  ['We', 'took', 'the', 'cash', 'to', 'the', 'bank'],
+];
 export const examples = [
   ['The', 'little', 'cat', 'sat', 'on', 'the'],
   ['A', 'bird', 'flies', 'home'],
   ['We', 'learn', 'by', 'seeing', 'how', 'the', 'values', 'move'],
+  ...bankExamples,
 ];
 export const vocabulary = [
   'the',
@@ -57,7 +62,9 @@ export const gelu = (x: number) =>
 export function runModel(words: string[]) {
   const T = words.length;
   const embedding = matrix(T, D, (i, j) => {
-    const id = sum([...words[i].toLowerCase()].map((c) => c.charCodeAt(0)));
+    const id = sum(
+      Array.from(words[i].toLowerCase()).map((c) => c.charCodeAt(0)),
+    );
     return Math.sin(id * 0.17 + j * 0.71) * 0.7;
   });
   const position = matrix(T, D, (i, j) =>
@@ -156,14 +163,14 @@ export function getSteps(t: number): Step[] {
     heads = `[1, 3, ${t}, 4]`;
   return [
     {
-      title: 'Give words a representation',
+      title: 'Turn a word into numbers',
       short: 'Token + position embedding',
       section: 'Embedding',
       intro:
         'Each word becomes a row of twelve numbers. Add its position so the model can distinguish the order of the words.',
-      intuition: 'A word, plus where it is.',
+      intuition: 'Each row combines a word with its position.',
       detail:
-        'This lesson uses one word per token and sinusoidal positions. Real language models typically use subword tokens; their positional methods vary. Select a word to follow its row.',
+        'This lesson uses one word per token and sinusoidal positions. Many language models use smaller pieces of words and other ways to track position. Select a word to follow its row.',
       input: `[1, ${t}]`,
       output: base,
       axes: 'batch · tokens · features',
@@ -194,10 +201,10 @@ export function getSteps(t: number): Step[] {
       short: 'Create Q, K & V',
       section: 'Multi-head attention',
       intro:
-        'Three learned projections turn the same input into queries, keys and values. Each has twelve features per token.',
+        'Three separate projections turn the same input into queries, keys and values. Each has twelve features per token.',
       intuition: 'Three different roles for the same input.',
       detail:
-        'Queries and keys calculate attention scores. Values contain the information that gets mixed. These are three separate matrix multiplications, not copies of the same tensor.',
+        'Queries and keys calculate attention scores. Values contain the information that gets mixed. Each comes from a separate matrix multiplication.',
       input: base,
       output: '3 tensors · ' + base,
       axes: 'batch · tokens · features',
@@ -246,7 +253,7 @@ export function getSteps(t: number): Step[] {
       section: 'Multi-head attention',
       intro:
         'Within each head, compare each query with every key using a dot product. Each query and key has 4 features per head (12 total features ÷ 3 heads). Scale each score by dividing by √4 = 2.',
-      intuition: 'The feature axis becomes a token axis.',
+      intuition: 'Each number now compares two tokens.',
       detail:
         'A tokens × 4 query matrix multiplies a 4 × tokens key matrix. The four features are summed away, leaving a tokens × tokens score matrix. Click a cell to inspect one dot product.',
       input: `Q ${heads} × Kᵀ [1, 3, 4, ${t}]`,
@@ -258,7 +265,7 @@ export function getSteps(t: number): Step[] {
       matrixName: 'Scaled attention scores',
     },
     {
-      title: 'Look back, then choose a mixture',
+      title: 'Block later words and divide up the weight',
       short: 'Causal mask + softmax',
       section: 'Multi-head attention',
       intro:
@@ -314,9 +321,9 @@ export function getSteps(t: number): Step[] {
       section: 'Transformer block',
       intro:
         'Add the attention output to the original block input, element by element. Both tensors must have the same shape.',
-      intuition: 'Refine the representation without replacing it.',
+      intuition: 'The original input gets a shortcut.',
       detail:
-        'This shortcut carries the earlier representation forward and provides a direct gradient path during training. This is addition, not concatenation: twelve features remain twelve.',
+        'This shortcut carries the earlier representation forward and provides a direct gradient path during training. Adding matching entries means twelve features remain twelve.',
       input: base + ' + ' + base,
       output: base,
       axes: 'batch · tokens · features',
@@ -350,7 +357,7 @@ export function getSteps(t: number): Step[] {
         'Add the MLP residual, normalise, and project into the vocabulary. Softmax converts the scores to probabilities.',
       intuition: 'A probability for each possible next token.',
       detail:
-        'The chart uses the selected position to predict its next token. The final position is used to continue the sentence. This untrained toy model demonstrates the calculation, not meaningful language prediction.',
+        'The chart uses the selected position to predict its next token. The final position is used to continue the sentence. The guesses may sound odd because this model has never trained on text.',
       input: base,
       output: `[1, ${t}, ${vocabulary.length}]`,
       axes: 'batch · tokens · vocabulary',

@@ -6,7 +6,7 @@ export const journey: JourneyStep[] = [
       'The token’s features and its position are added, one matching pair at a time.',
   },
   {
-    question: (t) => `How are “${t}”’s features put on a consistent scale?`,
+    question: (t) => `How do we put the numbers for “${t}” on the same scale?`,
     watch: 'The mean and spread come from this token’s own row of numbers.',
   },
   {
@@ -20,7 +20,7 @@ export const journey: JourneyStep[] = [
       'The same twelve numbers separate into three groups of four. Their values do not change.',
   },
   {
-    question: (t) => `How do we arrange “${t}”’s features for each head?`,
+    question: (t) => `Where do the numbers for “${t}” go in each head?`,
     watch:
       'The cells move into head-first groups. Only their arrangement changes.',
   },
@@ -52,29 +52,28 @@ export const journey: JourneyStep[] = [
       'A saved copy of the earlier features is added to the attention contribution.',
   },
   {
-    question: (t) => `What happens to “${t}”’s features after attention?`,
+    question: (t) => `What happens to “${t}” after attention?`,
     watch:
-      'The MLP normalises, expands, applies GELU and compresses each token’s features independently.',
+      'After normalisation, the network expands the row, applies a curve called GELU and shrinks the row again.',
   },
   {
-    question: (t) =>
-      `How does the model turn “${t}”’s features into next-token probabilities?`,
+    question: (t) => `What might come after “${t}”?`,
     watch:
-      'The MLP contribution is added back, then normalisation, projection and softmax produce vocabulary probabilities.',
+      'Once we add the network’s update, we can turn the result into one probability per word.',
   },
 ];
 
 export const takeaways = [
   'Each token starts with a row of features. Adding position information gives that row a sense of where the token appears.',
   'Normalisation adjusts the scale within each token’s row. It does not mix information between tokens.',
-  'The same input produces three different representations: queries for comparing, keys to compare against, and values to gather.',
+  'The query and key tell us how much of a token’s value to take.',
   'Splitting heads reorganises twelve features into three groups of four. Every number is preserved.',
   'Permuting axes groups the data by head so each head can work independently. The numbers are unchanged.',
-  'Each query–key comparison produces one score. A row of scores describes one query’s comparisons with all key tokens.',
-  'A token can attend to itself and earlier positions. Future positions receive zero weight; the allowed weights sum to one.',
+  'Read across a row to see how a single query scores against each key.',
+  'A token can attend to itself and earlier positions. The visible positions share all the weight. Later ones get zero.',
   'Attention weights determine how much of each value vector to take. Their weighted sum gives the query new features.',
   'Joining the heads restores one row of twelve features. The output projection then mixes information across those features.',
   'A residual connection adds the new attention contribution to the earlier features, keeping the same shape.',
   'The feed-forward network transforms each token’s features independently. It expands them, applies a nonlinear function, then compresses them.',
-  'The updated features become a probability for each vocabulary entry. The last position predicts what comes next; this untrained model illustrates the calculation, not meaningful language.',
+  'To continue a sentence, read the probabilities in the last row. The guesses may sound odd because this model has never trained on text.',
 ];

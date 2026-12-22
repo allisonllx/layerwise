@@ -167,14 +167,13 @@ export default function TensorFlow({
             <div className="diagram-scroll">
               <svg
                 viewBox="0 0 800 140"
-                role="img"
                 aria-label={
                   step === 9
                     ? 'Step 1 features bypass attention steps 2 to 9 and join the attention contribution at an addition'
                     : 'Step 10 features bypass the MLP in step 11 and join its contribution at an addition'
                 }
               >
-                <text x="18" y="24" fill="#70d2c4" fontSize="14">
+                <text x="18" y="24" fill="var(--cyan)" fontSize="14">
                   {step === 9
                     ? 'Step 1 · original features'
                     : 'Step 10 · saved residual features'}
@@ -182,38 +181,38 @@ export default function TensorFlow({
                 <path
                   d="M 25 40 H 610 V 65"
                   fill="none"
-                  stroke="#70d2c4"
+                  stroke="var(--cyan)"
                   strokeWidth="2"
                 />
-                <text x="350" y="31" fill="#70d2c4" fontSize="13">
+                <text x="350" y="31" fill="var(--cyan)" fontSize="13">
                   Skip connection · unchanged values
                 </text>
                 <path
                   d="M 25 40 V 100 H 585"
                   fill="none"
-                  stroke="#728c99"
+                  stroke="var(--muted)"
                   strokeWidth="2"
                 />
-                <text x="90" y="91" fill="#c5d4dc" fontSize="14">
+                <text x="90" y="91" fill="var(--muted)" fontSize="14">
                   {step === 9
                     ? 'Steps 2–9 · attention calculations'
                     : 'Step 11 · normalisation + MLP'}
                 </text>
-                <text x="350" y="122" fill="#c5d4dc" fontSize="13">
+                <text x="350" y="122" fill="var(--muted)" fontSize="13">
                   New contribution
                 </text>
                 <circle
                   cx="610"
                   cy="86"
                   r="23"
-                  fill="#172932"
-                  stroke="#70d2c4"
+                  fill="var(--soft)"
+                  stroke="var(--cyan)"
                 />
                 <text
                   x="610"
                   y="93"
                   textAnchor="middle"
-                  fill="#70d2c4"
+                  fill="var(--cyan)"
                   fontSize="25"
                 >
                   +
@@ -221,10 +220,10 @@ export default function TensorFlow({
                 <path
                   d="M 634 86 H 765 l -7 -5 M 765 86 l -7 5"
                   fill="none"
-                  stroke="#70d2c4"
+                  stroke="var(--cyan)"
                   strokeWidth="2"
                 />
-                <text x="651" y="68" fill="#dce5e8" fontSize="13">
+                <text x="651" y="68" fill="var(--ink)" fontSize="13">
                   Updated features
                 </text>
               </svg>

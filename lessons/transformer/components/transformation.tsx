@@ -1,9 +1,9 @@
 'use client';
 import TokenSelector from './token-selector';
 import { useEffect, useRef, useState } from 'react';
-import { Play, Pause, RotateCcw } from 'lucide-react';
+import PlaybackControls from './playback-controls';
 import { runModel } from '../lib/transformer';
-import { heatmapCell, heatmapScale } from '../../../lib/heatmap';
+import { heatmapCell, heatmapScale } from '../../../lib/reader-heatmap';
 import type { Projection } from './tensor-canvas';
 
 type Props = {
@@ -14,7 +14,7 @@ type Props = {
   onTokenChange: (token: number) => void;
   projection: Projection;
 };
-const hues = ['#70d2c4', '#e5b76d', '#baa2ed'];
+const hues = ['var(--cyan)', 'var(--gold)', 'var(--purple)'];
 const ease = (t: number) => t * t * (3 - 2 * t);
 export default function Transformation({
   model,
@@ -127,11 +127,16 @@ export default function Transformation({
           />
         </div>
       )}
+      <PlaybackControls
+        playing={playing}
+        progress={progress}
+        setPlaying={setPlaying}
+        seek={seek}
+      />
       <div className="diagram-scroll">
         <svg
           viewBox={step === 5 ? '0 0 780 310' : '0 0 780 390'}
           style={{ minWidth: 640, width: '100%' }}
-          role="img"
           aria-label={
             step === 5
               ? 'Four feature products combine into a scaled attention score'
@@ -140,12 +145,12 @@ export default function Transformation({
         >
           {step < 5 ? (
             <>
-              <text x="30" y="26" fill="#aabcc5" fontSize="14">
+              <text x="30" y="26" fill="var(--muted)" fontSize="14">
                 {step === 3
                   ? `[1, ${words.length}, 12] → [1, ${words.length}, 3, 4]`
                   : `[1, ${words.length}, 3, 4] → [1, 3, ${words.length}, 4]`}
               </text>
-              <text x="30" y="50" fill="#aabcc5" fontSize="13">
+              <text x="30" y="50" fill="var(--muted)" fontSize="13">
                 {step === 3
                   ? 'Rows (↓) tokens · Columns (→) features'
                   : 'Token groups → head groups · same values, new axis order'}{' '}
@@ -171,7 +176,7 @@ export default function Transformation({
                   <text
                     x={step === 4 ? 92 + r * 82 + (24 - 92 - r * 82) * p : 24}
                     y={step === 4 ? 82 + (107 + r * 31 - 82) * p : 107 + r * 31}
-                    fill={r === token ? '#70d2c4' : '#8599a4'}
+                    fill={r === token ? 'var(--cyan)' : 'var(--muted)'}
                     fontSize="12"
                   >
                     {words[r]}
@@ -209,7 +214,7 @@ export default function Transformation({
                   })}
                 </g>
               ))}
-              <text x="30" y="367" fill="#aabcc5" fontSize="14">
+              <text x="30" y="367" fill="var(--muted)" fontSize="14">
                 {step === 3
                   ? '12 features = 3 heads × 4 features per head'
                   : 'One panel per head · every panel contains all tokens'}
@@ -217,53 +222,93 @@ export default function Transformation({
             </>
           ) : (
             <>
-              <text x="24" y="26" fill={hues[head]} fontSize="14">
+              <text
+                x="24"
+                y="26"
+                fill={hues[head]}
+                fontSize="14"
+                fontWeight="650"
+              >
                 HEAD {head + 1} · query “{words[token]}” × key “
                 {words[keyToken]}”
               </text>
-              <text x="24" y="67" fill="#aabcc5" fontSize="14">
+              <text x="24" y="67" fill="var(--muted)" fontSize="14">
                 Q · query
               </text>
-              <text x="24" y="114" fill="#aabcc5" fontSize="14">
+              <text x="24" y="114" fill="var(--muted)" fontSize="14">
                 K · key
               </text>
               {products.map((v, f) => (
                 <g key={f}>
-                  <text x={192 + f * 139} y="48" fill="#8599a4" fontSize="12">
+                  <text
+                    x={192 + f * 139}
+                    y="48"
+                    fill="var(--muted)"
+                    fontSize="12"
+                  >
                     feature {f}
                   </text>
-                  <text x={192 + f * 139} y="72" fill="#dce5e8" fontSize="16">
+                  <text
+                    x={192 + f * 139}
+                    y="72"
+                    fill="var(--ink)"
+                    fontSize="14"
+                  >
                     {model.qh[head][token][f].toFixed(3)}
                   </text>
-                  <text x={213 + f * 139} y="94" fill={hues[head]}>
+                  <text
+                    x={213 + f * 139}
+                    y="94"
+                    fontSize="14"
+                    fill={hues[head]}
+                  >
                     ×
                   </text>
-                  <text x={192 + f * 139} y="117" fill="#dce5e8" fontSize="16">
+                  <text
+                    x={192 + f * 139}
+                    y="117"
+                    fill="var(--ink)"
+                    fontSize="14"
+                  >
                     {model.kh[head][keyToken][f].toFixed(3)}
                   </text>
-                  <path d={`M ${219 + f * 139} 131 V 150`} stroke="#506772" />
+                  <path
+                    d={`M ${219 + f * 139} 131 V 150`}
+                    stroke="var(--muted)"
+                  />
                   <text
                     x={192 + f * 139}
                     y="177"
-                    fill={count > f ? hues[head] : '#506772'}
-                    fontSize="16"
+                    fill={count > f ? hues[head] : 'var(--muted)'}
+                    fontSize="14"
                   >
                     {count > f ? v.toFixed(4) : '…'}
                   </text>
                   {f < 3 && (
-                    <text x={287 + f * 139} y="177" fill="#aabcc5">
+                    <text
+                      x={287 + f * 139}
+                      y="177"
+                      fontSize="14"
+                      fill="var(--muted)"
+                    >
                       +
                     </text>
                   )}
                 </g>
               ))}
-              <text x="24" y="177" fill="#aabcc5" fontSize="14">
+              <text x="24" y="177" fill="var(--muted)" fontSize="14">
                 Products
               </text>
-              <text x="24" y="230" fill="#dce5e8" fontSize="17">
+              <text x="24" y="230" fill="var(--ink)" fontSize="14">
                 {progress >= 0.72 ? `Sum = ${sum.toFixed(5)}` : 'Sum = …'}
               </text>
-              <text x="24" y="271" fill={hues[head]} fontSize="18">
+              <text
+                x="24"
+                y="271"
+                fill={hues[head]}
+                fontSize="14"
+                fontWeight="650"
+              >
                 {progress >= 0.88
                   ? `Score = ${sum.toFixed(5)} ÷ 2 = ${(sum / 2).toFixed(5)}`
                   : 'Score = sum ÷ √4'}
@@ -272,47 +317,7 @@ export default function Transformation({
           )}
         </svg>
       </div>
-      <div className="transformation-controls">
-        <button
-          className="secondary"
-          onClick={() => {
-            if (progress === 1) seek(0);
-            setPlaying(!playing);
-          }}
-        >
-          {playing ? <Pause size={16} /> : <Play size={16} />}{' '}
-          {playing
-            ? 'Pause'
-            : progress === 1
-              ? 'Replay'
-              : 'Play'}
-        </button>
-        <button
-          className="mini-button"
-          aria-label="Reset transformation"
-          onClick={() => {
-            setPlaying(false);
-            seek(0);
-          }}
-        >
-          <RotateCcw size={16} />
-        </button>
-        <label>
-          <span className="sr-only">Transformation progress</span>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.001"
-            value={progress}
-            onChange={(e) => {
-              setPlaying(false);
-              seek(Number(e.target.value));
-            }}
-          />
-        </label>
-        <output>{Math.round(progress * 100)}%</output>
-      </div>
+
       <p className="transformation-note">
         Drag to explore at your own pace. Open “Explore the complete result”
         below to inspect every cell.
