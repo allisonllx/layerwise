@@ -71,7 +71,9 @@ Open [localhost:3000](http://localhost:3000). The app uses Next.js, React and Ty
 | --- | --- |
 | `npm run build` | Generate the production pages. |
 | `npm start` | Serve the production build locally. |
-| `node --experimental-strip-types --test lessons/systems/*/test.mjs` | Test all nine systems simulations. |
+| `npm test` | Run the simulation tests and numerical checks for both tracks. |
 | `npm run lint` | Run the repository linter. |
+
+[GitHub Actions](https://github.com/allisonllx/layerwise/actions/workflows/ci.yml) runs lint, tests and a production build on every push and pull request. It also checks the built site in Chromium at desktop and phone widths. See the [browser check instructions](docs/inference/README.md) to run those locally.
 
 Vercel publishes pushes to `main` automatically. Other branches get preview deployments.

@@ -9,6 +9,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "test": "node --experimental-strip-types --test lessons/systems/*/test.mjs scripts/check-clip.mjs scripts/check-cnn.mjs scripts/check-diffusion.mjs scripts/check-mamba-motion.mjs scripts/check-mamba-recall.mjs scripts/check-mamba.mjs scripts/check-transitions.mjs",
     "lint": "oxlint",
     "format": "oxfmt"
   },
