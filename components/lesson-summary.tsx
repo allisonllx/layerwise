@@ -6,10 +6,10 @@ const summaries = {
     scope: 'Next-token prediction is one use of transformers. This lesson uses simplified word tokens and untrained weights.',
   },
   cnn: {
-    title: 'A CNN turns local patterns into useful features.',
-    text: 'Convolution applies the same filters across an image to create feature maps. ReLU keeps positive responses, and pooling reduces each map. Our classifier combines those features into class scores and probabilities.',
+    title: 'Three filters, two letter scores',
+    text: 'Each filter scanned the same letter. ReLU and pooling left us with four numbers per map. We used all twelve numbers to score T and all twelve again to score L.',
     stages: ['Pixels', 'Convolution + ReLU', 'Pool + flatten', 'Class scores → probabilities'],
-    scope: 'Classification is one use of CNNs. Other output layers can locate objects or label individual pixels. Our class scores come from illustrative, untrained weights.',
+    scope: 'The filter count determines how many maps we get. The label count determines how many scores we need.',
   },
   clip: {
     title: 'CLIP learns a shared way to compare images and text.',

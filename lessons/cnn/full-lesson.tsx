@@ -1,43 +1,56 @@
 'use client';
 import LessonSummary from '../../components/lesson-summary';
-import LessonOverview from '../../components/lesson-overview';
 import LessonStep from '../../components/lesson-step';
 import ModelScale from '../../components/model-scale';
-import { cnnStepIds } from '../../lib/lesson-catalog';
-import { useLessonLink, replaceLessonStep } from '../../lib/use-lesson-link';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-/* eslint-disable nextjs/no-html-link-for-pages */
-import { Layers3, ArrowLeft, ArrowRight } from 'lucide-react';
-import LessonSwitcher from '../../components/lesson-switcher';
+import { Calculator, X, ArrowLeft, ArrowRight } from 'lucide-react';
+import type { Experiment } from './experiments';
 import PipelineShape from './pipeline-shape';
 import ConvolutionStep from './lesson';
 import StagePlayer from './stage-player';
-import { examples, runCnn, kernels } from './model';
+import { handPicked, runCnn, kernels, featureNames } from './model';
 import { steps, describeStage } from './stages';
-export default function FullCnnLesson() {
-  const [step, setStep] = useState(0),
-    [example, setExample] = useState(0),
-    [stride, setStride] = useState(1),
-    [channel, setChannel] = useState(0),
-    [selected, setSelected] = useState(1),
-    [welcome, setWelcome] = useState(true),
+
+export default function Calculations({
+  initialStep,
+  trained,
+  initial,
+  close,
+}: {
+  initialStep: number;
+  trained: boolean;
+  initial: Experiment;
+  close: () => void;
+}) {
+  const [step, setStep] = useState(initialStep),
+    [example, setExample] = useState(initial.example),
+    [stride, setStride] = useState(initial.stride),
+    [channel, setChannel] = useState(initial.channel),
+    [selected, setSelected] = useState(
+      initialStep === 0 ? initial.pixel : initial.cell,
+    ),
     [navigation, setNavigation] = useState(0),
     [answer, setAnswer] = useState<number | null>(null);
   const heading = useRef<HTMLDivElement>(null);
+  const { letterTask, inputs } = initial;
+  const filters = letterTask
+    ? trained
+      ? initial.training.current.params
+      : handPicked
+    : undefined;
+  const available = letterTask ? steps : steps.slice(0, 4);
+  const end = available.length - 1;
+  const names = letterTask ? featureNames : kernels.map((k) => k.name);
   const model = useMemo(
-    () => runCnn(examples[example].values, stride),
-    [example, stride],
+    () => runCnn(initial.images[example], stride, filters),
+    [initial.images, example, stride, filters],
   );
   const current = steps[step],
     d = describeStage(model, step, channel, selected);
-  useLessonLink(cnnStepIds, go);
   function go(n: number) {
-    replaceLessonStep(cnnStepIds, n);
     setStep(n);
-    if (n === 0) setChannel(0);
     if (n > 0)
       setSelected((i) => Math.min(i, model.convolution[0].length ** 2 - 1));
-    setWelcome(false);
     setAnswer(null);
     setNavigation((v) => v + 1);
   }
@@ -57,80 +70,78 @@ export default function FullCnnLesson() {
         Back
       </button>
       <span className="muted">
-        {step + 1} / {steps.length}
+        {step + 1} / {available.length}
       </span>
-      <button className="primary" onClick={() => go(step === 6 ? 0 : step + 1)}>
-        {step === 6 ? 'Restart journey' : 'Next step'}
+      <button
+        className="primary"
+        onClick={() => go(step === end ? 0 : step + 1)}
+      >
+        {step === end ? 'Back to the start' : 'Next step'}
         <ArrowRight size={16} />
       </button>
     </nav>
   );
   return (
     <main className="cnn-lesson">
-      <header className="topbar">
-        <a href="/" className="brand">
-          <Layers3 size={23} />
-          layerwise<span className="prototype-label">EXPLORER</span>
-        </a>
-        <span className="lesson-title">
-          02 <span>/</span> Inside a CNN
-        </span>
-        <LessonSwitcher />
+      <header className="calculation-header">
+        <strong>
+          <Calculator size={20} /> CNN calculations{' '}
+          {trained && ' · Step ' + initial.training.step}
+        </strong>
+        <button
+          className="calc-close"
+          onClick={close}
+          aria-label="Close calculations"
+        >
+          <X size={19} />
+        </button>
       </header>
       <div className="workspace">
-        <aside className="architecture">
-          <span className="section-label">THE ARCHITECTURE</span>
-          <h2>From pixels to probabilities.</h2>
-          <p className="muted">One complete forward pass.</p>
-          {steps.map((s, i) => (
-            <LessonStep
-              key={s.short}
-              index={i}
-              label={s.short}
-              active={step === i}
-              onClick={() => go(i)}
-            />
-          ))}
-          <div className="architecture-footer">
-            <span className="section-label">THIS MODEL</span>
-            <p>
-              6 × 6 grayscale image → 2 filters → ReLU → 2 × 2 max pooling →
-              dense layer → 2 classes.
-            </p>
-            <p>
-              Fixed, untrained teaching weights. All values are calculated in
-              your browser.
-            </p>
+        <nav className="calc-index" aria-label="Calculation steps">
+          <div>
+            <h2>{letterTask ? 'Letter classifier' : 'Lighthouse edges'}</h2>
+            {available.map((s, i) => (
+              <LessonStep
+                key={s.short}
+                index={i}
+                label={s.short}
+                active={step === i}
+                onClick={() => go(i)}
+              />
+            ))}
           </div>
-        </aside>
-        <section className="lesson">
-          {welcome && (
-            <LessonOverview
-              eyebrow="ONE IMAGE · SEVEN CONNECTED STEPS"
-              title="How can a model recognise an image?"
-              action="Follow this image"
-              onStart={() => go(0)}>
-              <p>All the model receives is a grid of pixel brightness values. Follow a small image as simple patterns become evidence for a prediction.</p>
-              <p>You’ll see how measurements from different parts of the image come together. This example uses hand-picked settings to show the process, not a trained recogniser.</p>
-</LessonOverview>
-          )}
-          <div className="breadcrumb">
-            CNN walkthrough <span>/</span>
-            {current.short}
-          </div>
-          <p className="cnn-model-note">
-            Illustrative, untrained weights · Class A and Class B are
-            demonstration labels, not learned categories.
+          <p>
+            One image, {names.length} filters.{' '}
+            {letterTask
+              ? 'Both letters use every map.'
+              : 'Here we stop after pooling.'}
           </p>
+        </nav>
+        <section className="lesson">
+          <label className="calc-picker">
+            Calculation
+            <select
+              aria-label="Jump to calculation"
+              value={step}
+              onChange={(e) => go(+e.target.value)}
+            >
+              {available.map((item, i) => (
+                <option key={i} value={i}>
+                  {i + 1}. {item.short}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="lesson-heading" ref={heading} tabIndex={-1}>
             <div>
               <div className="eyebrow">
-                STEP {step + 1} OF {steps.length}
+                {letterTask ? 'LETTERS' : 'LIGHTHOUSE'} · STEP {step + 1} OF{' '}
+                {available.length} ·{' '}
+                {trained
+                  ? 'YOUR FILTERS · TRAINING STEP ' + initial.training.step
+                  : 'HAND-PICKED FILTERS'}
               </div>
-              <h1>
-                {current.title}
-                <span>.</span>
-              </h1>
+              <h1>{current.title}</h1>
             </div>
           </div>
           <div className="journey-question">
@@ -138,11 +149,11 @@ export default function FullCnnLesson() {
               {step === 0
                 ? 'GRAYSCALE INPUT · ONE CHANNEL'
                 : step < 5
-                  ? `INSPECTING FEATURE CHANNEL ${channel} · TWO MAPS · LOCATION [${d.r}, ${d.c}]`
-                  : 'COMBINING BOTH FEATURE CHANNELS'}
+                  ? `INSPECTING FEATURE CHANNEL ${channel} · ${names.length} MAPS · LOCATION [${d.r}, ${d.c}]`
+                  : 'COMBINING THREE FEATURE CHANNELS'}
             </span>
             <p>{current.question}</p>
-            <span className="watch-for">Watch for: {current.watch}</span>
+            <span className="watch-for">{current.watch}</span>
           </div>
           <div className="cnn-settings">
             <label>
@@ -151,9 +162,10 @@ export default function FullCnnLesson() {
                 value={example}
                 onChange={(e) => setExample(Number(e.target.value))}
               >
-                {examples.map((v, i) => (
+                {inputs.map((v, i) => (
                   <option key={v.name} value={i}>
                     {v.name}
+                    {initial.images[i] !== v.values ? ' (edited)' : ''}
                   </option>
                 ))}
               </select>
@@ -162,7 +174,7 @@ export default function FullCnnLesson() {
               <fieldset className="cnn-channel-picker">
                 <legend className="section-label">Inspect channel</legend>
                 <div className="cnn-channel-options">
-                  {kernels.map((kernel, i) => (
+                  {names.map((name, i) => (
                     <button
                       key={i}
                       className="secondary"
@@ -170,29 +182,46 @@ export default function FullCnnLesson() {
                       onClick={() => setChannel(i)}
                     >
                       <span>Channel {i}</span>
-                      <small>{kernel.name}</small>
+                      <small>{trained ? 'Your filter ' + (i + 1) : name}</small>
                     </button>
                   ))}
                 </div>
               </fieldset>
             )}
+
+            {!letterTask && step === 1 && (
+              <label>
+                Stride
+                <select
+                  value={stride}
+                  onChange={(e) => {
+                    setStride(+e.target.value);
+                    setSelected(0);
+                  }}
+                >
+                  <option value={1}>1 pixel</option>
+                  <option value={2}>2 pixels</option>
+                </select>
+              </label>
+            )}
             <span className="muted">
               {step === 0
-                ? 'One grayscale channel feeds both convolution filters.'
-                : `Two filters create feature channels 0 and 1. Inspecting one does not remove the other. Stride ${stride}.`}
+                ? 'Every filter sees the same grayscale image.'
+                : `Each channel keeps its own map. Stride ${stride}.`}
             </span>
           </div>
           {step === 1 ? (
             <ConvolutionStep
-              key={`${example}-${channel}`}
-              image={model.input}
+              key={`${example}-${channel}-${stride}`}
+              model={model}
+              trained={trained}
               kernelIndex={channel}
               setKernelIndex={setChannel}
-              stride={stride}
               setStride={(n) => {
                 setStride(n);
                 setSelected(0);
               }}
+              stride={stride}
               selected={selected}
               setSelected={setSelected}
               navigation={controls}
@@ -200,6 +229,8 @@ export default function FullCnnLesson() {
           ) : (
             <>
               <StagePlayer
+                trained={trained}
+                initialFeature={d.featureIndex}
                 key={`${step}-${example}-${stride}-${channel}-${selected}`}
                 model={model}
                 step={step}
@@ -215,25 +246,21 @@ export default function FullCnnLesson() {
                   )
                 }
               />
+
               <p className="rounding-note">
-                Displayed values are rounded to 2 decimal places; calculations
-                use full precision. Rounded operands may not add up exactly to
-                the displayed result.
+                We round the numbers on screen to two decimal places. The model
+                uses full precision.
               </p>
               <section className="journey-takeaway">
-                <span className="section-label">TAKE ONE IDEA WITH YOU</span>
+                <span className="section-label">THE TAKEAWAY</span>
                 <h2>{current.takeaway}</h2>
                 <p>{current.idea}</p>
               </section>
-          {step === 6 && <LessonSummary lesson="cnn" />}
+              {step === 6 && <LessonSummary lesson="cnn" />}
               {controls}
               <section className="journey-depth" key={step}>
                 <div className="depth-heading">
-                  <h2>Go deeper, when you’re ready.</h2>
-                  <p>
-                    Inputs, dimensions, pseudocode and arithmetic are here when
-                    you want them.
-                  </p>
+                  <h2>A closer look</h2>
                 </div>
                 <ModelScale lesson="cnn" />
                 <details className="journey-detail">
@@ -281,9 +308,9 @@ export default function FullCnnLesson() {
                         : step === 2
                           ? 'ReLU changes values element by element. All four dimensions stay the same.'
                           : step === 3
-                            ? `A 2 × 2 window and stride 2 divide each spatial dimension by two here. Channels stay at 2. ${model.convolution[0].length} × ${model.convolution[0].length} becomes ${model.pooled[0].length} × ${model.pooled[0].length}.`
+                            ? `A 2 × 2 window and stride 2 divide each spatial dimension by two here. We keep all ${names.length} channels. ${model.convolution[0].length} × ${model.convolution[0].length} becomes ${model.pooled[0].length} × ${model.pooled[0].length}.`
                             : step === 4
-                              ? `2 channels × ${model.pooled[0].length} rows × ${model.pooled[0].length} columns = ${model.flattened.length} features. The order is channel, row, column.`
+                              ? `${names.length} channels × ${model.pooled[0].length} rows × ${model.pooled[0].length} columns = ${model.flattened.length} features. The order is channel, row, column.`
                               : step === 5
                                 ? `[1, ${model.flattened.length}] × [${model.flattened.length}, 2] + bias [2] = [1, 2]. Each class combines all features.`
                                 : 'Softmax normalises over the two classes of this image, preserving [1, 2].'}

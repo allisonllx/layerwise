@@ -1,8 +1,9 @@
 import type { RefObject } from 'react';
-import { heatmapCell } from '../../lib/heatmap';
-import { format, kernels } from './model';
+import { heatmapCell } from '../../lib/reader-heatmap';
+import { format, kernels, featureNames } from './model';
 export default function ChannelOverview({
   maps,
+  trained,
   channel,
   amount,
   onInspect,
@@ -15,6 +16,7 @@ export default function ChannelOverview({
   colorScale,
 }: {
   maps: number[][][];
+  trained: boolean;
   channel: number;
   amount: number;
   onInspect: (channel: number, index: number) => void;
@@ -30,24 +32,24 @@ export default function ChannelOverview({
   return (
     <section
       className="cnn-channel-overview"
-      aria-label="Both feature channels"
+      aria-label="All feature channels"
       style={{ opacity: amount }}
     >
       <div className="cnn-overview-intro">
         <span className="section-label">
           {flatten
-            ? 'BOTH CHANNELS → ONE VECTOR'
-            : 'ZOOM OUT · BOTH FEATURE CHANNELS'}
+            ? 'ALL CHANNELS → ONE VECTOR'
+            : 'ZOOM OUT · ALL FEATURE CHANNELS'}
         </span>
         <p>
           {flatten
-            ? 'Channel 0 comes first, then channel 1. Every value keeps its position in this order.'
+            ? 'Read four values from each channel, in order from channel 0 through channel 2.'
             : convolution
-              ? 'Same image, two filters: one detects left–right contrast; the other detects top–bottom contrast. Each produces one feature channel.'
-              : 'The focused result belongs to one map. Both maps continue together into the next step.'}
+              ? 'All filters scan the same picture. Each produces its own map.'
+              : 'The focused result belongs to one map. All maps continue together into the next step.'}
         </p>
       </div>
-      <div className="cnn-channel-cards">
+      <div className="cnn-channel-cards" data-count={maps.length}>
         {maps.map((map, c) => (
           <section
             key={c}
@@ -58,7 +60,11 @@ export default function ChannelOverview({
             <h3>
               Feature channel {c}
               <small>
-                {kernels[c].name}
+                {trained
+                  ? 'Your filter ' + (c + 1)
+                  : maps.length === 3
+                    ? featureNames[c]
+                    : kernels[c].name}
                 {channel === c ? ' · inspected' : ''}
               </small>
             </h3>
@@ -81,7 +87,7 @@ export default function ChannelOverview({
                     aria-label={`Inspect channel ${c}, row ${Math.floor(i / map[0].length)}, column ${i % map[0].length}: ${format(value)}`}
                     style={{
                       background: color.color,
-                      color: color.lightText ? '#e5eaf0' : '#0d1318',
+                      color: 'var(--ink)',
                     }}
                   >
                     {format(value)}
@@ -100,13 +106,13 @@ export default function ChannelOverview({
       </div>
       {flatten && (
         <div className="cnn-overview-vector">
-          <h3>One feature vector · channel 0, then channel 1</h3>
+          <h3>One feature vector · channels 0, 1 and 2</h3>
           <div
             className="cnn-stage-grid"
             ref={vectorRef}
             style={{
               visibility: hideVector ? 'hidden' : undefined,
-              gridTemplateColumns: `repeat(${maps.flat(2).length}, minmax(48px, 1fr))`,
+              gridTemplateColumns: `repeat(4, minmax(0, 1fr))`,
             }}
           >
             {maps.flat(2).map((value, i) => {
@@ -120,7 +126,7 @@ export default function ChannelOverview({
                   onClick={() => onInspect(Math.floor(i / count), i % count)}
                   style={{
                     background: color.color,
-                    color: color.lightText ? '#e5eaf0' : '#0d1318',
+                    color: 'var(--ink)',
                   }}
                 >
                   {format(value)}
@@ -131,7 +137,7 @@ export default function ChannelOverview({
         </div>
       )}
       <p className="cnn-caption">
-        One colour scale across both channels. Select a cell to return to its
+        One colour scale across all channels. Select a cell to return to its
         calculation.
       </p>
     </section>

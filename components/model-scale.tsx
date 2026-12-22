@@ -31,9 +31,9 @@ const comparisons = {
       ],
     ],
     carries:
-      'Filters still scan local patches. Channels carry learned features, spatial resolution changes through the network, and the classifier produces a score per class.',
+      'ResNet also slides filters over small patches. The maps get smaller as the picture passes through the network. At the end, each possible answer gets a score.',
     changes:
-      'ResNet-18 adds many learned filters and residual connections. Its published model has 11,689,512 parameters. Our hand-chosen filters and class scores demonstrate arithmetic; they are not a trained image recognizer.',
+      'ResNet-18 adds many learned filters and residual connections. Its published model has 11,689,512 parameters. Our letter classifier uses three filters. You can compare our hand-picked weights with the ones you train.',
     source:
       'https://docs.pytorch.org/vision/2.0/models/generated/torchvision.models.resnet18.html',
     sourceLabel: 'Torchvision ResNet-18 weights and preprocessing',

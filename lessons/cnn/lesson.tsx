@@ -8,11 +8,12 @@ import CnnShape from './shape';
 
 import { Play, Pause, RotateCcw } from 'lucide-react';
 
-import { heatmapCell } from '../../lib/heatmap';
-import { kernels, convolve, contributions, format } from './model';
+import { heatmapCell } from '../../lib/reader-heatmap';
+import { featureNames, type CnnModel, contributions, format } from './model';
 
 export default function ConvolutionStep({
-  image,
+  model,
+  trained,
   kernelIndex,
   setKernelIndex,
   stride,
@@ -22,7 +23,8 @@ export default function ConvolutionStep({
   navigation,
 }: {
   navigation: ReactNode;
-  image: number[][];
+  model: CnnModel;
+  trained: boolean;
   kernelIndex: number;
   setKernelIndex: (n: number) => void;
   stride: number;
@@ -50,8 +52,9 @@ export default function ConvolutionStep({
     Math.min(1, overviewAmount / 0.36),
   );
   const operationProgress = Math.min(100, progress / 0.65);
-  const kernel = kernels[kernelIndex];
-  const output = convolve(image, kernel.values, stride);
+  const { input: image, convolution: maps, filters } = model;
+  const kernel = filters[kernelIndex];
+  const output = maps[kernelIndex];
   const size = output.length;
   const order = [
     selected,
@@ -71,11 +74,11 @@ export default function ConvolutionStep({
     operationProgress > 35 ? order[Math.max(0, revealed - 1)] : selected;
   const row = Math.floor(active / size),
     col = active % size;
-  const terms = contributions(image, kernel.values, row, col, stride);
+  const terms = contributions(image, kernel, row, col, stride);
   const count =
     operationProgress >= 25 ? 9 : Math.floor((operationProgress / 25) * 9);
   const sum = terms.slice(0, count).reduce((s, term) => s + term.product, 0);
-  const maps = kernels.map((k) => convolve(image, k.values, stride));
+
   const scale = Math.max(0.1, ...maps.flat(2).map(Math.abs));
   const stage =
     operationProgress < 25
@@ -125,7 +128,7 @@ export default function ConvolutionStep({
     const color = heatmapCell(value, max, false);
     return {
       background: color.color,
-      color: color.lightText ? '#e5eaf0' : '#0d1318',
+      color: 'var(--ink)',
     };
   };
   return (
@@ -145,6 +148,50 @@ export default function ConvolutionStep({
               ? `2 × ${size} × ${size} outputs`
               : `${revealed} / ${size * size} outputs`}
           </span>
+        </div>
+        <div className="transformation cnn-playback">
+          <div className="transformation-controls">
+            <button
+              className="secondary"
+              onClick={() => {
+                if (progress >= 100) setProgress(0);
+                setPlaying(!isPlaying);
+              }}
+            >
+              {isPlaying ? (
+                <Pause size={16} />
+              ) : progress >= 100 ? (
+                <RotateCcw size={16} />
+              ) : (
+                <Play size={16} />
+              )}{' '}
+              {isPlaying ? 'Pause' : progress >= 100 ? 'Replay' : 'Play'}
+            </button>
+            <button
+              className="icon-button"
+              aria-label="Reset convolution animation"
+              onClick={reset}
+            >
+              <RotateCcw size={16} />
+            </button>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="0.1"
+              value={progress}
+              aria-label="Convolution progress"
+              aria-valuetext={`${Math.round(progress)} percent: ${overviewAmount > 0 ? (overviewAmount < 0.48 ? '4 · This map is one feature channel' : '5 · Another filter, another channel') : stage}`}
+              onChange={(e) => {
+                setPlaying(false);
+                setProgress(Number(e.target.value));
+              }}
+            />
+          </div>
+          <p className="transformation-note">
+            Drag to explore at your own pace. Each output uses a new patch and
+            the same nine weights.
+          </p>
         </div>
         <div
           className="cnn-scene"
@@ -221,14 +268,17 @@ export default function ConvolutionStep({
               </span>
               <div className="cnn-matrix-block cnn-kernel-block">
                 <h3>
-                  Kernel <small>fixed weights</small>
+                  Kernel{' '}
+                  <small>
+                    {trained ? 'your weights' : 'hand-picked weights'}
+                  </small>
                 </h3>
                 <p className="cnn-axis">Match each position</p>
                 <div
                   className="cnn-grid"
                   style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}
                 >
-                  {kernel.values.flat().map((v, i) => (
+                  {kernel.flat().map((v, i) => (
                     <span
                       key={i}
                       className={
@@ -239,7 +289,7 @@ export default function ConvolutionStep({
                       }
                       style={paint(v, 1)}
                     >
-                      {v}
+                      {format(v)}
                     </span>
                   ))}
                 </div>
@@ -296,7 +346,7 @@ export default function ConvolutionStep({
               <div className="cnn-products">
                 {terms.map((term, i) => (
                   <span key={i} className={i < count ? 'is-revealed' : ''}>
-                    {format(term.value)} × ({term.weight})
+                    {format(term.value)} × ({format(term.weight)})
                     <b>{i < count ? format(term.product) : '—'}</b>
                   </span>
                 ))}
@@ -322,6 +372,7 @@ export default function ConvolutionStep({
               aria-hidden={overviewAmount < 0.5}
             >
               <ChannelOverview
+                trained={trained}
                 maps={maps}
                 convolution
                 selectedGridRef={targetMapRef}
@@ -366,78 +417,31 @@ export default function ConvolutionStep({
             </div>
           )}
         </div>
-        <div className="transformation cnn-playback">
-          <div className="transformation-controls">
-            <button
-              className="secondary"
-              onClick={() => {
-                if (progress >= 100) setProgress(0);
-                setPlaying(!isPlaying);
-              }}
-            >
-              {isPlaying ? (
-                <Pause size={16} />
-              ) : progress >= 100 ? (
-                <RotateCcw size={16} />
-              ) : (
-                <Play size={16} />
-              )}{' '}
-              {isPlaying ? 'Pause' : progress >= 100 ? 'Replay' : 'Play'}
-            </button>
-            <button
-              className="icon-button"
-              aria-label="Reset convolution animation"
-              onClick={reset}
-            >
-              <RotateCcw size={16} />
-            </button>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="0.1"
-              value={progress}
-              aria-label="Convolution progress"
-              aria-valuetext={`${Math.round(progress)} percent: ${overviewAmount > 0 ? (overviewAmount < 0.48 ? '4 · This map is one feature channel' : '5 · Another filter, another channel') : stage}`}
-              onChange={(e) => {
-                setPlaying(false);
-                setProgress(Number(e.target.value));
-              }}
-            />
-          </div>
-          <p className="transformation-note">
-            Drag to explore at your own pace. Each output uses a new patch and
-            the same nine weights.
-          </p>
-        </div>
       </div>
       <p className="rounding-note">
-        Displayed numbers are rounded to 2 decimal places; calculations use full
-        precision. Adding displayed values can differ slightly from the shown
-        result.
+        We round to two decimal places on screen. The model uses full precision.
       </p>
       <section className="journey-takeaway">
-        <span className="section-label">TAKE ONE IDEA WITH YOU</span>
-        <h2>A filter is reused, not reinvented.</h2>
+        <span className="section-label">THE TAKEAWAY</span>
+        <h2>The filter stays the same as the window moves.</h2>
         <p>
-          One patch produces one output value. Moving the same kernel across the
-          image builds a feature map. A positive value here means more
-          brightness on the{' '}
-          {kernelIndex === 0 ? 'right than the left' : 'bottom than the top'} of
-          that patch; it is not a prediction or a probability. Both maps pass
-          through ReLU and pooling separately. Later, the dense layer combines
-          values from both. Two filters keep this example small; trained CNNs
-          usually learn many filters from data.
+          {trained
+            ? 'The nine weights come from your selected training step.'
+            : filters.length === 3
+              ? 'This is the ' +
+                featureNames[kernelIndex].toLowerCase() +
+                ' filter. Its four pooled numbers will go into both letter scores.'
+              : kernelIndex === 0
+                ? 'A positive result means this patch is brighter on the right than on the left.'
+                : 'A positive result means this patch is brighter at the bottom than at the top.'}{' '}
+          Each filter builds its own map. ReLU and pooling work on those maps
+          separately.
         </p>
       </section>
       {navigation}
       <section className="journey-depth">
         <div className="depth-heading">
-          <h2>Go deeper, when you’re ready.</h2>
-          <p>
-            The main idea stands on its own. Open a question to connect the
-            picture to the details.
-          </p>
+          <h2>A closer look</h2>
         </div>
         <ModelScale lesson="cnn" />
         <details className="journey-detail">
@@ -449,10 +453,9 @@ export default function ConvolutionStep({
               input channel.
             </p>
             <p>
-              <b className="cnn-weight-tone">Kernel:</b> nine hand-chosen
-              parameters. A trained CNN would learn its weights and bias from
-              data. The image changes at each position; these weights are
-              shared.
+              <b className="cnn-weight-tone">Kernel:</b> nine weights{' '}
+              {trained ? 'from your training run' : 'we chose by hand'}. The
+              patch changes at each stop. The same weights apply everywhere.
             </p>
             <p>
               <b className="cnn-output-tone">Feature map:</b> the signed results
@@ -467,37 +470,43 @@ export default function ConvolutionStep({
           <div className="cnn-detail-body">
             <p>
               Axis order: [batch, channels, height, width]. This example
-              processes one grayscale image with two filters. Each filter
-              creates its own feature map; the diagram inspects the selected
-              one. There is no padding: the window must fit entirely inside the
-              image.
+              processes one grayscale image with {filters.length} filters. Each
+              filter creates its own feature map; the diagram inspects the
+              selected one. There is no padding: the window must fit entirely
+              inside the image.
             </p>
-            <label className="cnn-stride">
-              Stride (how many pixels the window moves){' '}
-              <select
-                value={stride}
-                onChange={(e) => {
-                  setStride(Number(e.target.value));
-                  setSelected(0);
-                  reset();
-                }}
-              >
-                <option value={1}>1 pixel</option>
-                <option value={2}>2 pixels</option>
-              </select>
-            </label>
+            {filters.length === 2 && (
+              <label className="cnn-stride">
+                Stride (how many pixels the window moves){' '}
+                <select
+                  value={stride}
+                  onChange={(e) => {
+                    setStride(Number(e.target.value));
+                    setSelected(0);
+                    reset();
+                  }}
+                >
+                  <option value={1}>1 pixel</option>
+                  <option value={2}>2 pixels</option>
+                </select>
+              </label>
+            )}
             <div className="cnn-shapes">
               <p>
                 <b className="cnn-input-tone">Input</b>
-                <CnnShape kind="input" size={size} />
+                <CnnShape channels={filters.length} kind="input" size={size} />
               </p>
               <p>
                 <b className="cnn-weight-tone">Weights</b>
-                <CnnShape kind="weights" size={size} />
+                <CnnShape
+                  channels={filters.length}
+                  kind="weights"
+                  size={size}
+                />
               </p>
               <p>
                 <b className="cnn-output-tone">Output</b>
-                <CnnShape kind="output" size={size} />
+                <CnnShape channels={filters.length} kind="output" size={size} />
               </p>
             </div>
             <dl className="cnn-axis-key" aria-label="Dimension colour key">
@@ -523,7 +532,7 @@ export default function ConvolutionStep({
               Larger stride means fewer window placements.
             </p>
             <p>
-              Both filters see the same input image. With more input channels, a
+              All filters see the same input image. With more input channels, a
               filter would sum contributions across all of them. More output
               filters would produce more feature maps.
             </p>
@@ -556,7 +565,7 @@ export default function ConvolutionStep({
             <div className="cnn-arithmetic">
               {contributions(
                 image,
-                kernel.values,
+                kernel,
                 Math.floor(selected / size),
                 selected % size,
                 stride,
@@ -564,7 +573,9 @@ export default function ConvolutionStep({
                 <p key={i}>
                   Image [{term.row}, {term.col}]:{' '}
                   <span className="cnn-input-tone">{format(term.value)}</span> ×
-                  (<span className="cnn-weight-tone">{term.weight}</span>) ={' '}
+                  (
+                  <span className="cnn-weight-tone">{format(term.weight)}</span>
+                  ) ={' '}
                   <span className="cnn-output-tone">
                     {format(term.product)}
                   </span>

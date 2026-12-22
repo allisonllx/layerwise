@@ -7,8 +7,10 @@ import ChannelOverview from './channel-overview';
 import { useMapFlight } from './use-map-flight';
 import { useSceneHeight } from './use-scene-height';
 import { stageFocus } from './stage-focus';
-import { heatmapCell } from '../../lib/heatmap';
+import { heatmapCell } from '../../lib/reader-heatmap';
 export default function StagePlayer({
+  trained,
+  initialFeature,
   model,
   step,
   channel,
@@ -16,6 +18,8 @@ export default function StagePlayer({
   onSelect,
   onChannel,
 }: {
+  trained: boolean;
+  initialFeature: number;
   model: CnnModel;
   step: number;
   channel: number;
@@ -26,7 +30,7 @@ export default function StagePlayer({
   const [progress, setProgress] = useState(0),
     [playing, setPlaying] = useState(false);
   const [classIndex, setClassIndex] = useState(0);
-  const [feature, setFeature] = useState(0);
+  const [feature, setFeature] = useState(initialFeature);
   const active = playing && progress < 100;
   const canvas = useRef<HTMLDivElement>(null);
   const hasOverview = step >= 2 && step <= 4;
@@ -130,7 +134,7 @@ export default function StagePlayer({
             isOutput && overviewAmount > 0 && flightStyle
               ? 'hidden'
               : undefined,
-          gridTemplateColumns: `repeat(${matrix[0].length}, minmax(48px,1fr))`,
+          gridTemplateColumns: `repeat(${matrix[0].length === 12 ? 4 : matrix[0].length}, minmax(0,1fr))`,
         }}
       >
         {matrix.flat().map((value, i) => {
@@ -146,7 +150,7 @@ export default function StagePlayer({
             !isOutput || frame.order.slice(0, frame.visible).includes(i);
           const label =
             (step >= 5 && isOutput) || step === 6
-              ? `Class ${i === 0 ? 'A' : 'B'}`
+              ? `Class ${i === 0 ? 'T' : 'L'}`
               : step === 4 && isOutput
                 ? `Feature ${i}`
                 : `Row ${Math.floor(i / matrix[0].length)}, column ${i % matrix[0].length}`;
@@ -161,7 +165,10 @@ export default function StagePlayer({
                         step === 0 && !isOutput
                           ? `rgb(${[1, 1, 1].map(() => Math.round(value * 255)).join(',')})`
                           : fill.color,
-                      color: fill.lightText ? '#e5eaf0' : '#0d1318',
+                      color:
+                        step === 0 && !isOutput && value < 0.54
+                          ? 'white'
+                          : 'var(--ink)',
                     }
                   : {}
               }
@@ -225,13 +232,13 @@ export default function StagePlayer({
           <i className="live-dot" />
           {overviewAmount > 0
             ? overviewAmount < 0.48
-              ? 'Keep the completed result in view'
+              ? 'Your map'
               : step === 4
-                ? 'Both channels feed this same vector'
-                : 'See both feature channels'
+                ? 'Three maps feed the list'
+                : 'See all feature channels'
             : operationProgress < frame.focusEnd
               ? 'Follow one calculation'
-              : 'Extend to the complete result'}
+              : 'Fill in the remaining values'}
         </span>
         <button
           className="secondary"
@@ -242,6 +249,41 @@ export default function StagePlayer({
         >
           Show complete result
         </button>
+      </div>
+      <div className="transformation cnn-playback">
+        <div className="transformation-controls">
+          <button
+            className="secondary"
+            onClick={() => {
+              if (progress === 100) setProgress(0);
+              setPlaying(!active);
+            }}
+          >
+            {active ? (
+              <Pause size={16} />
+            ) : progress === 100 ? (
+              <RotateCcw size={16} />
+            ) : (
+              <Play size={16} />
+            )}{' '}
+            {active ? 'Pause' : progress === 100 ? 'Replay' : 'Play'}
+          </button>
+          <input
+            aria-label="Stage progress"
+            type="range"
+            min="0"
+            max="100"
+            value={progress}
+            onChange={(e) => {
+              setPlaying(false);
+              setProgress(Number(e.target.value));
+            }}
+          />
+        </div>
+        <p className="transformation-note">
+          Play or drag at your own pace. The highlighted location connects the
+          input to its output.
+        </p>
       </div>
       <div
         className="cnn-scene"
@@ -295,9 +337,9 @@ export default function StagePlayer({
               </h3>
               <p className="cnn-axis">
                 {step === 4
-                  ? 'Channel 0, then channel 1'
+                  ? 'Channels 0, 1 and 2'
                   : step >= 5
-                    ? 'Class A · Class B'
+                    ? 'Letter T / Letter L'
                     : 'Same channel · rows (↓), columns (→)'}
               </p>
               {grid(target, true)}
@@ -309,7 +351,7 @@ export default function StagePlayer({
             </span>
             <pre>
               {step === 5
-                ? `Class ${activeClass === 0 ? 'A' : 'B'} · feature ${activeFeature}: ${format(model.flattened[activeFeature])} × (${format(model.weights[activeFeature][activeClass])}) = ${format(model.flattened[activeFeature] * model.weights[activeFeature][activeClass])}\n${frame.products} of ${model.flattened.length} products added · sum + bias = ${format(model.bias[activeClass] + frame.featureOrder.slice(0, frame.products).reduce((sum, i) => sum + model.flattened[i] * model.weights[i][activeClass], 0))}`
+                ? `Class ${activeClass === 0 ? 'T' : 'L'} · feature ${activeFeature}: ${format(model.flattened[activeFeature])} × (${format(model.weights[activeFeature][activeClass])}) = ${format(model.flattened[activeFeature] * model.weights[activeFeature][activeClass])}\n${frame.products} of ${model.flattened.length} products added · sum + bias = ${format(model.bias[activeClass] + frame.featureOrder.slice(0, frame.products).reduce((sum, i) => sum + model.flattened[i] * model.weights[i][activeClass], 0))}`
                 : step === 6
                   ? operationProgress < 15
                     ? `Subtract max: ${format(model.logits[activeClass])} − ${format(Math.max(...model.logits))} = ${format(model.logits[activeClass] - Math.max(...model.logits))}`
@@ -320,15 +362,16 @@ export default function StagePlayer({
             </pre>
             {step === 4 && (
               <p>
-                Both channels appear in the vector. Features 0–
-                {model.flattened.length / 2 - 1} come from channel 0; the
-                remaining features come from channel 1.
+                Each row in this list holds the four values from one channel.
               </p>
             )}
             {step === 5 && (
               <p>
-                Weights: first-channel features use [0.30, −0.20];
-                second-channel features use [−0.20, 0.30]. Bias = [0.10, −0.10].
+                Each feature has a weight for T and a weight for L. Both letters
+                use all twelve features.{' '}
+                {trained
+                  ? 'Training updated these weights along with the filters and biases.'
+                  : 'We picked the scoring weights by hand and set both biases to zero.'}
               </p>
             )}
           </div>
@@ -340,6 +383,7 @@ export default function StagePlayer({
             aria-hidden={overviewAmount < 0.5}
           >
             <ChannelOverview
+              trained={trained}
               maps={step === 2 ? model.activated : model.pooled}
               channel={channel}
               amount={Math.max(0, Math.min(1, (overviewAmount - 0.85) / 0.15))}
@@ -375,7 +419,7 @@ export default function StagePlayer({
               aria-hidden="true"
               style={{
                 ...flightStyle,
-                gridTemplateColumns: `repeat(${target[0].length}, ${step === 4 ? 'minmax(48px,1fr)' : '1fr'})`,
+                gridTemplateColumns: `repeat(${step === 4 ? 4 : target[0].length}, minmax(0,1fr))`,
                 gap: step === 4 ? 6 : 6 - 2 * overviewAmount,
                 padding: step === 4 ? 4 : 4 * (1 - overviewAmount),
               }}
@@ -388,7 +432,7 @@ export default function StagePlayer({
                     key={i}
                     style={{
                       background: fill.color,
-                      color: fill.lightText ? '#e5eaf0' : '#0d1318',
+                      color: 'var(--ink)',
                     }}
                   >
                     {format(value)}
@@ -410,41 +454,6 @@ export default function StagePlayer({
               )}
             </div>
           )}
-      </div>
-      <div className="transformation cnn-playback">
-        <div className="transformation-controls">
-          <button
-            className="secondary"
-            onClick={() => {
-              if (progress === 100) setProgress(0);
-              setPlaying(!active);
-            }}
-          >
-            {active ? (
-              <Pause size={16} />
-            ) : progress === 100 ? (
-              <RotateCcw size={16} />
-            ) : (
-              <Play size={16} />
-            )}{' '}
-            {active ? 'Pause' : progress === 100 ? 'Replay' : 'Play'}
-          </button>
-          <input
-            aria-label="Stage progress"
-            type="range"
-            min="0"
-            max="100"
-            value={progress}
-            onChange={(e) => {
-              setPlaying(false);
-              setProgress(Number(e.target.value));
-            }}
-          />
-        </div>
-        <p className="transformation-note">
-          Play or drag at your own pace. The highlighted location connects the
-          input to its output.
-        </p>
       </div>
     </div>
   );

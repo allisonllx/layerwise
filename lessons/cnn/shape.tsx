@@ -2,9 +2,11 @@ type Axis = { symbol: string; value: number; name: string; tone: string };
 export default function CnnShape({
   kind,
   size,
+  channels,
 }: {
   kind: 'input' | 'weights' | 'output';
   size: number;
+  channels: number;
 }) {
   const batch = {
     symbol: 'B',
@@ -20,7 +22,7 @@ export default function CnnShape({
   };
   const output = {
     symbol: 'Cₒᵤₜ',
-    value: 2,
+    value: channels,
     name: 'output channels',
     tone: 'channel',
   };

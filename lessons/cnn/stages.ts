@@ -2,65 +2,64 @@ import { type CnnModel, format } from './model';
 export const steps = [
   {
     short: 'Image input',
-    title: 'An image becomes numbers',
-    question: 'What does the network actually receive?',
-    watch: 'Brightness becomes a value from 0 to 1 at each pixel.',
-    takeaway: 'One image, one channel.',
-    idea: 'A grayscale image has one value per location. Batch and channel axes stay explicit even when their sizes are one.',
+    title: 'Read one pixel',
+    question: 'How bright is the pixel you picked?',
+    watch: 'Follow its position from the picture to the grid of numbers.',
+    takeaway: 'Each pixel has one brightness value.',
+    idea: 'We use one grayscale image. Its shape starts with two ones because we have one image in the batch and one channel per image.',
   },
   {
     short: 'Convolution',
-    title: 'Small window. Shared weights',
-    question: 'How do nine image values become one feature?',
+    title: 'Move a filter across the image',
+    question: 'How do nine pixels give us one number?',
     watch:
-      'Two filters look at the same image. Each produces its own feature map.',
-    takeaway: 'Shared weights, different features.',
-    idea: 'Each kernel is reused across space. Both output channels continue into the next layer.',
+      'Multiply each pixel by the weight in the same spot. Add the nine products to fill one square of the map.',
+    takeaway: 'The filter stays the same as the window moves.',
+    idea: 'All filters use the same image. Each produces its own map.',
   },
   {
     short: 'ReLU',
-    title: 'Keep the positive response',
-    question: 'What happens to a negative filter response?',
+    title: 'Turn negative values into zeros',
+    question: 'Which squares will look different after ReLU?',
     watch:
-      'Negative values become zero. Positive values keep their value and location.',
-    takeaway: 'Change the values, keep the shape.',
-    idea: 'ReLU is an activation: max(0, x). It introduces a nonlinear operation between learned layers. It does not combine channels or move cells.',
+      'Each square tells us how much a filter responded. ReLU keeps positive responses and sets the rest to zero.',
+    takeaway: 'Only positive responses pass through.',
+    idea: 'ReLU stands for rectified linear unit. It takes the larger of zero and the input. This change of rule at zero makes ReLU nonlinear. Stacking layers that only multiply by weights and add biases would still be equivalent to a single such layer. ReLU lets a network learn more complicated patterns.',
   },
   {
     short: 'Max pooling',
-    title: 'Keep the strongest nearby response',
-    question: 'How can four nearby values become one?',
+    title: 'Find the largest number nearby',
+    question: 'Which value makes it into the smaller map?',
     watch:
-      'Each non-overlapping 2 × 2 window contributes its largest value, separately in each channel.',
-    takeaway: 'A smaller map, with local evidence.',
-    idea: 'Pooling reduces spatial detail. It keeps one maximum per window, not the position of that maximum or the other three values. No weights are learned here.',
+      'Each group of four squares contributes one number. Look for it in the output.',
+    takeaway: 'We keep the largest value in each group of four.',
+    idea: 'Each channel has its own groups of four. The windows don’t overlap, so both the height and width shrink by half.',
   },
   {
     short: 'Flatten',
-    title: 'Same values. One ordered list',
-    question: 'How do spatial maps connect to a classifier?',
-    watch:
-      'Read channel 0 row by row, then channel 1. No numbers are added or changed.',
-    takeaway: 'Rearrangement is not computation.',
-    idea: 'Flatten preserves every pooled value in a fixed order. The batch dimension stays; the channel and spatial dimensions become one feature dimension.',
+    title: 'Read the three maps into a list',
+    question: 'Where does this square land in the list?',
+    watch: 'Read each map row by row, starting with channel 0.',
+    takeaway: 'Flattening changes where we put each number.',
+    idea: 'The channel, row and column tell us the position in the new list. If we had several images, each would have its own list.',
   },
   {
     short: 'Class scores',
-    title: 'Combine evidence into scores',
-    question: 'How does each feature contribute to a class?',
+    title: 'Build a score for each guess',
+    question: 'How much does one number contribute to each guess?',
     watch:
-      'Multiply every feature by its class-specific weight, sum, then add a bias.',
-    takeaway: 'Every class gets a weighted sum.',
-    idea: 'The dense layer mixes features from both channels. Its outputs are logits: unrestricted scores, not probabilities. These demonstration weights are untrained.',
+      'Watch how the same value is multiplied by one weight for T and another for L.',
+    takeaway: 'Both guesses use the whole list.',
+    idea: 'We start each score at its bias and add up the weighted numbers. The scores can be negative. You’ll often hear them called logits.',
   },
   {
     short: 'Softmax',
-    title: 'Turn scores into a distribution',
-    question: 'How do scores become probabilities that sum to one?',
+    title: 'Split the probability between two guesses',
+    question: 'How much of the total goes to the higher score?',
     watch:
-      'Subtract the largest score, exponentiate, then divide by the shared total.',
-    takeaway: 'Relative scores become probabilities.',
-    idea: 'Softmax preserves the ordering of the logits and normalises their exponentials. A large probability from this untrained model is not evidence of an accurate prediction.',
+      'Subtract the largest score from both, raise e to each result, then divide by the sum.',
+    takeaway: 'The higher score keeps the lead.',
+    idea: 'A high percentage tells us the CNN strongly prefers one answer. To find out how often it’s right, we’d need to test it on more pictures.',
   },
 ];
 export function describeStage(
@@ -84,21 +83,21 @@ export function describeStage(
     .flatMap((row) => row.slice(pc * 2, pc * 2 + 2));
   const shapes = [
     '[1, 1, 6, 6]',
-    `[1, 2, ${side}, ${side}]`,
-    `[1, 2, ${side}, ${side}]`,
-    `[1, 2, ${poolSide}, ${poolSide}]`,
+    `[1, ${model.filters.length}, ${side}, ${side}]`,
+    `[1, ${model.filters.length}, ${side}, ${side}]`,
+    `[1, ${model.filters.length}, ${poolSide}, ${poolSide}]`,
     `[1, ${features}]`,
     '[1, 2]',
     '[1, 2]',
   ];
   const origins = [
-    'A hand-made grayscale example, already scaled to [0, 1]. The alternate examples transpose or invert the same pixel values.',
+    'The grid uses brightness values from 0 to 1. It includes your pixel edits.',
     '',
-    'The signed feature maps from convolution. Both filters are processed; the channel selector only changes which map you inspect.',
+    'The signed feature maps from convolution. All maps stay in the network when you switch views.',
     'The nonnegative feature maps produced by ReLU. Pooling operates independently within each channel.',
-    'The two smaller maps from max pooling. Channel order is 0, then 1; row order is top to bottom, column order left to right.',
-    'The complete flattened vector from pooling. Each feature has a separate weight for Class A and Class B; the two biases are fixed illustrative parameters.',
-    'The two logits from the dense layer. Both logits participate in the same normalisation; these classes are illustrative labels, not learned image categories.',
+    'Read each pooled map row by row, starting with channel 0 and ending with channel 2.',
+    'Flattening gave us one list. The weights in the dense layer tell us how much each number in the list adds to or takes away from each score.',
+    'The dense layer gave us two scores. To turn them into percentages, we use the same denominator for both.',
   ];
   const codes = [
     'X = grayscale_pixels / maximum_pixel_value\nX = X.reshape(batch=1, channels=1, height=6, width=6)',
@@ -118,13 +117,13 @@ export function describeStage(
     model.logits
       .map(
         (v, cl) =>
-          `Class ${cl === 0 ? 'A' : 'B'}: ${model.flattened.map((x, i) => `${format(x)} × (${format(model.weights[i][cl])})`).join(' + ')} + bias (${format(model.bias[cl])}) = ${format(v)}`,
+          `Class ${cl === 0 ? 'T' : 'L'}: ${model.flattened.map((x, i) => `${format(x)} × (${format(model.weights[i][cl])})`).join(' + ')} + bias (${format(model.bias[cl])}) = ${format(v)}`,
       )
       .join('\n\n'),
     model.logits
       .map(
         (v, cl) =>
-          `Class ${cl === 0 ? 'A' : 'B'}: exp(${format(v)} − ${format(Math.max(...model.logits))}) / ${format(model.denominator)} = ${format(model.probabilities[cl])}`,
+          `Class ${cl === 0 ? 'T' : 'L'}: exp(${format(v)} − ${format(Math.max(...model.logits))}) / ${format(model.denominator)} = ${format(model.probabilities[cl])}`,
       )
       .join('\n\n'),
   ];
