@@ -30,7 +30,7 @@
   outline-color: var(--accent);
 }
 .library-wrap {
-  width: min(87%, 1160px);
+  width: min(92%, 1320px);
   margin: auto;
   padding-bottom: 105px;
 }
@@ -63,8 +63,8 @@
 }
 .library-tracks {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 4%;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 18px;
   position: relative;
 }
 .library-tracks a {
@@ -73,12 +73,17 @@
   justify-items: center;
   padding: 8px 12px;
 }
-.journal .library-tracks::before {
-  content: '';
-  position: absolute;
-  inset: 4% auto 4% 50%;
-  width: 1px;
-  background: var(--edge);
+.journal .library-tracks a {
+  position: relative;
+}
+@media (min-width: 1221px) {
+  .journal .library-tracks a + a:before {
+    content: '';
+    position: absolute;
+    inset: 4% auto 4% -9px;
+    width: 1px;
+    background: var(--edge);
+  }
 }
 .track-art {
   --sky: #f6dbad;
@@ -92,10 +97,33 @@
   margin-bottom: 18px;
 }
 .library-tracks h2 {
-  font-size: clamp(28px, 2.75vw, 38px);
+  font-size: clamp(20px, 1.6vw, 24px);
+}
+@media (min-width: 701px) {
+  .lesson-library.playbook .library-tracks h2 {
+    font-size: clamp(19px, 1.52vw, 23px);
+  }
+  .library-tracks h2 {
+    min-height: 2.08em;
+    display: grid;
+    align-items: center;
+  }
+}
+@media (min-width: 701px) and (max-width: 1220px) {
+  .library-tracks {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .library-tracks .track-art {
+    width: min(63%, 186px);
+    margin-bottom: 10px;
+  }
+  .library-tracks a {
+    grid-column: span 2;
+  }
 }
 .library-tracks p {
-  font-size: clamp(16px, 1.35vw, 18px);
+  font-size: clamp(15px, 1.2vw, 17px);
   line-height: 1.5;
   max-width: 44ch;
   text-wrap: balance;
@@ -130,7 +158,7 @@
   border: 2px solid var(--ink);
   box-shadow: var(--shadow);
   border-radius: 18px;
-  padding: 20px 16px 26px;
+  padding: 20px 9px 24px;
 }
 .lesson-library.playbook .library-tracks a:hover {
   background: var(--pale);
@@ -200,7 +228,7 @@
   gap: 3%;
   border-top: 1px solid var(--edge);
   align-items: center;
-  padding: 28px 0;
+  padding: 20px 0;
 }
 .library-mark,
 .library-start {
@@ -308,42 +336,52 @@ body:has(.lesson-library.playbook) .back-to-top {
     max-width: 480px;
   }
   .library-intro {
-    padding: 28px 0;
+    padding: 18px 0;
   }
   .library-kicker {
     font-size: 11px;
   }
   .library-intro h1 {
     font-size: clamp(36px, 10.5vw, 50px);
-    margin: 10px 0 20px;
+    margin: 7px 0 12px;
   }
   .library-tracks {
     grid-template-columns: 1fr;
-    gap: 18px;
+    gap: 8px;
   }
   .library-tracks a {
+    grid-template-columns: 30% 1fr;
+    grid-template-rows: auto auto auto;
+    align-items: center;
+    justify-items: start;
+    column-gap: 12px;
+    text-align: left;
     padding: 0;
   }
   .journal .library-tracks a + a {
     border-top: 1px solid var(--edge);
-    padding-top: 18px;
+    padding-top: 11px;
   }
+  .journal .library-tracks::after,
   .journal .library-tracks::before {
     display: none;
   }
   .lesson-library.playbook .library-tracks a {
-    padding: 12px;
+    padding: 6px 9px;
   }
   .track-art {
-    width: min(65%, 225px);
-    margin-bottom: 8px;
+    grid-row: 1/4;
+    width: 100%;
+    margin: 0;
   }
   .library-tracks h2 {
-    font-size: clamp(25px, 7vw, 30px);
+    font-size: clamp(17px, 4.7vw, 24px);
   }
   .library-tracks p {
-    font-size: 15px;
-    margin: 7px 0 10px;
+    font-size: 14px;
+    line-height: 1.35;
+    text-wrap: pretty;
+    margin: 4px 0;
   }
   .library-tracks span {
     font-size: 15px;
@@ -353,6 +391,13 @@ body:has(.lesson-library.playbook) .back-to-top {
   }
   .library-heading h2 {
     font-size: 29px;
+  }
+  @media (max-width: 420px) {
+    .library-tracks a {grid-template-columns: 26% 1fr; column-gap:10px}
+    .library-tracks p {font-size:13px; line-height:1.3; margin:2px 0}
+    .library-tracks span {font-size:14px}
+    .journal .library-tracks a + a {padding-top:8px}
+    .lesson-library.playbook .library-tracks a {padding:5px 8px}
   }
   .library-search,
   .library-search input {

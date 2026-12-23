@@ -1,0 +1,89 @@
+.ad-sequence,
+.ad-update,
+.ad-path {
+  display: grid;
+  text-align: center;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.35;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.ad-sequence {
+  grid-template-columns: auto repeat(5, minmax(0, 1fr));
+}
+.ad-sequence span,
+.ad-update span {
+  background: var(--wash);
+  padding: 7px 1px;
+  border-radius: 4px;
+}
+.ad-sequence span[data-ignore='false'] {
+  background: var(--mint);
+  color: var(--teal);
+  font-weight: 700;
+}
+.ad-sequence span[data-ignore='true'] {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.ad-sequence b,
+.ad-update b:first-child {
+  text-align: left;
+}
+.ad-update {
+  grid-template-columns: auto 1fr 1fr;
+}
+.ad-update span {
+  overflow-wrap: anywhere;
+}
+.ad-line {
+  display: contents;
+}
+.ad-path {
+  grid-template-columns: 1fr 1fr;
+}
+.ad-path > b {
+  grid-column: 1/-1;
+  padding: 6px 0;
+}
+.ad-path div {
+  height: 100%;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--sand);
+  color: var(--golden);
+}
+.ad-path div + div {
+  color: var(--teal);
+  background: var(--mint);
+}
+.ad-codes {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 7px;
+}
+.systems .ad-codes button {
+  flex-direction: column;
+  padding-inline: 1px;
+  gap: 4px;
+  font-size: 14px;
+}
+.ad-codes small {
+  font: 13px monospace;
+}
+@container (max-width:360px) {
+  .ad-update,
+  .ad-sequence,
+  .ad-path {
+    font-size: 13px;
+    gap: 3px;
+  }
+  .ad-sequence small {
+    font-size: 11px;
+  }
+  .ad-path div {
+    padding: 5px;
+  }
+}

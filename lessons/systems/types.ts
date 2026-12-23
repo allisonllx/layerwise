@@ -15,5 +15,6 @@ export interface Chapter {
 }
 export interface SystemLesson {
   chapters: Chapter[];
+  practice?: ReactNode;
   sources: [string, string][];
 }

@@ -2,6 +2,9 @@
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { training } from '../lib/training-catalog.ts';
+import { compute } from '../lib/compute-catalog.ts';
+import { modern } from '../lib/modern-catalog.ts';
 import { systems } from '../lib/systems-catalog.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -50,6 +53,8 @@ async function exercise(page, tag) {
       '.sys-choice button,button:not(.sys-choice button,.sys-play button)',
     )
     .all()) {
+    // GQA alone exposes a second, conditional group of choices.
+    if (tag.endsWith('-cache-groups') && !(await b.isVisible())) continue;
     await b.click();
     if ((await b.getAttribute('aria-pressed')) !== null)
       assert.equal(await b.getAttribute('aria-pressed'), 'true');
@@ -93,8 +98,138 @@ async function exercise(page, tag) {
     .all())
     await summary.click();
   await checkLayout(page, tag + ' extreme');
-  assert.doesNotMatch(await page.locator('main').innerText(), /NaN|undefined/);
+  assert.doesNotMatch(
+    await page.locator('main').innerText(),
+    /(?<!invalid number \()NaN|undefined/,
+  );
   await page.getByRole('button', { name: 'Journal', exact: true }).click();
+}
+async function trainingChecks(page, step) {
+  const lab = page.locator('.sys-lab');
+  const result = lab.locator('.sys-result');
+  const end = () => lab.locator('.sys-play input').press('End');
+  if (step === 'prediction')
+    assert.equal(await result.locator('strong').innerText(), '0.693');
+  if (step === 'backward') {
+    await end();
+    assert.equal(await result.locator('strong').innerText(), '0.474');
+  }
+  if (step === 'masking') {
+    await lab.getByRole('button', { name: 'Answer only' }).click();
+    assert.match(await result.innerText(), /1 target/);
+  }
+  if (step === 'lora') {
+    await lab.locator('[title="Step forward"]').click();
+    assert.match(await result.innerText(), /62.2%/);
+  }
+  if (step === 'dpo') assert.match(await result.innerText(), /50.00% → 56.22%/);
+  if (step === 'rollout') {
+    await end();
+    assert.match(await result.innerText(), /0.562/);
+    await lab.getByRole('slider', { name: 'Random draw' }).press('End');
+    assert.match(await result.innerText(), /0.562/);
+    await lab.getByRole('slider', { name: /baseline/ }).press('Home');
+    assert.match(await result.innerText(), /0.5 to 0.5/);
+  }
+  if (step === 'clipping') {
+    await lab.getByRole('slider', { name: 'Current P(4)' }).press('End');
+    assert.match(await result.innerText(), /plateau/);
+    await lab.getByRole('button', { name: '5', exact: true }).click();
+    assert.match(await result.innerText(), /plateau/);
+    await lab.getByRole('slider', { name: 'Current P(4)' }).press('Home');
+    assert.match(await result.innerText(), /slope/);
+  }
+  if (step === 'group') {
+    await lab.getByRole('slider', { name: /Correct replies/ }).press('End');
+    assert.match(await result.innerText(), /No group signal/);
+  }
+  if (step === 'audit') {
+    await end();
+    assert.match(await result.innerText(), /Step 30/);
+  }
+}
+async function computeChecks(page, step) {
+  const lab = page.locator('.sys-lab');
+  const result = lab.locator('.sys-result');
+  const lastFrame = () => lab.locator('.sys-play input').press('End');
+  if (step === 'product') {
+    await lastFrame();
+    assert.equal(await result.locator('strong').innerText(), '13');
+    await lab.getByRole('button', { name: 'C row 1, column 2' }).click();
+    await lastFrame();
+    assert.equal(await result.locator('strong').innerText(), '1');
+  }
+  if (step === 'tiles') {
+    await lab.getByRole('button', { name: '2', exact: true }).click();
+    assert.match(await result.innerText(), /64 input reads · 192 bytes total/);
+  }
+  if (step === 'edges') assert.match(await result.innerText(), /350 of 768/);
+  if (step === 'scan') {
+    await lastFrame();
+    assert.match(await result.innerText(), /14 − 5 = 9/);
+  }
+  if (step === 'lab') {
+    const tiles = lab.locator('.mm-search button');
+    assert.equal(await tiles.count(), 9);
+    await tiles.last().click();
+    assert.match(await result.innerText(), /37.75 µs/);
+    await lab.getByRole('button', { name: '128', exact: true }).click();
+    assert.match(await result.innerText(), /Over the shared memory limit/);
+  }
+}
+async function modernChecks(page, step) {
+  const lab = page.locator('.ml-lab');
+  const result = lab.locator('.sys-result');
+  const change = (label, key) =>
+    lab.getByRole('slider', { name: label, exact: true }).press(key);
+  const pick = (name) => lab.getByRole('button', { name, exact: true }).click();
+  if (step === 'absolute') {
+    await change('Position', 'End');
+    assert.match(await result.innerText(), /table ends/);
+    await pick('Sinusoidal');
+    assert.equal(await result.locator('strong').count(), 1);
+  }
+  if (step === 'residual') {
+    const output = result.locator('strong');
+    const initial = await output.innerText();
+    await change('Update 2 · x', 'End');
+    assert.notEqual(await output.innerText(), initial);
+  }
+  if (step === 'rotation') {
+    const score = await result.locator('strong').first().innerText();
+    await change('Slide both · key position', 'End');
+    assert.equal(await result.locator('strong').first().innerText(), score);
+    await change('Gap', 'Home');
+    assert.equal(await result.locator('strong').first().innerText(), '1');
+  }
+  if (step === 'groups') {
+    await pick('GQA');
+    await pick('4');
+    assert.match(await result.innerText(), /50%/);
+    await pick('MQA');
+    assert.match(await result.innerText(), /12.5%/);
+  }
+  if (step === 'window') {
+    await pick('Full');
+    assert.match(await result.innerText(), /55 of 55/);
+    await pick('Window');
+  }
+  if (step === 'linear') {
+    await lab.locator('[title="Reset"]').click();
+    await change('Query share for A', 'Home');
+    assert.match(await result.innerText(), /no matching key/);
+  }
+  if (step === 'balance') {
+    await lab.locator('input').fill('0.46');
+    assert.match(await result.innerText(), /0 assignments/);
+    await pick('Equal');
+    assert.match(await result.innerText(), /3 assignments/);
+  }
+  if (step === 'streams') {
+    await pick('Constrained');
+    await change('Repeated mixes', 'End');
+    assert.equal(await result.locator('strong').innerText(), '1.5');
+  }
 }
 async function run(width) {
   if (!process.env.ONLY || process.env.ONLY.split(',').includes('sandbox'))
@@ -103,12 +238,19 @@ async function run(width) {
     viewport: { width, height: width > 800 ? 1000 : 844 },
   });
   checkPage(page);
-  for (const item of systems) {
+  for (const item of [...training, ...compute, ...modern, ...systems]) {
+    const prefix = training.some((m) => m.id === item.id)
+      ? '/training/'
+      : compute.some((m) => m.id === item.id)
+        ? '/compute/'
+        : modern.some((m) => m.id === item.id)
+          ? '/modern/'
+          : '/systems/';
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(item.id))
       continue;
     let tag = item.id;
     try {
-      await page.goto(base + '/systems/' + item.id, {
+      await page.goto(base + prefix + item.id, {
         timeout: 45000,
         waitUntil: 'domcontentloaded',
       });
@@ -129,12 +271,45 @@ async function run(width) {
         await checkLayout(page, tag);
         if (width > 800)
           await page.screenshot({ path: directory + '/' + tag + '.png' });
-        else
-          await page
-            .locator('.panel')
-            .screenshot({ path: directory + '/' + tag + '.png' });
-        if (!process.env.QUICK) await exercise(page, tag);
+        else {
+          // A tall figure can be cut off by the reader’s internal scrollport.
+          // Grow only the capture viewport, then restore before interactions.
+          const panel = page.locator('.panel');
+          const original = page.viewportSize();
+          const height = Math.ceil((await panel.boundingBox()).height) + 120;
+          if (height > original.height)
+            await page.setViewportSize({ width, height });
+          await panel.screenshot({ path: directory + '/' + tag + '.png' });
+          if (height > original.height) await page.setViewportSize(original);
+        }
+        if (!process.env.QUICK) {
+          if (prefix === '/training/') await trainingChecks(page, step);
+          if (prefix === '/compute/') await computeChecks(page, step);
+          if (prefix === '/modern/') await modernChecks(page, step);
+          await exercise(page, tag);
+        }
         console.log('checked', tag);
+      }
+      if (prefix === '/training/') {
+        const next = training[training.findIndex((m) => m.id === item.id) + 1];
+        assert.equal(
+          await page.locator('a.continue').getAttribute('href'),
+          next ? '/training/' + next.id : '/#training',
+        );
+      }
+      if (prefix === '/compute/') {
+        const next = compute[compute.findIndex((m) => m.id === item.id) + 1];
+        assert.equal(
+          await page.locator('a.continue').getAttribute('href'),
+          next ? '/compute/' + next.id : '/#compute',
+        );
+      }
+      if (prefix === '/modern/') {
+        const next = modern[modern.findIndex((m) => m.id === item.id) + 1];
+        assert.equal(
+          await page.locator('a.continue').getAttribute('href'),
+          next ? '/modern/' + next.id : '/systems/inference',
+        );
       }
       await page.locator('.under .inspect').click();
       assert.equal(
@@ -425,22 +600,37 @@ async function library() {
     await page.locator(active).waitFor();
     await page.evaluate(() => document.fonts.ready);
     const entries = page.locator('.library-tracks a');
-    assert.equal(await entries.count(), 2);
+    assert.equal(await entries.count(), 5);
     for (const width of [375, 1440]) {
       const height = width === 375 ? 812 : 960;
       await page.setViewportSize({ width, height });
       await page.evaluate(() => window.scrollTo(0, 0));
       await checkLayout(page, theme + ' home ' + width);
-      const [models, systems] = await entries.evaluateAll((links) =>
-        links.map((link) => link.getBoundingClientRect().toJSON()),
+      const [models, architecture, systems, gpu, train] =
+        await entries.evaluateAll((links) =>
+          links.map((link) => link.getBoundingClientRect().toJSON()),
+        );
+      assert.ok(
+        Math.abs(models.width - train.width) < 1 &&
+          Math.abs(models.width - gpu.width) < 1 &&
+          Math.abs(models.width - systems.width) < 1 &&
+          Math.abs(models.width - architecture.width) < 1,
       );
-      assert.ok(Math.abs(models.width - systems.width) < 1);
-      assert.ok(systems.bottom <= height, theme + ' both track links visible');
+      assert.ok(train.bottom <= height, theme + ' all track links visible');
       if (width === 1440) {
+        assert.equal(models.top, train.top);
+        assert.equal(models.height, train.height);
+        assert.equal(models.top, gpu.top);
+        assert.equal(models.height, gpu.height);
         assert.equal(models.top, systems.top);
         assert.equal(models.height, systems.height);
       } else {
-        assert.ok(models.bottom < systems.top);
+        assert.ok(
+          models.bottom < architecture.top &&
+            architecture.bottom < systems.top &&
+            systems.bottom < gpu.top &&
+            gpu.bottom < train.top,
+        );
       }
       const prefix = width === 375 ? '/mobile-home-' : '/home-';
       await page.screenshot({ path: directory + prefix + theme + '.png' });
@@ -489,6 +679,23 @@ async function library() {
   }
   await page.waitForLoadState('networkidle');
   const search = page.getByRole('searchbox');
+  await search.fill('Kimi');
+  await page.locator('a[href="/modern/state#kda"]').click();
+  await page.locator('[data-chapter="kda"]').waitFor();
+  await page.locator('a[href="/#modern"]').click();
+  await page.locator('#modern').waitFor();
+  await page.getByRole('searchbox').fill('autotuning');
+  await page.locator('#compute a[href="/compute/tuning#lab"]').last().click();
+  await page.locator('[data-chapter="lab"]').waitFor();
+  await page.locator('a.continue[href="/#compute"]').click();
+  await page.locator('#compute').waitFor();
+  await page.waitForLoadState('networkidle');
+  await search.fill('GRPO');
+  await page.locator('#training a[href="/training/relative#group"]').click();
+  await page.locator('[data-chapter="group"]').waitFor();
+  await page.locator('.sys-index a[href="/#training"]').click();
+  await page.locator('#training').waitFor();
+  await page.waitForLoadState('networkidle');
   await search.fill('TTFT');
   await page.waitForFunction(
     () => document.querySelectorAll('.lesson-library article').length === 1,

@@ -4,6 +4,6 @@ import '../lessons/library/styles.css';
 export const metadata = {
   title: 'Layerwise — Interactive AI lessons',
   description:
-    'Self-paced visual lessons on machine learning models, methods and inference systems.',
+    'Self-paced visual lessons on machine learning models, modern LLM architectures, inference systems, GPU programming and training.',
 };
 export default LessonLibrary;

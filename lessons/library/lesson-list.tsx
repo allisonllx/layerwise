@@ -4,6 +4,23 @@ import type { ReactNode } from 'react';
 
 // Compact visual index. Each sketch represents a lesson in the index.
 const sketches: Record<string, string[]> = {
+  layout: ['mmmgggppp', '.........', 'mgp.mgp..', 'mgp......'],
+  execution: ['mgpmgpmgp', '.m..g..p.', 'mmmgggppp'],
+  gemm: ['ppp..mgg.', 'mmm..mgg.', 'ppp..mgg.'],
+  precision: ['mmmm.gggg', 'mmmm.gggg', 'pppp.gggg', 'pppp.gggg'],
+  quantization: ['mmmmggggp', 'mm..gg..p', 'm...g...p'],
+  cooperation: ['mgmgmgmg.', '.p.p.p.p.', '..m...m..', '....g....'],
+  overlap: ['gggmmm...', '...gggmmm'],
+  tuning: ['mm.gggg.p', 'mm.gggg.p', '...gggg.p', '...gggg.p'],
+  gradients: ['m.......g', '.m.....g.', '..mm.gg..', '....p....'],
+  optimizers: ['m.......g', '..m...g..', '...mgp...', '....m....'],
+  memory: ['mgggmgggm', 'm...m...m', '..ppp....'],
+  sharding: ['mmmgggppp', '.........', 'mmm.ggg.p'],
+  finetuning: ['mmmm.gg..', 'mmmm.gg..', 'mmmm...pp'],
+  preferences: ['..mmm....', '.......p.', '..gggggg.'],
+  policy: ['..mmmm...', '.g....p..', '..ggpp...'],
+  relative: ['..m...m..', 'g.m.g.m.g', '..m...m..'],
+  evaluation: ['mmmg.....', 'mmggg....', 'mgggggg..'],
   transformer: [
     'm........',
     'gm.......',
@@ -15,6 +32,14 @@ const sketches: Record<string, string[]> = {
   clip: ['mp.....mg', 'pm.....gm', '...mmm...', '...mgm...', '...mmm...'],
   diffusion: ['mg.pg..m.', 'g.m...m.m', '.g.p...m.', 'pm....m.m', 'm.gp...m.'],
   mamba: ['mm.gg.pp.', '.m..g..p.', '.mmmmmmm.'],
+  position: ['...g..g..', '..g....g.', '.mm...pp.', '..g....g.', '...g..g..'],
+  context: ['m.m.m.m.m', 'g..g..g..', 'p...p...p'],
+  cache: ['mmggppmmm', '.m.g.p.m.', '..gg..mm.'],
+  reach: ['m........', 'mm.......', 'mmm......', 'g.mmm....', 'g...mmm..'],
+  state: ['gg.mgg.pp', 'gg.mgg.pp', '...mgg...'],
+  block: ['mg.gg..pm', '.mg..g.pm', 'mg.gg..pm'],
+  experts: ['...mmm...', '.g..g..g.', 'pp.gg.mm.'],
+  depth: ['mm.gg.pp.', '.mggg.pp.', '..m..g.p.', '...mmm...'],
   inference: ['mmmmm....', '.....g...', '......g..', '.......g.', '........g'],
   batching: ['mmmggggpp', 'ggppmmmmm', 'ppppgggmm'],
   paging: ['mm.gg.pp.', 'gg.pp.mm.', 'mm.gg.mm.'],
@@ -71,23 +96,50 @@ export default function LessonList({
   heading,
   items,
 }: {
-  id: 'systems' | 'models';
+  id: 'systems' | 'models' | 'modern' | 'compute' | 'training';
   heading: string;
   items: Entry[];
 }) {
   return (
     <section id={id} className="library-list" aria-labelledby={id + '-heading'}>
       <span className="library-kicker">
-        Track {id === 'systems' ? '02' : '01'}
+        Track{' '}
+        {id === 'training'
+          ? '05'
+          : id === 'compute'
+            ? '04'
+            : id === 'systems'
+              ? '03'
+              : id === 'modern'
+                ? '02'
+                : '01'}
       </span>
       <h3 id={id + '-heading'}>{heading}</h3>
       <p>
-        {id === 'systems' ? (
+        {id === 'training' ? (
+          <>
+            Follow an error from a token prediction to a weight update. Then use
+            examples, preferences and rewards to steer the same choice.{' '}
+            <a href="/training/policy#rollout">Trace one training step</a>
+          </>
+        ) : id === 'compute' ? (
+          <>
+            Start with an array and work up to a GPU kernel. All experiments run
+            in your browser using illustrative hardware limits.{' '}
+            <a href="/compute/tuning#lab">Open the kernel lab</a>
+          </>
+        ) : id === 'systems' ? (
           <>
             Start with a single reply and work up to serving many people across
             GPUs. All timings are illustrative.{' '}
             <a href="/transformer#attention">Review attention</a> ·{' '}
             <a href="/systems/sandbox">Try the server sandbox</a>
+          </>
+        ) : id === 'modern' ? (
+          <>
+            Start with{' '}
+            <a href="/transformer#attention">Transformer attention</a>, then
+            explore how new designs change the work a model does for each token.
           </>
         ) : (
           <>

@@ -1,0 +1,74 @@
+.systems .coop-values {
+  display: flex;
+  gap: 3px;
+}
+.systems .coop-values span {
+  flex: 1 1 0;
+  text-align: center;
+  border-radius: 4px;
+  line-height: 2.1;
+  background: var(--wash);
+  font-weight: 600;
+}
+.systems .coop-values span[data-now='true'] {
+  background: var(--mint);
+}
+.systems .coop-values span[data-lit='true'] {
+  background: var(--teal);
+  color: white;
+}
+.systems .coop-lines {
+  display: block;
+  width: 100%;
+  height: 21px;
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+.systems .coop-lines line[data-lit='true'] {
+  stroke: var(--teal);
+  stroke-width: 2;
+}
+.systems .coop-chart {
+  display: grid;
+  gap: 9px;
+}
+.systems .coop-lane {
+  position: relative;
+  height: 34px;
+  background: var(--wash);
+  border-radius: 4px;
+}
+.systems .coop-lane b {
+  position: absolute;
+  text-align: center;
+  line-height: 34px;
+  border-radius: 4px;
+  color: white;
+  background: var(--teal);
+  font-size: 13px;
+  box-shadow: inset 0 0 0 1px var(--paper);
+}
+.systems .coop-lane b[data-count='true'] {
+  background: var(--golden);
+}
+.systems .coop-axis {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+.systems .coop-axis span:nth-child(2),
+.systems .coop-axis span:nth-child(3),
+.systems .coop-axis span:nth-child(4) {
+  position: absolute;
+  transform: translateX(-50%);
+  left: 25%;
+}
+
+.systems .coop-axis span:nth-child(3) {
+  left: 50%;
+}
+.systems .coop-axis span:nth-child(4) {
+  left: 75%;
+}

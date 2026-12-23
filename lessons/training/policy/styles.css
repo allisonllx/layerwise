@@ -1,0 +1,105 @@
+.rl-prob {
+  height: 22px;
+  background: var(--sand);
+  border-radius: 6px;
+  position: relative;
+}
+.rl-prob i {
+  display: block;
+  background: var(--teal);
+  height: 100%;
+  border-radius: 6px 0 0 6px;
+}
+.rl-prob b {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  border-left: 3px solid var(--ink);
+  box-shadow: -1px 0 0 var(--paper);
+}
+.rl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.rl-legend span:first-child {
+  color: var(--teal);
+}
+.rl-legend span + span {
+  color: var(--accent);
+}
+.rl-path {
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  display: grid;
+  gap: 3px;
+}
+.rl-path li {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-left: 3px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.rl-path li[aria-current='step'] {
+  background: var(--mint);
+  border-color: var(--teal);
+  color: var(--teal);
+}
+.rl-fork {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  text-align: center;
+  gap: 10px;
+}
+.rl-fork > b {
+  grid-column: 1/-1;
+}
+.rl-fork div {
+  padding: 12px 4px;
+  background: var(--mint);
+  border-radius: var(--r);
+  font-size: 14px;
+}
+.rl-fork div + div {
+  background: var(--sand);
+}
+.rl-chart {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+}
+.rl-chart text {
+  fill: var(--ink);
+  font-size: 15px;
+}
+.rl-samples {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  text-align: center;
+  font-size: 14px;
+  gap: 6px;
+  padding: 8px 0;
+}
+.rl-samples div {
+  display: contents;
+}
+@container (max-width:380px) {
+  .rl-path li {
+    padding: 5px 4px;
+  }
+  .rl-path,
+  .rl-fork div,
+  .rl-samples {
+    font-size: 13px;
+  }
+  .rl-chart text {
+    font-size: 17px;
+  }
+}

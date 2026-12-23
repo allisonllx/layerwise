@@ -21,13 +21,17 @@ import { ThemePicker, useReaderTheme } from '../../components/lesson-reader';
 import { implementation } from './implementation';
 import type { SystemLesson } from './types';
 
+import { modern, type ModernSlug } from '../../lib/modern-catalog';
+import { compute, type ComputeSlug } from '../../lib/compute-catalog';
+import { training, type TrainingSlug } from '../../lib/training-catalog';
+type Slug = TrainingSlug | SystemSlug | ModernSlug | ComputeSlug;
 const pad = (n: number) => String(n).padStart(2, '0');
 
 function lessonModule(load: () => Promise<{ default: SystemLesson }>) {
   return lazy(async () => {
     const { default: lesson } = await load();
     return {
-      default: function Loaded({ slug }: { slug: SystemSlug }) {
+      default: function Loaded({ slug }: { slug: Slug }) {
         return <Reader slug={slug} lesson={lesson} />;
       },
     };
@@ -44,9 +48,34 @@ const modules = {
   flash: lessonModule(() => import('./flash')),
   distributed: lessonModule(() => import('./distributed')),
   tiering: lessonModule(() => import('./tiering')),
-} satisfies Record<SystemSlug, unknown>;
+  position: lessonModule(() => import('../modern/position')),
+  context: lessonModule(() => import('../modern/context')),
+  cache: lessonModule(() => import('../modern/cache')),
+  reach: lessonModule(() => import('../modern/reach')),
+  state: lessonModule(() => import('../modern/state')),
+  block: lessonModule(() => import('../modern/block')),
+  experts: lessonModule(() => import('../modern/experts')),
+  depth: lessonModule(() => import('../modern/depth')),
+  layout: lessonModule(() => import('../compute/layout/layout')),
+  execution: lessonModule(() => import('../compute/layout/execution')),
+  gemm: lessonModule(() => import('../compute/gemm/gemm')),
+  precision: lessonModule(() => import('../compute/precision/precision')),
+  quantization: lessonModule(() => import('../compute/precision/quantization')),
+  cooperation: lessonModule(() => import('../compute/cooperation/cooperation')),
+  overlap: lessonModule(() => import('../compute/cooperation/overlap')),
+  tuning: lessonModule(() => import('../compute/gemm/tuning')),
+  gradients: lessonModule(() => import('../training/gradients/gradients')),
+  optimizers: lessonModule(() => import('../training/gradients/optimizers')),
+  memory: lessonModule(() => import('../training/memory/memory')),
+  sharding: lessonModule(() => import('../training/memory/sharding')),
+  finetuning: lessonModule(() => import('../training/adaptation/finetuning')),
+  preferences: lessonModule(() => import('../training/adaptation/preferences')),
+  policy: lessonModule(() => import('../training/policy/policy')),
+  relative: lessonModule(() => import('../training/policy/relative')),
+  evaluation: lessonModule(() => import('../training/policy/evaluation')),
+} satisfies Record<Slug, unknown>;
 
-export default function SystemReader({ slug }: { slug: SystemSlug }) {
+export default function SystemReader({ slug }: { slug: Slug }) {
   const Lesson = modules[slug];
   return (
     <Suspense fallback={<p>Opening lesson…</p>}>
@@ -55,7 +84,7 @@ export default function SystemReader({ slug }: { slug: SystemSlug }) {
   );
 }
 
-function Reader({ slug, lesson }: { slug: SystemSlug; lesson: SystemLesson }) {
+function Reader({ slug, lesson }: { slug: Slug; lesson: SystemLesson }) {
   const reader = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const { theme, selectTheme } = useReaderTheme(reader);
@@ -71,11 +100,30 @@ function Reader({ slug, lesson }: { slug: SystemSlug; lesson: SystemLesson }) {
     reader.current?.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
   }, [index]);
-  const position = systems.findIndex((item) => item.id === slug);
-  const { title } = systems[position];
-  const next = systems[position + 1];
+  const isModern = modern.some((item) => item.id === slug);
+  const isCompute = compute.some((item) => item.id === slug);
+  const isTraining = training.some((item) => item.id === slug);
+  const catalog = isTraining
+    ? training
+    : isCompute
+      ? compute
+      : isModern
+        ? modern
+        : systems;
+  const track = isTraining
+    ? 'training'
+    : isCompute
+      ? 'compute'
+      : isModern
+        ? 'modern'
+        : 'systems';
+  const root = '/' + track + '/';
+  const position = catalog.findIndex((item) => item.id === slug);
+  const { title } = catalog[position];
+  const next = catalog[position + 1];
   const chapter = chapters[index];
-  const code = implementation[slug];
+  const code =
+    slug in implementation ? implementation[slug as SystemSlug] : null;
   const experiment =
     slug === 'paging' || slug === 'tiering'
       ? 'memory'
@@ -132,12 +180,18 @@ function Reader({ slug, lesson }: { slug: SystemSlug; lesson: SystemLesson }) {
         </header>
         <main>
           <div className="sys-index">
-            <a href="/#systems">
+            <a href={'/#' + track}>
               <ArrowLeft size={16} />
-              Inference systems
+              {isTraining
+                ? 'Training and alignment'
+                : isCompute
+                  ? 'GPU programming'
+                  : isModern
+                    ? 'Modern LLMs'
+                    : 'Inference systems'}
             </a>
             <span>
-              {pad(position + 1)} / {pad(systems.length)}　{title}
+              {pad(position + 1)} / {pad(catalog.length)}　{title}
             </span>
           </div>
           <section
@@ -156,7 +210,7 @@ function Reader({ slug, lesson }: { slug: SystemSlug; lesson: SystemLesson }) {
               <h2 ref={heading} tabIndex={-1}>
                 {chapter.title}
               </h2>
-              {typeof chapter.intro === 'string' ? (
+              {isTraining || isCompute || typeof chapter.intro === 'string' ? (
                 <p className="lead">{chapter.intro}</p>
               ) : (
                 chapter.intro
@@ -193,9 +247,27 @@ function Reader({ slug, lesson }: { slug: SystemSlug; lesson: SystemLesson }) {
                 {last ? (
                   <a
                     className="continue"
-                    href={next ? '/systems/' + next.id : '/systems/sandbox'}
+                    href={
+                      next
+                        ? root + next.id
+                        : isTraining
+                          ? '/#training'
+                          : isCompute
+                            ? '/#compute'
+                            : isModern
+                              ? '/systems/inference'
+                              : '/systems/sandbox'
+                    }
                   >
-                    {next ? 'Next · ' + next.title : 'Try the server sandbox'}{' '}
+                    {next
+                      ? 'Next · ' + next.title
+                      : isTraining
+                        ? 'Back to training'
+                        : isCompute
+                          ? 'Back to GPU programming'
+                          : isModern
+                            ? 'Next · Inference systems'
+                            : 'Try the server sandbox'}{' '}
                     <ArrowRight size={18} />
                   </a>
                 ) : (
@@ -210,16 +282,23 @@ function Reader({ slug, lesson }: { slug: SystemSlug; lesson: SystemLesson }) {
                   <summary>{chapter.explain}</summary>
                   <div>{chapter.deeper}</div>
                 </details>
-                <details>
-                  <summary>Read the code · {code.title}</summary>
-                  <div>
-                    <a href={code.url} target="_blank" rel="noreferrer">
-                      {code.source} ↗
-                    </a>
-                    <p>{code.trace}</p>
-                    <p>{code.difference}</p>
-                  </div>
-                </details>
+                {code ? (
+                  <details>
+                    <summary>Read the code · {code.title}</summary>
+                    <div>
+                      <a href={code.url} target="_blank" rel="noreferrer">
+                        {code.source} ↗
+                      </a>
+                      <p>{code.trace}</p>
+                      <p>{code.difference}</p>
+                    </div>
+                  </details>
+                ) : (
+                  <details>
+                    <summary>Where is this used?</summary>
+                    <div>{lesson.practice}</div>
+                  </details>
+                )}
                 <details>
                   <summary>Sources and further reading</summary>
                   <div>
@@ -248,6 +327,19 @@ function Reader({ slug, lesson }: { slug: SystemSlug; lesson: SystemLesson }) {
                       →
                     </a>
                   )}
+                {slug === 'gpu' && last && (
+                  <a className="sys-experiment" href="/compute/tuning#lab">
+                    Compare tiles in the kernel lab →
+                  </a>
+                )}
+                {slug === 'flash' && last && (
+                  <a
+                    className="sys-experiment"
+                    href="/compute/cooperation#fusion"
+                  >
+                    Count the cost of writing an intermediate tensor →
+                  </a>
+                )}
                 {last && (
                   <button className="inspect" onClick={() => go(0)}>
                     Restart lesson <RotateCcw />

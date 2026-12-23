@@ -1,4 +1,4 @@
-// Both illustrations read left to right. Colours carry through from inputs
+// The illustrations read left to right. Colours carry through from inputs
 // to nodes or tokens, using the same inks as the lesson index.
 const layers = [
   { x: 186, ys: [49, 93, 137], fill: 'var(--sea)' },
@@ -177,7 +177,157 @@ function Systems() {
   );
 }
 
-export default function TrackArt({ track }: { track: 'models' | 'systems' }) {
+function Modern() {
+  return (
+    <>
+      <g fill="none" stroke="var(--wire)" strokeDasharray="4 5">
+        <path d="M60 44 Q110 44 144 87 M60 142 Q110 142 144 98 M60 93H144 M238 92 C298 92 261 29 329 29 M238 92H329 M238 92 C298 92 261 155 329 155" />
+      </g>
+      {['sea', 'sun', 'coral'].map((ink, i) => (
+        <g key={ink}>
+          <g transform={'translate(14 ' + (25 + i * 49) + ')'}>
+            <rect width="65" height="37" rx="9" fill={'var(--' + ink + ')'} />
+            <path d="M13 14H50M13 23H35" />
+          </g>
+          <g transform={'translate(195 ' + (123 - i * 38) + ')'}>
+            <path d="M-75 0L0 -35L75 0V13L0 48L-75 13Z" fill="var(--deep)" />
+            <path d="M-75 0L0 -35L75 0L0 35Z" fill={'var(--' + ink + ')'} />
+          </g>
+          <g transform={'translate(340 ' + (30 + i * 63) + ')'}>
+            <circle r="24" fill={'var(--' + ink + ')'} />
+            <path fill="none" d="M-11 6L-4 -7L5 8L12 -5" />
+          </g>
+        </g>
+      ))}
+      <g transform="matrix(1 .47 -1 .47 195 46)">
+        {Array.from({ length: 4 }, (_, i) =>
+          Array.from({ length: i + 1 }, (_, j) => (
+            <rect
+              key={i + '-' + j}
+              x={j * 14 - 26}
+              y={i * 14 - 26}
+              width="10"
+              height="10"
+              rx="2"
+              fill={i === j ? 'var(--deep)' : 'var(--paper)'}
+              strokeWidth="1.5"
+            />
+          )),
+        )}
+      </g>
+    </>
+  );
+}
+function Training() {
+  return (
+    <>
+      <path
+        d="M13 38Q110 52 157 115T374 34"
+        fill="none"
+        stroke="var(--wire)"
+        strokeWidth="3"
+        strokeDasharray="5 7"
+      />
+      <path
+        d="M18 20C116 38 122 155 224 155S310 117 375 15"
+        fill="none"
+        strokeWidth="4"
+      />
+      {[
+        [39, 27, 'sun'],
+        [111, 78, 'coral'],
+        [158, 129, 'sea'],
+        [194, 150, 'sea'],
+        [223, 155, 'teal'],
+      ].map(([cx, cy, c], i) => (
+        <circle key={i} cx={cx} cy={cy} r={16 - i} fill={'var(--' + c + ')'} />
+      ))}
+      <path
+        d="M70 8l53 37m-24 3 24-3-4-24M147 60l38 33m-22 0 22 0-4-21"
+        fill="none"
+        stroke="var(--deep)"
+        strokeWidth="5"
+      />
+      <g transform="translate(224 9) rotate(8)">
+        <rect x="5" y="6" width="76" height="84" rx="9" fill="var(--deep)" />
+        <rect width="76" height="84" rx="9" fill="var(--sky)" />
+        <path d="M14 21h44M14 35h30" strokeWidth="4" />
+        <path
+          d="M23 57l10 10 22-22"
+          fill="none"
+          strokeWidth="8"
+          stroke="var(--deep)"
+        />
+      </g>
+    </>
+  );
+}
+function Compute() {
+  return (
+    <>
+      <g fill="none" stroke="var(--wire)" strokeWidth="2">
+        {[0, 1, 2, 3].map((i) => (
+          <path
+            key={i}
+            d={`M109 ${47 + 30 * i}H${128 + i * 5}L${158 + i * 5} ${67 + 17 * i}H200 M263 ${67 + 17 * i}H${286 + i * 4}L${305 + i * 4} ${47 + 30 * i}H350`}
+          />
+        ))}
+      </g>
+      {Array.from({ length: 16 }, (_, i) => (
+        <rect
+          key={i}
+          x={8 + (i % 4) * 30}
+          y={34 + Math.floor(i / 4) * 30}
+          width="26"
+          height="26"
+          rx="4"
+          fill={
+            i < 8
+              ? i % 4 < 2
+                ? 'var(--sun)'
+                : 'var(--sky)'
+              : i % 4 < 2
+                ? 'var(--sea)'
+                : 'var(--coral)'
+          }
+        />
+      ))}
+      <rect
+        x="170"
+        y="30"
+        width="118"
+        height="126"
+        rx="14"
+        fill="var(--deep)"
+      />
+      <rect x="166" y="25" width="118" height="126" rx="14" fill="var(--sea)" />
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <path
+          key={i}
+          d={`M${182 + i * 17} 15v10m0 126v12M155 ${46 + i * 17}h11m122 0h11`}
+        />
+      ))}
+      <rect x="183" y="46" width="84" height="84" rx="6" fill="var(--deep)" />
+      {['sun', 'sky', 'sea', 'coral'].map((c, i) => (
+        <g key={c} fill={'var(--' + c + ')'}>
+          <rect
+            x={190 + 36 * (i % 2)}
+            y={53 + 36 * Math.floor(i / 2)}
+            width="34"
+            height="34"
+            rx="4"
+          />
+          <rect x="332" y={34 + 30 * i} width="48" height="26" rx="5" />
+        </g>
+      ))}
+    </>
+  );
+}
+export default function TrackArt({
+  track,
+}: {
+  track: 'models' | 'systems' | 'modern' | 'compute' | 'training';
+}) {
   return (
     <svg
       aria-hidden="true"
@@ -188,7 +338,17 @@ export default function TrackArt({ track }: { track: 'models' | 'systems' }) {
       strokeLinejoin="round"
       strokeLinecap="round"
     >
-      {track === 'models' ? <Models /> : <Systems />}
+      {track === 'training' ? (
+        <Training />
+      ) : track === 'compute' ? (
+        <Compute />
+      ) : track === 'models' ? (
+        <Models />
+      ) : track === 'modern' ? (
+        <Modern />
+      ) : (
+        <Systems />
+      )}
     </svg>
   );
 }

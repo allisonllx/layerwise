@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  prompts,
+  example,
+  update,
+  split,
+  batch,
+  train,
+  advance,
+  initial,
+} from './model.ts';
+
+function close(a, b, tol = 1e-10) {
+  assert.ok(Math.abs(a - b) < tol, a + ' should be ' + b);
+}
+
+test('one target, shifted labels, stable cross-entropy and a separate update', () => {
+  const { before, after, bias, weight } = update(prompts[0], 1, -1, 0.5);
+  close(before.loss, Math.log(2));
+  assert.equal(before.target, 4);
+  assert.equal(before.db, -0.5);
+  assert.equal(before.dw, -0.5);
+  assert.equal(bias, -0.75);
+  assert.equal(weight, 1.25);
+  close(after.loss, Math.log1p(Math.exp(-0.5)));
+  assert.equal(example(prompts[1], 0, 1000).loss, 1000);
+  assert.equal(example(prompts[0], 0, -1000).loss, 1000);
+});
+test('reverse gradients agree with central differences of direct class log probability', () => {
+  const h = 1e-5;
+  for (const [j, prompt] of prompts.entries())
+    for (const w of [-2, -0.5, 0, 1, 2])
+      for (const b of [-3, -1, 0, 0.25, 2]) {
+        function cost(weight, bias) {
+          const a = Math.exp(weight * (j ? -1 : 1) + bias);
+          return -Math.log((j ? 1 : a) / (1 + a));
+        }
+        const r = example(prompt, w, b);
+        close(r.loss, cost(w, b));
+        close(r.db, (cost(w, b + h) - cost(w, b - h)) / (2 * h), 1e-8);
+        close(r.dw, (cost(w + h, b) - cost(w - h, b)) / (2 * h), 1e-8);
+        assert.ok(update(prompt, w, b, 0.5).after.loss < r.loss);
+      }
+});
+test('accumulating uneven pieces preserves one global mean and update', () => {
+  for (let n = 0; n <= 4; n++)
+    for (let size = 1; size <= 4; size++) {
+      const expected = (-n * 0.5 + (4 - n) / (1 + Math.exp(2))) / 4;
+      const run = split(n, size, 1, true);
+      close(run.b, -1 - expected);
+      close(run.gradient, expected);
+      assert.equal(run.pieces.filter((piece) => piece.g !== null).length, 1);
+      assert.ok(run.pieces.every((piece) => piece.b === -1));
+    }
+  const early = split(2, 2, 1, false);
+  close(early.b, -0.5 - 1 / (1 + Math.exp(1.5)));
+  assert.notEqual(early.b, early.oneStep);
+  close(batch(0).gradient, 0);
+});
+test('SGD and momentum recompute gradients, then momentum overshoots', () => {
+  const g = (1 / (1 + Math.exp(2)) - 0.5) / 2;
+  const run = train('Momentum', 3);
+  close(run[0].b, -1 - 3 * g);
+  close(run[1].m, 0.8 * g + run[1].gradient);
+  assert.ok(
+    run[2].gradient > 0 && run[2].change > 0 && run[2].after > run[2].loss,
+  );
+  const plain = train('SGD', 3);
+  close(run[0].b, plain[0].b);
+  close(plain[1].b, plain[0].b - 3 * plain[1].gradient);
+  assert.ok(train('SGD', 12)[0].after > plain[0].loss);
+});
+test('AdamW corrected moments and decoupled shrinkage, Lion uses the old memory for direction', () => {
+  const first = advance(initial, 2, 'AdamW', 0.1, 0.3);
+  close(first.correctedMean, 2);
+  close(first.correctedSquare, 4);
+  close(first.b, -0.97 - 0.2 / (2 + 1e-8));
+  const second = advance(first, -1, 'AdamW', 0.1, 0.3);
+  const m = (0.9 * 2 - 1) / 1.9,
+    v = (0.999 * 4 + 1) / 1.999;
+  close(second.correctedMean, m);
+  close(second.correctedSquare, v);
+  close(second.b, 0.97 * first.b - (0.1 * m) / (Math.sqrt(v) + 1e-8));
+  const lion = advance(initial, 2, 'Lion', 0.1, 0.3);
+  close(lion.b, -1.07);
+  close(lion.m, 0.02);
+  const next = advance(lion, -0.2, 'Lion', 0.1, 0.3);
+  close(next.m, 0.0178);
+  close(next.b, -1.07 * 0.97 + 0.1);
+});
+test('finite trajectories across controls, including zero learning rate', () => {
+  for (const method of ['SGD', 'Momentum', 'AdamW', 'Lion']) {
+    for (const rate of ['SGD', 'Momentum'].includes(method)
+      ? [0, 0.5, 3, 12]
+      : [0, 0.05, 0.4, 1]) {
+      for (const decay of [0, 0.05, 0.5]) {
+        const rows = train(method, rate, decay);
+        rows.forEach((r, i) => {
+          assert.ok(Object.values(r).every(Number.isFinite));
+          if (i) assert.equal(rows[i - 1].after, r.loss);
+          if (!rate) assert.equal(r.b, -1);
+        });
+      }
+    }
+  }
+});

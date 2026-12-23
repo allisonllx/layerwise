@@ -370,3 +370,7 @@
   width: 100%;
   font-weight: 600;
 }
+
+.systems .sys-range input:focus-visible {
+  outline-offset: 0;
+}

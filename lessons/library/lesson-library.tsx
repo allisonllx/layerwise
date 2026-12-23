@@ -4,6 +4,9 @@ import { useRef, useState } from 'react';
 import { ArrowDown, Layers, Search } from 'lucide-react';
 import { ThemePicker, useReaderTheme } from '../../components/lesson-reader';
 import TrackArt from './track-art';
+import { training } from '../../lib/training-catalog';
+import { compute } from '../../lib/compute-catalog';
+import { modern } from '../../lib/modern-catalog';
 import { systems } from '../../lib/systems-catalog';
 import { lessons } from '../../lib/lesson-catalog';
 import LessonList from './lesson-list';
@@ -12,16 +15,32 @@ const tracks = {
   models: {
     id: 'models',
     title: 'Models and methods',
-    description:
-      'Trace how a model reads a sentence, spots edges in a photo or turns noise into an image.',
+    description: 'See models read text and create images.',
     count: lessons.length,
+  },
+  modern: {
+    id: 'modern',
+    title: 'Modern LLMs',
+    description: 'Explore memory, attention and expert routing.',
+    count: modern.length,
   },
   systems: {
     id: 'systems',
     title: 'Inference systems',
-    description:
-      'Queue up requests, change how GPUs share the work and see who gets a faster reply.',
+    description: 'Schedule requests and trace each reply.',
     count: systems.length,
+  },
+  compute: {
+    id: 'compute',
+    title: 'GPU programming',
+    description: 'Map tensors to memory and tune a kernel.',
+    count: compute.length,
+  },
+  training: {
+    id: 'training',
+    title: 'Training and alignment',
+    description: 'Turn errors and feedback into weight updates.',
+    count: training.length,
   },
 } as const;
 
@@ -43,9 +62,16 @@ export default function LessonLibrary() {
       .toLowerCase()
       .includes(q),
   );
-  const matchingSystems = systems.filter((item) =>
+  const matches = (
+    item:
+      | (typeof systems)[number]
+      | (typeof modern)[number]
+      | (typeof compute)[number]
+      | (typeof training)[number],
+    track: string,
+  ) =>
     [
-      tracks.systems.title,
+      track,
       item.keywords,
       item.title,
       item.question,
@@ -54,15 +80,36 @@ export default function LessonLibrary() {
     ]
       .join(' ')
       .toLowerCase()
-      .includes(q),
+      .includes(q);
+  const matchingSystems = systems.filter((item) =>
+    matches(item, tracks.systems.title),
+  );
+  const matchingModern = modern.filter((item) =>
+    matches(item, tracks.modern.title),
+  );
+  const matchingCompute = compute.filter((item) =>
+    matches(item, tracks.compute.title),
+  );
+  const matchingTraining = training.filter((item) =>
+    matches(item, tracks.training.title),
   );
   const sandboxMatch =
     q &&
     ['inference server sandbox', 'workload', 'request simulator'].some((term) =>
       term.includes(q),
     );
-  const total = lessons.length + systems.length;
-  const count = visible.length + matchingSystems.length;
+  const total =
+    lessons.length +
+    systems.length +
+    modern.length +
+    compute.length +
+    training.length;
+  const count =
+    visible.length +
+    matchingSystems.length +
+    matchingModern.length +
+    matchingCompute.length +
+    matchingTraining.length;
 
   return (
     <div ref={library} className={'reader-palette lesson-library ' + theme}>
@@ -133,6 +180,18 @@ export default function LessonLibrary() {
               }))}
             />
           )}
+          {matchingModern.length > 0 && (
+            <LessonList
+              id="modern"
+              heading={tracks.modern.title}
+              items={matchingModern.map((item) => ({
+                ...item,
+                href: '/modern/' + item.id,
+                number: modern.indexOf(item) + 1,
+                note: item.concepts.length + ' chapters',
+              }))}
+            />
+          )}
           {matchingSystems.length > 0 && (
             <LessonList
               id="systems"
@@ -141,6 +200,30 @@ export default function LessonLibrary() {
                 ...item,
                 href: '/systems/' + item.id,
                 number: systems.indexOf(item) + 1,
+                note: item.concepts.length + ' chapters',
+              }))}
+            />
+          )}
+          {matchingCompute.length > 0 && (
+            <LessonList
+              id="compute"
+              heading={tracks.compute.title}
+              items={matchingCompute.map((item) => ({
+                ...item,
+                href: '/compute/' + item.id,
+                number: compute.indexOf(item) + 1,
+                note: item.concepts.length + ' chapters',
+              }))}
+            />
+          )}
+          {matchingTraining.length > 0 && (
+            <LessonList
+              id="training"
+              heading={tracks.training.title}
+              items={matchingTraining.map((item) => ({
+                ...item,
+                href: '/training/' + item.id,
+                number: training.indexOf(item) + 1,
                 note: item.concepts.length + ' chapters',
               }))}
             />
