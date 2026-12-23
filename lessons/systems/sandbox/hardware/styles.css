@@ -1,0 +1,194 @@
+.serving main > .sys-index {
+  align-items: center;
+  padding: 10px 0;
+}
+.serving .serve-levels {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--wash);
+}
+.serving .reader .serve-levels button {
+  flex: 1 0 auto;
+  padding: 6px 13px;
+  min-height: 34px;
+  font-size: 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+}
+.serving .reader .serve-levels button[aria-pressed='true'] {
+  color: var(--on);
+  background: var(--accent);
+}
+.serving .reader .serve-levels button:hover {
+  border-color: var(--accent);
+}
+.hw-lab .serve-tabs .sys-choice > div {
+  max-width: 505px;
+}
+@media (min-width: 851px) {
+  .hw-lab .serve-main {
+    row-gap: 0;
+    grid-template-rows: auto 1fr;
+  }
+  .hw-lab .hw-call {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+}
+.hw-load {
+  margin-top: 16px;
+  color: var(--teal);
+  font-size: 14px;
+  font-weight: 650;
+}
+.hw-lab .serve-settings details + details {
+  margin-top: -12px;
+}
+.hw-lab details .sys-stack {
+  padding-bottom: 18px;
+}
+.hw-lab .serve-settings .sys-caption {
+  margin: 0;
+}
+.hw-lab .hw-call > .sys-stack {
+  gap: 14px;
+}
+.hw-jumps {
+  font-size: 14px;
+}
+.hw-jumps span {
+  font-weight: 600;
+}
+.serving .hw-lab .hw-jumps button {
+  padding: 5px 10px;
+  font-size: 14px;
+  min-height: 34px;
+}
+.hw-lab .hw-jumps {
+  gap: 5px;
+}
+.hw-jumps span {
+  margin-right: 5px;
+}
+.hw-bars {
+  display: grid;
+  gap: 11px;
+}
+.hw-bar,
+.hw-byte {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.hw-bar > span {
+  width: 7.1em;
+  font-weight: 550;
+}
+.hw-bar > b {
+  width: 5.25em;
+  text-align: right;
+}
+.hw-track {
+  margin: 0;
+  display: flex;
+  background: var(--wash);
+  border-radius: 4px;
+  height: 24px;
+  flex: 1;
+  overflow: hidden;
+}
+.hw-track i {
+  display: block;
+}
+.hw-memory .hw-track {
+  height: 9px;
+  margin: 7px 0;
+}
+.hw-memory .hw-track i {
+  background: var(--teal);
+}
+.hw-memory p + p {
+  margin-top: 6px;
+}
+.hw-byte {
+  justify-content: space-between;
+}
+.hw-lab .hw-call details + details {
+  margin-top: -14px;
+}
+.hw-math .serve-table td {
+  font-weight: 450;
+  color: var(--ink);
+}
+.hw-math .hw-limit {
+  font-weight: 750;
+  color: var(--accent);
+}
+.hw-call .sys-caption + .hw-byte,
+.hw-lab details .serve-table,
+.hw-compare details .sys-range {
+  margin: 10px 0;
+}
+.hw-math .sys-caption + .sys-caption {
+  margin-top: 12px;
+}
+.hw-math .hw-byte {
+  margin: 4px 0;
+}
+.hw-lab .hw-compare h3 {
+  margin: 0;
+}
+.hw-compare .serve-table th {
+  max-width: 18ch;
+}
+.hw-compare .serve-table td {
+  overflow-wrap: normal;
+}
+@media (max-height: 960px) {
+  .serving .hw-call {
+    position: static;
+  }
+}
+@media (max-width: 510px) {
+  .serving .reader .serve-levels button {
+    font-size: 13px;
+    padding: 5px 9px;
+  }
+  .serving .serve-levels {
+    width: 100%;
+  }
+  .hw-bar {
+    gap: 5px;
+    font-size: 13px;
+  }
+  .hw-track {
+    height: 19px;
+  }
+  .hw-lab .hw-call .panelhead {
+    padding: 14px;
+  }
+  .hw-lab .hw-call .panelhead small {
+    font-size: 13px;
+  }
+  .hw-lab .hw-call .panelhead .over {
+    font-size: 11px;
+    letter-spacing: 0.05em;
+  }
+  .hw-lab .hw-composition {
+    font-size: 14px;
+  }
+  .hw-lab .serve-legend {
+    gap: 4px 10px;
+    font-size: 12px;
+  }
+  .hw-lab .serve-legend i {
+    width: 10px;
+    height: 10px;
+  }
+}
