@@ -21,6 +21,55 @@ export function pipeline(stages: number, batches: number) {
   return { ticks, rows, empty: stages * (ticks - batches) };
 }
 
+// Six equal-time layers, five possible cuts. Each activation size is for one
+// fixed-size microbatch. All three resources can work on different groups.
+const activationMB = [1, 4, 24, 6, 2];
+export function pipelineCuts(batches: number, gbps: number, layerMs: number) {
+  if (
+    !Number.isInteger(batches) ||
+    batches < 1 ||
+    batches > 6 ||
+    ![gbps, layerMs].every((n) => Number.isFinite(n) && n > 0)
+  ) {
+    throw new RangeError(
+      'Expected 1–6 microbatches and positive bandwidth and layer time',
+    );
+  }
+
+  return activationMB.map((mb, i) => {
+    const cut = i + 1;
+    const resources = [
+      { name: 'GPU 0', duration: cut * layerMs },
+      { name: 'Link', duration: 0.1 + mb / gbps },
+      { name: 'GPU 1', duration: (6 - cut) * layerMs },
+    ];
+    const ready = Array<number>(batches).fill(0);
+    const lanes = resources.map(({ name, duration }) => {
+      let free = 0;
+      const slots = ready.map((arrival, job) => {
+        const start = Math.max(arrival, free);
+        free = start + duration;
+        ready[job] = free;
+        return { start, end: free };
+      });
+      return { name, duration, slots };
+    });
+    const interval = Math.max(...lanes.map((lane) => lane.duration));
+    const limit = lanes
+      .filter((lane) => lane.duration === interval)
+      .map((lane) => lane.name);
+    return {
+      cut,
+      mb,
+      lanes,
+      interval,
+      limit,
+      first: ready[0],
+      finish: ready[batches - 1],
+    };
+  });
+}
+
 // Two ranks with eight input tokens each. A top-1 router visits tokens
 // alternately from ranks 0 and 1, assigning the first a to expert A.
 export function route(a: number) {

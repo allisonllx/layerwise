@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import Link from 'next/link';
 import { Choice, Playback, Range } from '../controls';
 import type { SystemLesson } from '../types';
-import { traffic, stream, reference } from './model';
+import { traffic, stream, reference, tilePlan } from './model';
 
 const size = (bytes: number) =>
   bytes >= 1048576
@@ -158,6 +159,144 @@ function Online() {
   );
 }
 
+const queryRows = ['16', '32', '64', '128'];
+const keyWidths = [16, 32, 64];
+
+function TilePlanner({
+  tokens,
+  tile,
+  setTile,
+}: {
+  tokens: number;
+  tile: string;
+  setTile: (value: string) => void;
+}) {
+  const [keys, setKeys] = useState(64);
+  const [budget, setBudget] = useState('64');
+  const plan = tilePlan(tokens, Number(tile), keys, Number(budget));
+  const margin = Math.abs(plan.bytes / 1024 - Number(budget));
+
+  return (
+    <details className="sys-investigate">
+      <summary>Can the tile with the fewest reads fit?</summary>
+      <div className="sys-stack flash-plan">
+        <p>
+          Give one group of queries a fixed amount of fast memory. At{' '}
+          <b>64 KiB</b>, try 128 queries with 64 keys at a time. Can you keep
+          all 128 queries by changing only the key count?
+        </p>
+        <Choice
+          label="Space per group (KiB)"
+          options={['32', '48', '64', '96']}
+          value={budget}
+          onChange={setBudget}
+        />
+        <table>
+          <caption>Choose a tile · space needed in KiB</caption>
+          <thead>
+            <tr>
+              <th scope="col">Queries</th>
+              {keyWidths.map((n) => (
+                <th key={n} scope="col">
+                  {n} keys
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {queryRows.map((row) => (
+              <tr key={row}>
+                <th scope="row">{row}</th>
+                {keyWidths.map((n) => {
+                  const { bytes, fits } = tilePlan(
+                    tokens,
+                    Number(row),
+                    n,
+                    Number(budget),
+                  );
+                  const status = fits ? 'Fits' : 'Over';
+                  return (
+                    <td key={n}>
+                      <button
+                        aria-pressed={row === tile && n === keys}
+                        aria-label={
+                          row +
+                          ' queries, ' +
+                          n +
+                          ' keys, ' +
+                          size(bytes) +
+                          ', ' +
+                          status
+                        }
+                        data-fits={fits}
+                        onClick={() => {
+                          setTile(row);
+                          setKeys(n);
+                        }}
+                      >
+                        {bytes / 1024}
+                        <span>{status}</span>
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="sys-result" aria-live="polite">
+          <b>
+            {tile} × {keys} · {margin} KiB {plan.fits ? 'free' : 'over budget'}
+          </b>
+          <p>
+            {plan.fits
+              ? 'This layout needs '
+              : 'If it fit, this layout would need '}
+            {plan.groups} groups × {plan.updates} updates per group for {tokens}{' '}
+            tokens. Total global traffic would be {size(plan.fused)}.
+          </p>
+        </div>
+        <p>
+          Move across a row. Narrower tiles take more online softmax updates,
+          but each group still reads every key and value once. Move down a
+          column to share those reads across more queries.
+        </p>
+        <details>
+          <summary>What takes up {size(plan.bytes)}?</summary>
+          <div className="sys-stack">
+            <dl>
+              <dt>Queries</dt>
+              <dd>{size(plan.queries)}</dd>
+              <dt>Keys and values</dt>
+              <dd>{size(plan.keyValues)}</dd>
+              <dt>Scores, then weights</dt>
+              <dd>{size(plan.scores)}</dd>
+              <dt>Running totals</dt>
+              <dd>{size(plan.totals)}</dd>
+            </dl>
+            <p>
+              Each query, key and value has 64 channels at two bytes each. Each
+              query also keeps 64 weighted sums, a maximum and a weight sum at
+              four bytes each. Each score needs four bytes and its weight reuses
+              that space.
+            </p>
+          </div>
+        </details>
+        <p className="sys-caption">
+          This teaching model gives all four buffers one pool of memory. Real
+          kernels have separate register and shared memory limits, may stage
+          extra tiles and can run several groups at once. Check
+          <Link href="/systems/gpu#occupancy" prefetch={false}>
+            {' '}
+            GPU occupancy
+          </Link>{' '}
+          before assuming the largest tile that fits will run fastest.
+        </p>
+      </div>
+    </details>
+  );
+}
+
 function Traffic() {
   const [tile, setTile] = useState('64');
   const [tokens, setTokens] = useState('1024');
@@ -195,7 +334,7 @@ function Traffic() {
       />
       <Choice
         label="Query rows kept on chip"
-        options={['16', '32', '64', '128']}
+        options={queryRows}
         value={tile}
         onChange={setTile}
       />
@@ -231,6 +370,7 @@ function Traffic() {
         Estimated reads and writes for one full head. Cache hits can reduce
         off-chip traffic. No timings are measured.
       </div>
+      <TilePlanner tokens={Number(tokens)} tile={tile} setTile={setTile} />
     </div>
   );
 }

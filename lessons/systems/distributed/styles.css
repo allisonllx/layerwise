@@ -87,3 +87,62 @@
   padding: 12px 8px;
   border-radius: 8px;
 }
+
+.systems .sys-stack.distributed-split {
+  gap: 12px;
+}
+.distributed-knobs {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 204px), 1fr));
+}
+.distributed-cuts {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0 6px;
+}
+.systems .distributed-cuts > :is(div, button) {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr 1fr;
+  align-items: center;
+  gap: 4px;
+  text-align: right;
+  font-size: 14px;
+  padding: 6px 10px;
+}
+.distributed-cuts > * > :first-child {
+  text-align: left;
+}
+.distributed-schedule {
+  display: grid;
+  grid-template-columns: 47px minmax(0, 1fr) 67px;
+  gap: 6px;
+  font-size: 14px;
+  align-items: center;
+  margin: 8px 0;
+}
+.distributed-schedule span:last-child {
+  text-align: right;
+}
+.distributed-schedule div {
+  height: 22px;
+  background: var(--wash);
+  border-radius: 4px;
+  position: relative;
+  overflow: hidden;
+}
+.distributed-schedule i {
+  position: absolute;
+  height: 100%;
+  background: var(--teal);
+}
+.distributed-schedule i:nth-child(even) {
+  opacity: 0.65;
+}
+.distributed-schedule i:first-child {
+  background: repeating-linear-gradient(
+    120deg,
+    var(--accent) 0 3px,
+    var(--pale) 3px 6px
+  );
+}

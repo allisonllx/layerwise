@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { stream, reference, traffic } from './model.ts';
+import { stream, reference, traffic, tilePlan } from './model.ts';
 
 test('raising the maximum rescales both totals', () => {
   const [first, last] = stream([0, Math.log(3)], [1, 5], 1);
@@ -39,4 +39,50 @@ test('baseline comprises four vector arrays and four matrix transfers', () => {
   assert.equal(large.fused, 2359296);
   assert.equal(small.baseline, large.baseline);
   assert.equal(traffic(513, 128).groups, 5);
+});
+
+test('one 64 × 64 tile fills exactly 56.5 KiB of shared teaching space', () => {
+  // Four simultaneous buffers: Q 8 KiB, KV 16, score 16, totals 16 + 0.5.
+  const tile = tilePlan(1024, 64, 64, 56.5);
+  assert.equal(tile.queries, 8192);
+  assert.equal(tile.keyValues, 16384);
+  assert.equal(tile.scores, 16384);
+  assert.equal(tile.totals, 16896);
+  assert.equal(tile.bytes, 57856);
+  assert.equal(tile.fits, true);
+  assert.equal(tilePlan(1024, 64, 64, 56.5 - 1 / 1024).fits, false);
+});
+
+test('128 queries fit 64 KiB only with the narrowest offered key tile', () => {
+  const plans = [16, 32, 64].map((k) => tilePlan(1024, 128, k, 64));
+  assert.deepEqual(
+    plans.map((p) => p.bytes / 1024),
+    [61, 73, 97],
+  );
+  assert.deepEqual(
+    plans.map((p) => p.fits),
+    [true, false, false],
+  );
+  assert.deepEqual(
+    plans.map((p) => p.updates),
+    [64, 32, 16],
+  );
+  for (const plan of plans) {
+    assert.equal(plan.groups, 8);
+    assert.equal(plan.fused, 2359296); // 256 KiB Q + output, 8 × 256 KiB KV.
+  }
+});
+
+test('tail tiles reserve full space but load only valid tokens', () => {
+  const plan = tilePlan(129, 128, 64, 96);
+  assert.equal(plan.groups, 2);
+  assert.equal(plan.updates, 3);
+  assert.equal(plan.fused, 129 * 128 * 6);
+  assert.equal(plan.bytes, 97 * 1024);
+  assert.equal(plan.fits, false);
+  assert.equal(tilePlan(1, 16, 16, 0).fits, false);
+  for (const bad of [0, -1, 1.5, NaN, Infinity]) {
+    assert.throws(() => tilePlan(512, bad, 32, 32), RangeError);
+    assert.throws(() => tilePlan(512, 32, bad, 32), RangeError);
+  }
 });

@@ -82,3 +82,62 @@
 .flash-bar span:last-child {
   background: var(--accent);
 }
+
+.flash-plan table {
+  width: 100%;
+  table-layout: fixed;
+  font-size: 14px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.flash-plan caption {
+  color: var(--muted);
+  margin-bottom: 8px;
+  text-align: left;
+}
+.flash-plan th {
+  font-weight: 600;
+  padding: 4px 0;
+}
+.flash-plan td {
+  padding: 2px;
+}
+.systems .flash-plan td button {
+  display: grid;
+  width: 100%;
+  padding: 6px 0;
+  gap: 1px;
+  font-size: inherit;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.flash-plan td button span {
+  font-size: 12px;
+  font-weight: 500;
+}
+.systems .flash-plan td button[aria-pressed='false'] {
+  background: var(--mint);
+  color: var(--teal);
+}
+.systems .flash-plan td button[aria-pressed='false'][data-fits='false'] {
+  background: var(--sand);
+  color: var(--golden);
+}
+.systems .flash-plan td button:hover {
+  border-color: var(--ink);
+}
+.flash-plan dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+.flash-plan dd {
+  font-weight: 600;
+  text-align: right;
+}
+
+@container (max-width: 320px) {
+  .flash-plan table {
+    font-size: 13px;
+  }
+}

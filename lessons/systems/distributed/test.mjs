@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placement, pipeline, route, handoff } from './model.ts';
+import { placement, pipeline, pipelineCuts, route, handoff } from './model.ts';
 test('one full-duplex exchange per shard pair and job', () => {
   assert.equal(placement(1, 10).shards, 4.9);
   assert.equal(placement(3, 10).replicas, 16);
@@ -52,4 +52,62 @@ test('binary KV units, decimal link, 3 ms decode on both workers', () => {
   assert.ok(x.split > x.local);
   assert.ok(handoff(1024, 50, 10).split < x.local);
   assert.ok(handoff(8192, 100, 0).split > 3);
+});
+
+test('activation traffic changes the best cut even at fixed compute', () => {
+  const plans = pipelineCuts(4, 2, 2);
+  // First after layer 3: 6 + (0.1 + 24/2) + 6. Three more sends of 12.1.
+  assert.equal(plans[2].first.toFixed(2), '24.10');
+  assert.equal(plans[2].finish.toFixed(2), '60.40');
+  assert.deepEqual(plans[2].limit, ['Link']);
+  // Cutting one layer earlier: 4 + 2.1 + 8, then GPU 1 needs 8 per group.
+  assert.equal(plans[1].finish.toFixed(2), '38.10');
+  assert.deepEqual(plans[1].limit, ['GPU 1']);
+  const winner = (batches, bandwidth, compute) =>
+    pipelineCuts(batches, bandwidth, compute).sort(
+      (a, b) => a.finish - b.finish,
+    )[0].cut;
+  assert.equal(winner(1, 2, 2), 1);
+  assert.equal(winner(4, 2, 2), 2);
+  assert.equal(winner(4, 12, 2), 3);
+  assert.equal(winner(4, 4, 4), 3);
+  assert.equal(winner(4, 4, 1), 2);
+});
+test('two-GPU schedules conserve work, respect dependencies and match closed form', () => {
+  for (let count = 1; count <= 6; count++)
+    for (let link = 1; link <= 12; link++)
+      for (let cost = 1; cost <= 4; cost++) {
+        for (const { cut, lanes, first, finish, interval } of pipelineCuts(
+          count,
+          link,
+          cost,
+        )) {
+          const transfer = 0.1 + [1, 4, 24, 6, 2][cut - 1] / link;
+          const slow = Math.max(cut * cost, transfer, (6 - cut) * cost);
+          assert.equal(interval, slow);
+          assert.ok(Math.abs(first - (6 * cost + transfer)) < 1e-9);
+          assert.ok(
+            Math.abs(finish - (6 * cost + transfer + (count - 1) * slow)) <
+              1e-9,
+          );
+          lanes.forEach(({ slots, duration }, lane) => {
+            assert.equal(slots.length, count);
+            slots.forEach(({ start, end }, j) => {
+              assert.ok(start >= 0 && end <= finish);
+              assert.ok(Math.abs(end - start - duration) < 1e-9);
+              if (j) assert.ok(start >= slots[j - 1].end);
+              if (lane) assert.ok(start >= lanes[lane - 1].slots[j].end);
+            });
+          });
+        }
+      }
+  for (const invalid of [
+    [0, 1, 1],
+    [7, 1, 1],
+    [1, 0, 1],
+    [1, 1, -1],
+    [1, NaN, 1],
+  ]) {
+    assert.throws(() => pipelineCuts(...invalid), RangeError);
+  }
 });

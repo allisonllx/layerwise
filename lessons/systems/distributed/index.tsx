@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Choice, Range, Playback } from '../controls';
 import type { SystemLesson } from '../types';
-import { handoff, pipeline, placement, route } from './model';
+import { handoff, pipeline, pipelineCuts, placement, route } from './model';
 
 const letters = 'ABCDEF';
 
@@ -79,6 +79,146 @@ function Placement() {
   );
 }
 
+function Partition() {
+  const [cut, setCut] = useState(3);
+  const [link, setLink] = useState(2);
+  const [batches, setBatches] = useState(4);
+  const [compute, setCompute] = useState(2);
+  const plans = pipelineCuts(batches, link, compute);
+  const selected = plans[cut - 1];
+  const best = Math.min(...plans.map((plan) => plan.finish));
+  const fastest = plans.filter((plan) => Math.abs(plan.finish - best) < 1e-8);
+  const optimal = fastest.includes(selected);
+
+  return (
+    <details className="sys-investigate">
+      <summary>Can an uneven split finish sooner?</summary>
+      <div className="sys-stack distributed-split">
+        <p>
+          In this separate example, split six layers between two GPUs. Each
+          layer takes the same time, but where you split changes how much data
+          GPU 0 sends to GPU 1. We call these intermediate values{' '}
+          <b>activations</b>.
+        </p>
+        <div className="distributed-knobs">
+          <Range
+            label="Microbatches to send"
+            min={1}
+            max={6}
+            value={batches}
+            onChange={setBatches}
+          />
+          <Range
+            label="Time per layer"
+            min={1}
+            max={4}
+            value={compute}
+            unit=" ms"
+            onChange={setCompute}
+          />
+        </div>
+        <Range
+          label="Link bandwidth"
+          min={1}
+          max={12}
+          value={link}
+          unit=" GB/s"
+          onChange={setLink}
+        />
+        <div>
+          <p>
+            Pick a split. Which gives the fastest first result? Which finishes
+            all the groups first? Try a faster link.
+          </p>
+          <div className="distributed-cuts">
+            <div aria-hidden="true">
+              <b>After</b>
+              <b>Send</b>
+              <b>First</b>
+              <b>All</b>
+            </div>
+            {plans.map((plan) => (
+              <button
+                key={plan.cut}
+                onClick={() => setCut(plan.cut)}
+                aria-pressed={plan === selected}
+                aria-label={`Split after layer ${plan.cut}. Send ${plan.mb} MB. First done in ${plan.first.toFixed(2)} ms. All done in ${plan.finish.toFixed(2)} ms.`}
+              >
+                <span>Layer {plan.cut}</span>
+                <span>{plan.mb} MB</span>
+                <span>{plan.first.toFixed(2)}</span>
+                <span>{plan.finish.toFixed(2)}</span>
+              </button>
+            ))}
+          </div>
+          <div className="sys-caption">
+            Size per microbatch in MB. Both finish times in ms.
+          </div>
+        </div>
+        <div>
+          <b>
+            After layer {cut} · {selected.finish.toFixed(2)} ms total
+          </b>
+          {selected.lanes.map((lane) => (
+            <div className="distributed-schedule" key={lane.name}>
+              <span>{lane.name}</span>
+              <div aria-hidden="true">
+                {lane.slots.map(({ start, end }, i) => (
+                  <i
+                    key={i}
+                    style={{
+                      left: (100 * start) / selected.finish + '%',
+                      width: (100 * (end - start)) / selected.finish + '%',
+                    }}
+                  />
+                ))}
+              </div>
+              <span>{lane.duration.toFixed(2)} ms</span>
+            </div>
+          ))}
+          <div className="sys-caption">
+            Stripes follow the first microbatch. Times at right are per group. A
+            free row can start again as soon as its inputs arrive.
+          </div>
+        </div>
+        <div className="sys-result" aria-live="polite">
+          {batches === 1 ? (
+            'One group has to wait for all three steps. With equal total compute, the smallest transfer wins.'
+          ) : (
+            <>
+              After the first group,{' '}
+              <b>
+                {selected.limit[0] === 'Link'
+                  ? 'the link'
+                  : selected.limit.join(' and ')}
+              </b>{' '}
+              {selected.limit.length === 1 ? 'sets' : 'set'} the pace. A group
+              finishes every {selected.interval.toFixed(2)} ms.
+            </>
+          )}{' '}
+          {optimal ? (
+            fastest.length > 1 ? (
+              'This split ties for fastest.'
+            ) : (
+              'This is the fastest split for the whole run.'
+            )
+          ) : (
+            <>
+              Stopping after layer {fastest[0].cut} saves{' '}
+              <b>{(selected.finish - best).toFixed(2)} ms</b> overall.
+            </>
+          )}
+        </div>
+        <p className="sys-caption">
+          Illustrative model. Each send takes 0.1 ms + MB ÷ GB/s in decimal
+          units. One send at a time can overlap other groups’ computation. All
+          outputs fit in memory.
+        </p>
+      </div>
+    </details>
+  );
+}
+
 function Pipeline() {
   const [stages, setStages] = useState('3');
   const [batches, setBatches] = useState(3);
@@ -153,6 +293,7 @@ function Pipeline() {
           {((100 * empty) / (rows.length * ticks)).toFixed(1)}%)
         </div>
       </div>
+      <Partition />
     </div>
   );
 }
@@ -349,7 +490,7 @@ const lesson: SystemLesson = {
       takeaway:
         'More groups keep the pipeline busy between the first arrival and the last departure. A still has to visit every stage. This works best when each GPU gets a similar amount of work.',
       caption:
-        'Each stage takes one tick in this example. Transfers take no extra time.',
+        'The tick grid assumes balanced stages and instant transfers. The optional experiment times each transfer.',
       explain: 'How many ticks will the whole batch take?',
       next: 'Send more work to one GPU',
       deeper: (
@@ -364,6 +505,21 @@ const lesson: SystemLesson = {
             Varying stage count changes the partition, so tick length need not
             stay constant. This is one forward pass. The next token of a single
             sequence must wait for sampling at the end of the pipeline.
+          </p>
+          <p>
+            In the two-GPU experiment, the first group pays for both stages and
+            the transfer. Each extra group adds the longest of those three
+            times.{' '}
+            <a
+              href="https://arxiv.org/pdf/1806.03377#page=6"
+              target="_blank"
+              rel="noreferrer"
+            >
+              PipeDream’s partitioner (Figure 7)
+            </a>{' '}
+            also considers layer times and activation sizes. It profiles
+            training runs, including the backward pass. Here we use invented
+            costs for a single forward pass.
           </p>
         </>
       ),

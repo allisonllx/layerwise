@@ -352,3 +352,21 @@
 .systems .reader {
   scroll-padding-top: var(--head);
 }
+
+.systems .sys-investigate {
+  margin-top: 8px;
+}
+.systems .sys-investigate > summary {
+  color: var(--accent);
+  padding-bottom: 4px;
+}
+.systems .sys-investigate[open] > summary {
+  padding-bottom: 16px;
+}
+
+.systems .sys-experiment {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  width: 100%;
+  font-weight: 600;
+}
