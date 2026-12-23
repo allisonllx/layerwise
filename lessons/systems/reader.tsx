@@ -18,6 +18,7 @@ import {
 import { systems, type SystemSlug } from '../../lib/systems-catalog';
 import { replaceLessonStep, useLessonLink } from '../../lib/use-lesson-link';
 import { ThemePicker, useReaderTheme } from '../../components/lesson-reader';
+import { implementation } from './implementation';
 import type { SystemLesson } from './types';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -74,6 +75,13 @@ function Reader({ slug, lesson }: { slug: SystemSlug; lesson: SystemLesson }) {
   const { title } = systems[position];
   const next = systems[position + 1];
   const chapter = chapters[index];
+  const code = implementation[slug];
+  const experiment =
+    slug === 'paging' || slug === 'tiering'
+      ? 'memory'
+      : slug === 'batching'
+        ? 'rush'
+        : 'stall';
   const last = index === chapters.length - 1;
   return (
     <div className={'lesson-reader systems ' + theme}>
@@ -185,9 +193,9 @@ function Reader({ slug, lesson }: { slug: SystemSlug; lesson: SystemLesson }) {
                 {last ? (
                   <a
                     className="continue"
-                    href={next ? '/systems/' + next.id : '/#systems'}
+                    href={next ? '/systems/' + next.id : '/systems/sandbox'}
                   >
-                    {next ? 'Next · ' + next.title : 'Back to the library'}{' '}
+                    {next ? 'Next · ' + next.title : 'Try the server sandbox'}{' '}
                     <ArrowRight size={18} />
                   </a>
                 ) : (
@@ -203,6 +211,16 @@ function Reader({ slug, lesson }: { slug: SystemSlug; lesson: SystemLesson }) {
                   <div>{chapter.deeper}</div>
                 </details>
                 <details>
+                  <summary>Read the code · {code.title}</summary>
+                  <div>
+                    <a href={code.url} target="_blank" rel="noreferrer">
+                      {code.source} ↗
+                    </a>
+                    <p>{code.trace}</p>
+                    <p>{code.difference}</p>
+                  </div>
+                </details>
+                <details>
                   <summary>Sources and further reading</summary>
                   <div>
                     {sources.map(([name, url]) => (
@@ -212,6 +230,24 @@ function Reader({ slug, lesson }: { slug: SystemSlug; lesson: SystemLesson }) {
                     ))}
                   </div>
                 </details>
+                {last &&
+                  next &&
+                  ['batching', 'inference', 'paging', 'chunking'].includes(
+                    slug,
+                  ) && (
+                    <a
+                      className="sys-experiment"
+                      href={'/systems/sandbox#' + experiment}
+                    >
+                      Server sandbox ·{' '}
+                      {experiment === 'memory'
+                        ? 'Make the queue fit in memory'
+                        : experiment === 'rush'
+                          ? 'Replay a rush of requests'
+                          : 'Trace a pause in a reply'}{' '}
+                      →
+                    </a>
+                  )}
                 {last && (
                   <button className="inspect" onClick={() => go(0)}>
                     Restart lesson <RotateCcw />

@@ -43,6 +43,8 @@ async function checkLayout(page, tag) {
 }
 async function exercise(page, tag) {
   const lab = page.locator('.sys-lab');
+  for (const more of await lab.locator('.sys-investigate > summary').all())
+    await more.click();
   for (const b of await lab
     .locator(
       '.sys-choice button,button:not(.sys-choice button,.sys-play button)',
@@ -86,13 +88,17 @@ async function exercise(page, tag) {
     }
   }
   await page.getByRole('button', { name: 'Playbook', exact: true }).click();
-  for (const summary of await page.locator('summary').all())
+  for (const summary of await page
+    .locator('details:not(.sys-investigate) > summary')
+    .all())
     await summary.click();
   await checkLayout(page, tag + ' extreme');
   assert.doesNotMatch(await page.locator('main').innerText(), /NaN|undefined/);
   await page.getByRole('button', { name: 'Journal', exact: true }).click();
 }
 async function run(width) {
+  if (!process.env.ONLY || process.env.ONLY.split(',').includes('sandbox'))
+    await sandbox(width);
   const page = await browser.newPage({
     viewport: { width, height: width > 800 ? 1000 : 844 },
   });
@@ -148,6 +154,262 @@ async function run(width) {
   }
   await page.close();
 }
+
+async function sandbox(width) {
+  const page = await browser.newPage({
+    viewport: { width, height: width > 800 ? 1100 : 844 },
+  });
+  checkPage(page);
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const knob = (name) => page.getByRole('slider', { name, exact: true });
+  const guided = page.locator('.sys-lab:not(.hw-lab)');
+  const lab = guided.locator('.serve-inspect');
+  const step = knob('Simulation step');
+  const table = guided.locator('.serve-chart .serve-table').first();
+  try {
+    await page.goto(base, { waitUntil: 'networkidle' });
+    await page.getByRole('searchbox').fill('sandbox');
+    await page.locator('a[href="/systems/sandbox"]').click();
+    await page.waitForLoadState('networkidle');
+    await button(width > 800 ? 'Journal' : 'Playbook').click();
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: directory + '/' + width + '-sandbox.png' });
+    await checkLayout(page, 'sandbox ' + width);
+    assert.match(await table.innerText(), /209\.9/);
+    assert.equal(await step.inputValue(), '2');
+    await page.locator('.serve-tokens button').nth(3).click();
+    assert.equal(await step.inputValue(), '3');
+    await guided
+      .locator('.serve-inspect button')
+      .filter({ hasText: 'in replay' })
+      .click();
+    await page.locator('[title="Step forward"]:visible').click();
+    await page.locator('[title="Step back"]:visible').click();
+    await page.locator('[title="Reset"]:visible').click();
+    await button('Play').click();
+    await page.waitForFunction(
+      () => document.querySelector('.sys-play input').valueAsNumber > 0,
+    );
+    await button('Pause').click();
+    await step.press('End');
+    await button('Replay').click();
+    await page.locator('[title="Reset"]:visible').click();
+    await knob('Tokens per call').press('ArrowLeft');
+    assert.equal(await knob('Tokens per call').inputValue(), '5');
+    await button('Whole').click();
+    assert.equal(await button('Save as baseline').isEnabled(), false);
+    await button('Chunked').click();
+    await button('Static').click();
+    await button('Save as baseline').click();
+    assert.match(await guided.locator('.serve-chart').innerText(), /Static/);
+    await button('Reset').click();
+    await button('Rush hour').click();
+    await knob('Batch slots').press('ArrowLeft');
+    assert.match(await table.innerText(), /376\.3/);
+    await button('Tight cache').click();
+    assert.match(await lab.innerText(), /59 ms in queue/);
+    await page.locator('.serve-rows button').nth(2).click();
+    assert.match(await lab.innerText(), /Inside C/);
+    for (const summary of await guided
+      .locator('.serve-chart summary, .sys-notes summary')
+      .all())
+      await summary.click();
+    await checkLayout(page, 'expanded sandbox ' + width);
+    await guided
+      .locator('.serve-chart')
+      .screenshot({ path: directory + '/' + width + '-memory.png' });
+    const edit = page.locator('.serve-editor summary');
+    await edit.click();
+    await knob('Requests').press('End');
+    await page.getByLabel('A prompt tokens').fill('64');
+    await page.getByLabel('A reply tokens').fill('32');
+    await page.getByLabel('H arrival in milliseconds').fill('500');
+    await checkLayout(page, 'editing sandbox ' + width);
+    await button('Apply to both').click();
+    await page.waitForFunction(
+      () =>
+        document.activeElement ===
+        document.querySelector('.serve-editor summary'),
+    );
+    assert.equal(await page.locator('.serve-rows button').count(), 8);
+    const blocks = knob('KV blocks · 4 positions each');
+    assert.equal(await blocks.inputValue(), '24');
+    await blocks.press('End');
+    await step.press('End');
+    await checkLayout(page, 'large sandbox ' + width);
+    await edit.click();
+    await knob('Requests').press('Home');
+    await page.getByLabel('A prompt tokens').fill('1');
+    await page.getByLabel('A reply tokens').fill('1');
+    await button('Apply to both').click();
+    assert.equal(await blocks.inputValue(), '64');
+    assert.equal(await step.inputValue(), '0');
+    assert.equal(await step.getAttribute('max'), '0');
+    assert.match(await table.innerText(), /200\.0/);
+    assert.doesNotMatch(
+      await page.locator('main').innerText(),
+      /NaN|undefined|tokensand/,
+    );
+    await button('Reset').click();
+    await page.locator('a[href="/systems/paging#table"]').click();
+    await page.locator('[data-chapter="table"]').waitFor();
+    await page.locator('button.continue').click();
+    await page.locator('a[href="/systems/sandbox#memory"]').click();
+    await page
+      .locator('.serve-tabs [aria-pressed="true"]')
+      .filter({ hasText: 'Tight cache' })
+      .waitFor();
+    await hardware(page, width);
+    console.log(
+      'Sandbox levels, custom traces, replay and lesson links passed',
+      width,
+    );
+  } finally {
+    await page.close();
+  }
+}
+
+async function hardware(page, width) {
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const knob = (name) => page.getByRole('slider', { name, exact: true });
+  const step = knob('Simulation step');
+  const lab = page.locator('.hw-lab');
+  const compare = lab.locator('.hw-compare table').first();
+  const call = lab.locator('.hw-call');
+  const open = (name) =>
+    lab.locator('summary').filter({ hasText: name }).click();
+  const shot = async (name, el = page) => {
+    const path = directory + '/' + width + '-hardware-' + name + '.png';
+    if (el === page) return page.screenshot({ path });
+    // The lesson scrolls inside a viewport-height reader. Fit the entire
+    // selected panel for the capture, then restore the tested viewport.
+    const viewport = page.viewportSize();
+    const height = Math.max(
+      viewport.height,
+      Math.ceil((await el.boundingBox()).height) + 220,
+    );
+    await page.setViewportSize({ width, height });
+    await el.evaluate((node) =>
+      node.scrollIntoView({ block: 'center', behavior: 'instant' }),
+    );
+    await el.screenshot({ path });
+    await page.setViewportSize(viewport);
+  };
+  await button('2 · Hardware').click();
+  assert.match(page.url(), /#hardware$/);
+  await checkLayout(page, 'hardware ' + width);
+  await shot('intro');
+  assert.match(await call.innerText(), /4\.86 ms/);
+  assert.match(await call.innerText(), /2\.55 ms/);
+  assert.match(await call.innerText(), /4\.79 ms/);
+  await button('Decode').click();
+  assert.equal(await step.inputValue(), '2');
+  assert.match(await call.innerText(), /1\.64 ms/);
+  assert.match(await call.innerText(), /0\.85 ms/);
+  await shot('decode', call);
+  await button('Step forward').click();
+  assert.equal(await step.inputValue(), '3');
+  await button('Step back').click();
+  assert.equal(await step.inputValue(), '2');
+  await button('Play').click();
+  await page.waitForFunction(
+    () => document.querySelector('.hw-lab .sys-play input').valueAsNumber > 2,
+  );
+  await button('Pause').click();
+  await step.press('End');
+  await button('Replay').click();
+  await button('Reset simulation').click();
+  assert.equal(await step.inputValue(), '0');
+  await knob('Memory bandwidth').press('ArrowRight');
+  await knob('Compute').press('End');
+  assert.notEqual(
+    await call.locator('.hw-bar b').first().innerText(),
+    '4.86 ms',
+  );
+  await button('Save as baseline').click();
+  assert.ok(await button('Save as baseline').isDisabled());
+  await button('Reset').click();
+  await open('Model and KV memory');
+  await button('Large').click();
+  await button('8 bit').click();
+  await knob('KV pool').press('Home');
+  assert.equal(await knob('KV pool').inputValue(), '80');
+  await open('Batching and scheduling');
+  await button('Reserve').click();
+  await button('Whole').click();
+  await button('Static').click();
+  await open('Workload for both runs');
+  await knob('Reply tokens').press('Home');
+  assert.equal(await step.count(), 0);
+  await knob('Requests').press('End');
+  await knob('Prompt tokens').press('End');
+  await button('Varied').click();
+  await button('Random').click();
+  await knob('Random seed').press('ArrowLeft');
+  await knob('Arrival rate').press('End');
+  await knob('Identical opening tokens').press('End');
+  await button('On').click();
+  await button('Backfill').click();
+  await button('Chunked').click();
+  await knob('Tokens per call').press('Home');
+  await knob('Reply limit').press('End');
+  await knob('Batch slots').press('End');
+  await step.press('End');
+  for (const s of (
+    await lab.locator('details:not([open]) > summary').all()
+  ).reverse())
+    await s.click();
+  await checkLayout(page, 'expanded hardware ' + width);
+  assert.doesNotMatch(await lab.innerText(), /NaN|undefined|Infinity/);
+  await button('Rush hour').click();
+  await button('Mixed').click();
+  await button('1 · Guided').click();
+  assert.match(page.url(), /#memory$/);
+  assert.equal(
+    await button('Tight cache').getAttribute('aria-pressed'),
+    'true',
+  );
+  await button('2 · Hardware').click();
+  assert.equal(await button('Rush hour').getAttribute('aria-pressed'), 'true');
+  assert.equal(await button('Mixed').getAttribute('aria-pressed'), 'true');
+  await button('Save as baseline').click();
+  await open('Batching and scheduling');
+  await knob('Tokens per call').press('ArrowLeft');
+  await knob('Tokens per call').press('ArrowLeft');
+  assert.match(await compare.innerText(), /2070\.9\s+2260\.6/);
+  assert.match(await compare.innerText(), /5\.1 ms\s+2\.7 ms/);
+  await button('Shared prompts').click();
+  assert.match(await compare.innerText(), /6944/);
+  await button('Reuse').click();
+  assert.match(await call.innerText(), /Reused 224/);
+  await button('Off').click();
+  await button('Eviction').click();
+  assert.match(await call.innerText(), /Evicted/);
+  await shot('pressure', call);
+  await button('On').click();
+  await checkLayout(page, 'sharing hardware ' + width);
+  await shot('comparison', lab.locator('.hw-compare'));
+  const old = await compare.innerText();
+  await knob('Every gap within').press('Home');
+  await knob('First token within').press('Home');
+  assert.notEqual(old, await compare.innerText());
+  await open('Latency percentiles');
+  await open('Follow one request');
+  await lab.locator('.hw-compare button').first().click();
+  await knob('Request').press('End');
+  await checkLayout(page, 'request details ' + width);
+  await page.reload({ waitUntil: 'networkidle' });
+  assert.equal(
+    await button('2 · Hardware').getAttribute('aria-pressed'),
+    'true',
+  );
+  await button('1 · Guided').click();
+  assert.equal(
+    await button('Long prompt').getAttribute('aria-pressed'),
+    'true',
+  );
+}
+
 async function library() {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 960 },

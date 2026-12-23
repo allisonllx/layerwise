@@ -56,6 +56,11 @@ export default function LessonLibrary() {
       .toLowerCase()
       .includes(q),
   );
+  const sandboxMatch =
+    q &&
+    ['inference server sandbox', 'workload', 'request simulator'].some((term) =>
+      term.includes(q),
+    );
   const total = lessons.length + systems.length;
   const count = visible.length + matchingSystems.length;
 
@@ -140,7 +145,14 @@ export default function LessonLibrary() {
               }))}
             />
           )}
-          {!count && (
+          {sandboxMatch && !matchingSystems.length && (
+            <p className="library-empty">
+              <a href="/systems/sandbox">
+                Server sandbox · Try a custom workload →
+              </a>
+            </p>
+          )}
+          {!count && !sandboxMatch && (
             <div className="library-empty">
               <p>No lessons match “{query}”.</p>
               <button onClick={() => setQuery('')}>Show all lessons</button>

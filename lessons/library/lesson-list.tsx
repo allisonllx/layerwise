@@ -86,7 +86,8 @@ export default function LessonList({
           <>
             Start with a single reply and work up to serving many people across
             GPUs. All timings are illustrative.{' '}
-            <a href="/transformer#attention">Review attention</a>
+            <a href="/transformer#attention">Review attention</a> ·{' '}
+            <a href="/systems/sandbox">Try the server sandbox</a>
           </>
         ) : (
           <>
