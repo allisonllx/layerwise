@@ -38,6 +38,8 @@ Start with a single reply. Then add more requests and watch what happens as they
 | [08 · Distributed inference](https://learn-layerwise.vercel.app/systems/distributed) | When does adding GPUs help? | Split the work across devices and see where communication leaves them waiting. |
 | [09 · KV cache tiering](https://learn-layerwise.vercel.app/systems/tiering) | Is it quicker to fetch old context or recompute it? | Change transfer bandwidth and replay cache evictions. |
 
+**[Server sandbox](docs/inference/experiments.md)** · Start with a guided scheduling puzzle at `/systems/sandbox`. Switch to **2 · Hardware** to see when faster arithmetic helps more than extra memory bandwidth. Replay the same requests, inspect KV pressure and compare latency with throughput. All estimates run in the browser.
+
 **Try both tracks together.** Follow [self-attention](https://learn-layerwise.vercel.app/transformer#attention) for one token. Then open [FlashAttention](https://learn-layerwise.vercel.app/systems/flash) to see how the same calculation can move less data.
 
 ## Visual preview

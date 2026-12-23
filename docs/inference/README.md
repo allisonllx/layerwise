@@ -4,6 +4,10 @@ The homepage gives both tracks the same space in [Journal](home-Journal.png) and
 
 Choose **Models and methods** at `/#models` to follow words and images through a model. Choose **Inference systems** at `/#systems` to [browse the systems lessons](library.png) and explore how requests share time and memory on a GPU. Search covers both tracks. Selecting a track clears the search so you can see its full list.
 
+## Beyond the guided lessons
+
+Open `/systems/sandbox` to compare schedules with a simple clock, or `/systems/sandbox#hardware` for a [hardware-aware simulation](hardware.png). The [experiment guide](experiments.md) explains the six challenges, the model and its limits, and the optional tile and pipeline investigations. Inside each of the nine lessons, expand **Read the code** to trace a specific decision in a versioned implementation.
+
 ## Review the lessons
 
 Each lesson title below opens a screenshot. Each source list in the reader also includes links to the relevant research and implementations.
@@ -51,12 +55,11 @@ The route loads the scoped figure styles on entry and loads each lesson’s Java
 Use Node 22.13 or newer. From the repository directory containing `prototype`, run the following commands. Skip `npm ci` if the lockfile dependencies are already installed.
 
 ```sh
-cd prototype
 npm ci
 npm run dev
 ```
 
-Open the printed local URL and choose **Inference systems**. Try the four chapters of LLM inference in order. Return to the library, search for “all-reduce”, then follow the data and tensor parallelism link. To serve the production build locally instead, use these commands from `prototype`.
+Open the printed local URL and choose **Inference systems**. Try the four chapters of LLM inference in order. Return to the library, search for “all-reduce”, then follow the data and tensor parallelism link. To serve the production build locally instead, use these commands from the repository root.
 
 ```sh
 npm run build
@@ -65,16 +68,18 @@ npm run start -- --port 8796 --hostname 127.0.0.1
 
 ## Verification record
 
-The baseline used the working tree as found, including existing Mamba edits. The final checks used Node 26.6.0. Run these commands from `prototype`.
+The hardware mode was checked against the working guided sandbox and nine-lesson track. Commands run from the repository root with Node 26.6.0.
 
-| Check | Baseline | After implementation |
+| Check | Before | After |
 | --- | --- | --- |
-| `npm run build` | Passed | Passed. The build still warns about large chunks, Node module registration and route classification. |
-| `node_modules/.bin/tsc --noEmit` | Passed | Passed. The final repeat added `--incremental false` to avoid changing the tracked build cache. |
-| `npm run lint` | 47 errors | Passed after removing unused UI code and migrating the numerical checks to ES modules. |
-| `node_modules/.bin/oxlint app/systems app/page.tsx lessons/library lib/systems-catalog.ts lessons/systems scripts/check-systems-browser.mjs components/lesson-reader.tsx` | New scope | Passed |
-| `for f in scripts/check-*.mjs; do [ "$f" = scripts/check-systems-browser.mjs ] && continue; node "$f" || exit 1; done` | 7 passed | 7 passed. CLIP, CNN, diffusion, Mamba core, motion and recall, Transformer transitions. |
-| `node --experimental-strip-types --test lessons/systems/*/test.mjs` | New | 30 passed, 0 failed |
+| `npm run lint` | Passed | Passed |
+| `npm test` | 49 passed | 62 passed |
+| `node_modules/.bin/tsc --noEmit --incremental false` | Passed | Passed |
+| `npm run build` | Passed | Passed |
+
+The [hardware tests](../../lessons/systems/sandbox/hardware/test.mjs) check arithmetic and memory traffic, causal tiles, stage overlap, arrivals during calls, exact output times, preemption and replay, warmed prefixes, seeded generation, deadlines, invalid inputs and a sweep of 96 policy and workload combinations. A separate technical review checked 1,600 generated workloads. It caught an issue where static slots awaiting their first input could be counted as evictions. The allocator now defers those slots without allocating private blocks and the regression test covers cold and warm cohorts.
+
+The [server tests](../../lessons/systems/sandbox/test.mjs) include independently calculated cases and a sweep of 324 configurations. They check admissions, active slots, prompt and output conservation, release timing, capacity and the decomposition of every first-token wait and subsequent gap. The [pipeline tests](../../lessons/systems/distributed/test.mjs) compare resource timelines against the closed form. The [tile tests](../../lessons/systems/flash/test.mjs) cover exact fits, partial tiles and the cost of narrowing a tile.
 
 The optional [browser check](../../scripts/check-systems-browser.mjs) uses Playwright separately from application dependencies. Run it with a local server running. Set `BASE_URL` to the actual origin if using the development server. The commands below install the test runner in a temporary directory if needed.
 
@@ -88,10 +93,12 @@ node --experimental-strip-types scripts/check-systems-browser.mjs
 QUICK=1 WIDTHS=320,860 node --experimental-strip-types scripts/check-systems-browser.mjs
 ```
 
-Chromium exercised all 27 chapters at 1440 and 375 CSS pixels on the local production build. The check covers range endpoints, choices, playback where present, scrubbing, stepping, pause, replay, reset, disclosures, theme changes, next, back, restart, and overflow. It checks that both track links fit on the first screen, that a track hidden by search can still be opened, and that the theme persists on return. In LLM inference, on the second pass of the canoe example it checks that “bank” becomes input, “and” is predicted, and switching to KV reuse cuts cumulative positions processed from 13 to 7. It opens all five earlier lessons, changes chapter, checks catalog links, searches and follows a cross-lesson transition. The additional 320 and 860 pixel pass checks layout and navigation. Screenshots default to `/tmp/layerwise-review`. Set `SHOTS` to change that directory.
+Chromium exercised all 27 chapters at 1440 and 375 CSS pixels on the local production build. The check covers range endpoints, choices, playback where present, scrubbing, stepping, pause, replay, reset, disclosures, theme changes, next, back, restart, and overflow. It checks that both track links fit on the first screen, that a track hidden by search can still be opened, and that the theme persists on return. In LLM inference, on the second pass of the canoe example it checks that “bank” becomes input, “and” is predicted, and switching to KV reuse cuts cumulative positions processed from 13 to 7. It opens all five earlier lessons, changes chapter, checks catalog links, searches and follows a cross-lesson transition. The sandbox checks cover the three guided workloads, editing, baseline changes, keyboard controls, selecting tokens, replay and navigation. Hardware checks cover switching levels without losing the selected scenario, the three hardware presets, single-call and mixed workloads, changing model and device assumptions, extreme workload sizes, latency limits, cache pressure, recovery and direct URL entry. Additional 320 and 860 pixel checks cover the sandbox and both expanded lessons. Screenshots default to `/tmp/layerwise-review`. Set `SHOTS` to change that directory.
 
-Three fresh reviewers covered technical correctness, teaching and usability. The review checked 26 distinct source URLs, clarified the first rejected draft word, moved worked solutions out of two exercise prompts, distinguished live decode gaps from new prompt latency, and corrected figure alignment and chapter controls. Early browser runs exposed a race between server-rendered markup and client readiness. The checks now wait for the hydrated reader and the route supplies figure CSS before interaction. The completed production pass recorded no page or console errors.
+The original lesson review covered technical correctness, teaching and usability. The review checked 26 distinct source URLs, clarified the first rejected draft word, moved worked solutions out of two exercise prompts, distinguished live decode gaps from new prompt latency, and corrected figure alignment and chapter controls. Early browser runs exposed a race between server-rendered markup and client readiness. The checks now wait for the hydrated reader and the route supplies figure CSS before interaction. The completed production pass recorded no page or console errors.
+
+Independent review of the new experiments identified stale scenario descriptions, a slider limit after changing workloads, a mismatch between token selection and replay, and focus loss after submitting the form. These were corrected before production-build checks.
 
 ### Limits and next steps
 
-The screenshots and automated runs use Chromium viewports. Physical phones, Safari, Firefox, assistive technology and a learner study remain unverified. A useful next pass would test keyboard and screen-reader narration of the timelines with learners, then add reusable workload traces so readers can compare scheduling, allocation and offloading on a single trace. These illustrative models have no hardware calibration.
+The screenshots and automated runs use Chromium viewports. Physical phones, Safari, Firefox, assistive technology and a learner study remain unverified. A useful next pass would test keyboard and screen-reader narration of the timelines with learners, then evaluate whether a shared trace could also teach cache offloading without hiding transfer costs. These illustrative models have no hardware calibration.
