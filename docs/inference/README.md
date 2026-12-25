@@ -1,6 +1,6 @@
 # Inference systems
 
-The library offers eight tracks in Journal and Playbook. These [Journal](home-Journal.png) and [Playbook](home-Playbook.png) screenshots show the earlier five-track release. See the [current walkthrough](../teaching/README.md) for updated examples.
+The library offers eight tracks in Journal and Playbook. These [Journal](home-Journal.png) and [Playbook](home-Playbook.png) screenshots show the full library overview. See the [current walkthrough](../teaching/README.md) for updated examples.
 
 Choose **Models and methods** at `/#models` to follow words and images through a model. Choose **Inference systems** at `/#systems` to [browse the systems lessons](library.png) and explore how requests share time and memory on a GPU. [Modern LLMs](../modern/README.md) at `/#modern` connects model design to the costs in these experiments. [GPU programming](../compute/README.md) at `/#compute` traces operations down to the kernel. [Training and alignment](../training/README.md) at `/#training` follows loss and reward back to the parameters. Search also covers robotics, safety and retrieval. Selecting a track clears the search so you can see its full list.
 

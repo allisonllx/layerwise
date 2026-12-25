@@ -90,19 +90,56 @@ Follow two possible answers from cross-entropy through fine-tuning and alignment
 
 Follow a library robot from its first reach to a complete delivery. The [robotics guide](docs/robotics/README.md) follows the book through motion, perception, learning, planning and evaluation. In the sandbox, vary the load and sensor noise to test when to stop.
 
+| Lesson | Question | Experiment |
+| --- | --- | --- |
+| [01 · Reaching for a book](https://learn-layerwise.vercel.app/robotics/kinematics) | How does a robot know where its hand is? | Turn two joints, rotate the base and solve for two ways to reach the same book. |
+| [02 · Tracking a target](https://learn-layerwise.vercel.app/robotics/control) | Why does the robot overshoot its stop? | Replay a push, tune a PID controller and predict when to brake. |
+| [03 · Finding the shelf](https://learn-layerwise.vercel.app/robotics/localisation) | Where is the robot when every shelf looks alike? | Correct drifting odometry, weigh competing positions and repair a map. |
+| [04 · Imitation learning](https://learn-layerwise.vercel.app/robotics/imitation) | Why can a robot copy every example and still drift? | Fit a driver’s steering commands, collect corrections and blend overlapping action chunks. |
+| [05 · Robot reinforcement learning](https://learn-layerwise.vercel.app/robotics/reinforcement) | Is the short route past the trolley worth trying? | Learn from delayed rewards, explore a missing route and test a wider robot. |
+| [06 · Generating actions](https://learn-layerwise.vercel.app/robotics/generation) | Why can averaging two good routes send a robot into a trolley? | Sample an entire path with diffusion or flow, then decide how many moves to execute. |
+| [07 · Vision, language and action](https://learn-layerwise.vercel.app/robotics/vla) | How does “shelve the book” turn into motion? | Ground an instruction, decode action tokens and test the same command on two robots. |
+| [08 · World models](https://learn-layerwise.vercel.app/robotics/world-models) | Can a robot predict a useful future without drawing it? | Change the lighting, fit a motion model and trace a small error through a rollout. |
+| [09 · Planning with world models](https://learn-layerwise.vercel.app/robotics/planning) | Which imagined route should the robot try? | Score five paths, replan after a surprise and train a policy on imagined rewards. |
+| [10 · Testing a robot](https://learn-layerwise.vercel.app/robotics/robot-evaluation) | Would the same plan work in another library? | Change the test conditions, estimate success and see when a guard stops the robot. |
+| [11 · Embodied AI sandbox](https://learn-layerwise.vercel.app/robotics/sandbox) | When should the robot trust a longer prediction? | Choose a model and a shelf. Replay a delivery and compare strategies on the same disturbances. |
+
 ### 07 · AI safety and interpretability
 
-Start with a reward that can be gamed. Trace a prediction to its internal features, change one component and measure what happens. The [chapter overview](lib/safety-catalog.ts) continues through model evaluation, oversight and agent permissions.
+Start with a reward that can be gamed. Trace a prediction to its internal features, change one component and measure what happens. Continue through model evaluation, oversight and agent permissions.
+
+| Lesson | Question | Experiment |
+| --- | --- | --- |
+| [01 · The alignment problem](https://learn-layerwise.vercel.app/safety/alignment) | Can a library close every request and deliver no books? | Set the reward at a library desk, then move a sticker to separate two rules for picking books. |
+| [02 · Gaming the evaluator](https://learn-layerwise.vercel.app/safety/gaming) | Can more choice make an answer less reliable? | Grade a reply, rank more candidates and test whether the answer follows the reader’s belief or the catalogue. |
+| [03 · Alignment as generalisation](https://learn-layerwise.vercel.app/safety/generalisation) | Which rule did the examples teach? | Separate four explanations for a decision, examine transfer experiments and test a proposed trait direction. |
+| [04 · Looking inside a model](https://learn-layerwise.vercel.app/safety/readouts) | Who borrowed Oak, and which activation affects the answer? | Follow two attention heads through a tiny library lookup. Compare a probe with an intervention. |
+| [05 · Mechanistic interpretability](https://learn-layerwise.vercel.app/safety/circuits) | Can one activation restore the original prediction? | Patch a lookup, test competing explanations for a name choice and separate overlapping features. |
+| [06 · AI safety evaluations](https://learn-layerwise.vercel.app/safety/evaluations) | How many failures could a passing score hide? | Audit a flagging rule, change the mix of requests and bound the risk after a run with no failures. |
+| [07 · AI control](https://learn-layerwise.vercel.app/safety/ai-control) | Which orders earn a human check? | Spend a fixed audit budget, compare trusted fallbacks and project the risk across shifts. |
+| [08 · Agentic safety](https://learn-layerwise.vercel.app/safety/agents) | Who can release a reserved book? | Step through a tool call, change what the desk remembers and roll back a faulty update. |
 
 ### 08 · Search and retrieval
 
 A passenger wants to take a bicycle on the ferry. The [retrieval guide](docs/retrieval/README.md) follows the search from words and vectors through approximate indexes, ranking, evidence selection and evaluation.
 
+| Lesson | Question | Experiment |
+| --- | --- | --- |
+| [01 · From text to vectors](https://learn-layerwise.vercel.app/retrieval/vectors) | How can “ferry” find a passage that says “boat”? | Build a sentence vector, choose a similarity score and check every entry in a harbour guide. |
+| [02 · Learning to retrieve](https://learn-layerwise.vercel.app/retrieval/contrastive) | Which examples teach a search model the most? | Move a query toward the right passage and watch a difficult negative change the update. |
+| [03 · Searching by word](https://learn-layerwise.vercel.app/retrieval/lexical) | What if the exact wording matters? | Read posting lists and find out why repeating a query term eventually buys very little. |
+| [04 · Navigating an index](https://learn-layerwise.vercel.app/retrieval/graph) | Can we find neighbours without visiting every point? | Insert entries into an HNSW graph, follow its links and catch a search that stops too soon. |
+| [05 · Clusters and codes](https://learn-layerwise.vercel.app/retrieval/partitions) | Which vectors can we skip or compress? | Train a coarse index, open more lists and replace vector fragments with short codes. |
+| [06 · Combining signals](https://learn-layerwise.vercel.app/retrieval/ranking) | Can two searches fix each other’s mistakes? | Fuse word and vector results. Spend more work on the best candidates and see which ones never get a chance. |
+| [07 · Choosing evidence](https://learn-layerwise.vercel.app/retrieval/evidence) | Which part of a document should reach the reader? | Restrict results to one terminal, split a guide into passages and recover a rule across a boundary. |
+| [08 · Measuring retrieval](https://learn-layerwise.vercel.app/retrieval/measures) | What counts as a good result? | Distinguish a missing document from a badly ranked one, then check whether the answer follows from the evidence. |
+| [09 · Retrieval laboratory](https://learn-layerwise.vercel.app/retrieval/lab) | Where did the right answer disappear? | Trace text through the index and reranker. Compare a faster search plan with an exhaustive baseline on the same queries. |
+
 **Follow one idea across tracks.** Start with [self-attention](https://learn-layerwise.vercel.app/transformer#attention). See how [head sharing](https://learn-layerwise.vercel.app/modern/cache) reduces stored keys and values, how [FlashAttention](https://learn-layerwise.vercel.app/systems/flash) avoids writing scores and how a [matrix tile](https://learn-layerwise.vercel.app/compute/gemm#tiles) reuses inputs. Finally, [trace a training step](https://learn-layerwise.vercel.app/training/policy#rollout) to see how a token prediction can change the weights.
 
 ## Visual preview
 
-[![Layerwise homepage with five learning tracks in Journal mode](docs/inference/home-Journal.png)](https://learn-layerwise.vercel.app/)
+[![Layerwise homepage with eight learning tracks in Journal mode](docs/inference/home-Journal.png)](https://learn-layerwise.vercel.app/)
 
 [Preview Playbook mode](docs/inference/home-Playbook.png) · [Mobile view](docs/inference/mobile-home-Journal.png)
 
@@ -117,7 +154,7 @@ The lessons use small examples so you can inspect individual calculations. Syste
 - [Track design and review](docs/TRACKS.md) describes how to extend the curriculum and verify each lesson.
 - [Modern LLMs guide](docs/modern/README.md) connects each experiment to primary sources and worked numerical checks.
 - [Inference systems guide](docs/inference/README.md) includes screenshots, simulation rules, primary sources and browser checks.
-- [Design guide](docs/DESIGN.md) explains the original model walkthroughs and their interaction patterns.
+- [Design guide](docs/DESIGN.md) covers the library, both reading themes, interactive figures and accessible controls across all eight tracks.
 
 ## Run locally
 

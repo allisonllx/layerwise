@@ -1,129 +1,64 @@
 # Layerwise design guide
 
-A reusable starting point for transformer, CNN, VAE and other model walkthroughs.
+Start with something a reader can follow. A word changes meaning when its neighbours change. A request waits for a free slot. A robot misses a shelf after a small steering error. Keep that example in view long enough for the reader to predict what happens next.
 
-## Scope and evidence
+## The library
 
-This guide synthesises the Layerwise transformer experience approved for publication in this conversation (source commit `7a17b1fc8b6e6a330479f2eda904c59640734ca9`, Sites version 20). The user explicitly requested transferring its style to other models. It is a project design reference, not permission to implement or publish a new lesson.
+[Journal on desktop](inference/home-Journal.png) · [Playbook on desktop](inference/home-Playbook.png) · [Journal on mobile](inference/mobile-home-Journal.png) · [Playbook on mobile](inference/mobile-home-Playbook.png)
 
-Evidence lives in `.incline/feedback/`. Primary records:
+The homepage gives all eight tracks equal space. Each entry has an illustration, a title, a short description on larger screens and a link with the lesson count. The wide layout uses two rows of four. Phones use a compact list with the illustration beside the title and count. Keep the order consistent with the chapter overview in the [README](../README.md).
 
-- `layerwise-guided-journey-feedback-20260921`: comprehensiveness without overwhelm, guided token journey, spacing corrections, stable playback, rounding disclaimer and publication approval. Contains the two user screenshots.
-- `layerwise-tensor-origins-20260920`: name inputs and their origins; explain residual shortcuts.
-- `layerwise-plain-language-20260920` and `layerwise-formula-trial-20260920`: clarify unfamiliar notation while keeping animation explanations concise. Named formulas and worked values are complementary to plain language.
-- `layerwise-catchup-20260920`: earlier learning goals and interactions; several entries are historical summaries rather than verbatim quotes.
+The overview helps readers choose a track. Below it, **All lessons** helps them find a particular concept. Give every lesson a concrete question and searchable chapter names. Keep the route and chapter ID stable when rewriting a title. Verify direct links, search results and the return link to the track.
 
-**Evidence distinction:** explicit feedback governs its stated context. Palette, typography and numeric spacing below are observed implementation choices within the accepted composition, not separately confirmed universal preferences. CNN/VAE adaptations are proposed directions awaiting a rendered trial and user feedback. Earlier records remain intact; this guide does not rewrite the taste profile or personal library.
+For a README preview, wait for the fonts and illustrations to load. Capture from the top of the page to the top edge of the All lessons section (`#lessons`). Measure that edge separately for each theme and viewport so the last track has breathing room and the next section stays outside the frame.
 
-## Design thesis
+## Journal and Playbook
 
-Make an unfamiliar computation legible by following a concrete piece of data, showing what changes and why, and keeping deeper explanations available on demand. Preserve a calm, dark mathematical canvas with one dominant visual operation. The main learning path should be understandable without opening every disclosure.
+| Design choice | Journal | Playbook |
+| --- | --- | --- |
+| Reading surface | Warm ivory `#fbf7ed` with cream figures | Pale blue `#eef4fd` with a dot grid and light figures |
+| Headings | Fraunces with italic emphasis | Bricolage Grotesque with bold, compact headings |
+| Ink and accent | Olive-black `#292e22` and rust `#a04227` | Deep green `#172c29` and blue `#2459a8` |
+| Structure | Fine rules, restrained borders and figure numbers | Strong outlines, offset shadows and numbered steps |
 
-Transfer the teaching relationships as well as the appearance: persistent selection, named inputs, visible transformation, explained output and a clear next action.
+Use the theme variables in the [reader styles](../components/lesson-reader.css) and [library styles](../lessons/library/styles.css). Keep body copy easy to scan and reserve emphasis for the phrase that carries the question. Theme changes should preserve the selected example, controls and chapter. Use labels, patterns or outlines alongside colour so the same distinctions survive both themes.
 
-## The lesson contract
+## Choose what the reader follows
 
-1. **Orient briefly.** State what the learner will follow and what they will understand. Explain the repeated rhythm; avoid a tour of every control before it is useful.
-2. **Ask one question.** Use the selected example in the question. Add one short “Watch for” cue directing attention to the important change.
-3. **Show the operation.** Start paused. Let the learner play, pause, replay or scrub; keep selection consistent across the diagram and local controls.
-4. **Give one takeaway.** State the essential idea in a short heading and one or two sentences.
-5. **Offer continuation.** Put Back / Next step before optional reference material. Navigation should bring the new lesson heading into view. Playback must not advance the lesson automatically.
-6. **Allow deeper inspection.** Retain the full explanation behind purposeful questions:
-   - Where did these inputs come from? Names, origins and links to earlier steps.
-   - How do the dimensions fit? Numeric shapes, symbolic axes, definitions and a worked example.
-   - How would I write this? Clearly labelled pseudocode linked to the visual operation.
-   - How was this number calculated? Operands, selected coordinates and arithmetic.
+| Track | Follow one example | What the figure needs to explain |
+| --- | --- | --- |
+| Models and methods | A patch of pixels in the CNN | Which nine products give one output, then how the filter moves across the image. |
+| Modern LLMs | The query “it” in a five-word phrase | How a positional gap changes a score, then how all five scores set one [attention share](teaching/images/position-relative.png). |
+| Inference systems | A reply waiting for the next decode step | Which work occupies the server, when a slot becomes available and how the wait changes latency. |
+| GPU programming | The value 2,049 in three formats | Why changing the fraction bits moves the [adjacent representable numbers](teaching/images/precision-bits.png). |
+| Training and alignment | A rider looking for the boarding rule | How a [query update](teaching/images/finetuning-retriever.png) changes the ranking while the documents stay fixed. |
+| Robotics and embodied AI | A robot passing a trolley | How an observation changes the plan and how the resulting motion changes the next observation. |
+| AI safety and interpretability | A reserved book at a library desk | Which action a permission allows and which consequences survive a [rollback](teaching/images/agents-rollback.png). |
+| Search and retrieval | A question about bicycles on a ferry | Where a relevant passage drops out and whether a later stage still has a chance to recover it. |
 
-Include occasional optional prediction checks at a conceptual boundary. Explain the answer; do not gate progress or treat clicking through as evidence of mastery.
+## Build a chapter around a decision
 
-## Visual baseline
+1. **Give the reader a reason to care.** Show a prediction that fails or a constraint that gets in the way. Introduce the mechanism when it can help.
+2. **Ask for one change.** Name the control, give a useful starting value and point to the result worth watching. Check that the initial state leaves something to discover.
+3. **Show the cause.** Keep the selected word, cell or request identifiable across views. Show the operands beside the result. A bar can show who leads, but a score breakdown explains why the lead changes.
+4. **Offer a calculation.** Introduce symbols in words, then show the selected values in the equation. Keep longer derivations, implementation details and primary sources available in disclosures.
+5. **Connect the result to the next question.** A wider attention window increases reach. How much extra work did it cost? At the end of a lesson, return to the original question and identify one limit of the example.
 
-Reuse the current CSS and components when working inside Layerwise. These values describe the current baseline; adjust only when the new content or responsive layout requires it.
+Use the [model reader](../components/lesson-reader.tsx) when a walkthrough benefits from a persistent selection and a detailed calculation inspector. The [shared chapter reader](../lessons/systems/reader.tsx) supports the other seven tracks. It pairs an explanation with a live figure, a takeaway and optional detail. A sandbox can keep a workload or scenario in view while the reader compares several decisions. See the [track guide](TRACKS.md) for integration and review.
 
-| Role | Current treatment |
-| --- | --- |
-| Page | Dark background `#0d1318` |
-| Panels | Subtle surface `#111a21`, borders `#25313a` |
-| Text | Primary `#e5eaf0`, secondary `#98a6af` |
-| Emphasis | Mint `#7cdbcf`; gold `#e7b978` and purple `#b8a7ef` for selected categorical distinctions |
-| Typography | Geist for interface/body; Georgia for prominent lesson and takeaway headings; monospace for code/shapes |
-| Layout | Architecture navigation beside one main lesson on desktop; adapt navigation and stack content on narrow screens |
-| Detail sections | Restrained borders, approximately 8px corners, descriptive summary and visible expand/collapse sign |
-| Takeaway | Thin mint left rule, short heading and supporting sentence |
+## Figures, controls and mathematical detail
 
-Avoid making every paragraph, control or panel equally prominent. Keep the primary focus on the current operation; reveal display controls and technical detail when requested. Do not add a 3D scene purely to imitate another project. Use it when a spatial relationship becomes easier to understand.
+- **Choose the view by the question.** Use a timeline for contention, a matrix for permitted connections and a path for information flow. In [Hybrid layers](teaching/images/reach-paths.png), separate reach for one output from work across all outputs.
+- **Preserve identity.** A reshape moves a value without changing it. A calculation should reveal the inputs that produced a new value. Keep comparable axes and colour scales fixed when possible.
+- **Keep playback predictable.** Start a trace at a meaningful frame. Pause, step, scrub, reset and replay should agree on that frame. Reserve room for changing labels. Playback ends within the chapter.
+- **Make prediction optional.** Use a [prediction question](../components/prediction.tsx) where two plausible outcomes reveal different mental models. Explain the result after either choice and keep navigation available.
+- **Show where numbers come from.** Distinguish invented inputs, learned weights, recorded values, simulated events and analytical estimates. Use [Equation](../components/equation.tsx) for authored maths with MathML. Derive labels and diagrams from the same state and round only for display.
+- **Compare fairly.** Hold the workload, seed or example fixed when changing a strategy. Name omitted costs. Link a specific paper, configuration or implementation when moving from a toy example to a deployed model.
 
-## Spacing and control stability
+## Review before merging
 
-The user explicitly called out crowding and movement in controls. Preserve these relationships:
-
-- Leave breathing room between explanatory text and the divider that starts a new region. Current paragraph-to-Inputs & Output gap: **24px**.
-- Separate playback controls from the instruction underneath. Current gap: **18px**.
-- Use **Play / Pause / Replay** with a stable control footprint. Current width: **108px**. The slider must not jump when the label changes.
-- Keep labels close to their own selectors, with enough separation to distinguish adjacent controls.
-- Avoid large unexplained gaps between a computed row and its expansion into the complete result. Group by meaning, not by adding whitespace everywhere.
-
-These pixel values are implementation baselines chosen by the agent in response to feedback, not universal user preferences.
-
-## Animation and numerical honesty
-
-- Distinguish rearrangement from computation: keep cell identity and values intact for reshape/permute; show the operands and resulting values for arithmetic.
-- Demonstrate one manageable operation before extending it to the full tensor. Preserve a visual connection during that expansion rather than abruptly replacing the scene.
-- Keep animations seekable. Scrubbing should show the correct state at any point; replay should return to a coherent beginning.
-- Label complete-result shortcuts explicitly. Skipping an animation is different from advancing a lesson.
-- Show a consistent colour scale for comparable values. Selection adds emphasis without silently changing the scale. Explicit focus mode may dim surrounding values.
-- Do not rely on colour alone: retain axis names, coordinates, labels and selection outlines.
-- Explain each input’s contents and origin; identify learned parameters separately from activations produced by an earlier step.
-- Define symbols near their use. Prefer a named formula and selected numerical example over unexplained shorthand or a long paragraph inside the animation.
-- State that displayed values are rounded and calculations use full precision. Apparent discrepancies such as −1.05 + (−0.05) displaying −1.09 should not look like bugs.
-- Identify toy or untrained weights, simplified inputs, fixed seeds and other teaching assumptions. Never imply that an illustrative result is a trained model’s learned behaviour.
-
-## Adapting to another model
-
-Preserve the lesson contract; choose a truthful unit of attention for the architecture. A transformer token is not a universal metaphor, and twelve steps is not a required lesson length.
-
-| Design decision | Transformer baseline | CNN proposal | VAE proposal |
-| --- | --- | --- | --- |
-| What to follow | A token’s representation | A selected output location and the input patch that contributes to it | An example’s encoding, latent sample and reconstruction |
-| Main visual | Feature rows, heads and attention matrices | Image patches, kernels and feature maps | Encoder features, latent distribution, sample and decoder output |
-| First local operation | Selected row or feature | One kernel placement producing one output value | One latent coordinate and its sampling calculation |
-| Expansion | Other tokens and heads | Other spatial positions and output channels | Other latent coordinates and the complete reconstruction |
-| Shape vocabulary | Batch, tokens, heads, features | Batch, channels, height, width; state the actual axis order | Batch, feature/latent dimensions and image axes where relevant |
-| Useful prediction | Does reshaping change values? | What changes in the output grid when stride increases? | Does using the same encoded distribution require the same sample? |
-
-**CNN boundaries:** follow contributions and receptive fields; do not suggest one input pixel remains an identifiable pixel through every layer. Make kernel weights distinct from image values. Explain padding, stride, channels and aggregation when introduced. Expand one demonstrated output calculation across the feature map before adding more channels. Describe pooling only if the chosen architecture includes it.
-
-**VAE boundaries:** distinguish the distribution parameters from the sampled latent vector and from the reconstruction. State the parameterisation used by the implementation (for example, standard deviation versus log variance) before showing arithmetic. Make randomness visible and reproducible for inspection. Separate the inference walkthrough from an optional training explanation; do not imply that reconstruction and regularisation losses are sequential inference layers. Label untrained reconstructions honestly.
-
-These are design proposals. The `/cnn` lesson now extends the accepted convolution trial into a complete small CNN forward pass; the extended journey awaits user evaluation. VAE remains unimplemented. Verify model-specific calculations against the chosen implementation when building them.
-
-## Reuse and evaluation
-
-Start each new model with one representative, difficult operation. Adapt the current lesson shell and reference disclosures; create model-specific diagrams and calculation data. Show the user that operation before expanding to a full curriculum.
-
-Review whether a learner can tell what is being followed, identify each input’s origin, distinguish changed values from changed arrangement, explain one output, and find the next action without reading everything. Check longer text, narrow screens, keyboard access, reduced motion and stable playback controls. Horizontal scrolling is preferable to shrinking numerical labels until unreadable.
-
-Use real feedback to revise this guide. Capture exact user reactions and before/after evidence in Incline; keep inferred explanations provisional. Passing a build is not evidence of learning effectiveness.
-
-## Starting prompt for a future lesson
-
-> Use Layerwise’s DESIGN.md and its relevant local Incline feedback as the design reference. Preserve the question → transformation → takeaway flow, optional depth, numerical honesty and stable controls. Adapt the followed data and diagrams to the selected model. Start with one representative operation, and distinguish inherited design decisions from new proposals.
-
-## Verification and limits
-
-The current transformer layout and several interactions were inspected in this conversation at desktop and narrow widths before publication. This guide also uses current CSS/source and the local journal. The local CNN convolution trial was subsequently built and inspected at desktop and narrow widths; user feedback on that transfer is still pending. No VAE interface has been built. This document is an agent synthesis requested by the user; it has not received separate line-by-line approval.
-
-
-### Bridge teaching scale to a published model
-
-Under Go deeper, offer “How big is this in a real model?” Keep it collapsed by default. Compare a few meaningful quantities side by side, name the exact model/version, and link primary sources. Explain what carries over and what changes beyond size. Distinguish pixels from latents, feature widths from parameter counts, and illustrative weights from learned weights. A named reference is not a claim about a universal or current typical size.
-
-## Current teaching benchmark — 4 October 2026
-
-The user explicitly names the transformer lesson as the primary reference and CNN as an acceptable secondary reference. Other lessons have not been thoroughly tested/reviewed; do not treat their existence or publication as equal endorsement.
-
-The Mamba numerical walkthrough and later motion study did not explain Mamba to this beginner. Its replacement starts with a recognisable task, demonstrates why information must survive, introduces state and selective updates, then connects these to architecture. Detailed arithmetic remains optional. Whether this revised explanation succeeds is pending user review.
-
-### Beginner opening and final synthesis
-
-Start each lesson with a familiar question and a concrete example. Introduce technical terms beside the relevant explanation or visual, not as unexplained prerequisites in the overview. End with a short “Put it together” summary that connects the learned terms, outlines the whole journey, and states the scope of the teaching example. Keep per-step takeaways. This direction was requested on 4 October 2026; implementation is not yet user-reviewed.
+- Read the full lesson in order. Check that a newcomer can explain the outcome with the figure hidden. Then enter a middle chapter directly and check that the essential context is still available.
+- Try both themes on desktop and a narrow phone. Open every disclosure and inspect long labels, fractions, negative numbers and the final frame. Keep controls close to their results when columns stack.
+- Traverse with the keyboard. Check visible focus, accessible names, heading focus after navigation, reduced motion and alternatives to colour-only cues.
+- Check boundary values and one independently calculated example. A zero denominator, tied score, empty queue or saturated value should have an intelligible result.
+- Run the [repository checks](../README.md#run-locally) and the relevant [browser journeys](teaching/README.md#run-the-checks). Record any limitations separately from the results.
