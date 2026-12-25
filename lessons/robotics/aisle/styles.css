@@ -1,0 +1,136 @@
+.aisle-map,
+.aisle-pixels {
+  width: 100%;
+  display: block;
+  height: auto;
+}
+.aisle-map {
+  background: color-mix(in srgb, var(--mint) 20%, var(--paper));
+  border-radius: var(--r);
+}
+.aisle-pixels {
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
+.aisle-row,
+.aisle-twins,
+.aisle-replay,
+.aisle-trials,
+.aisle-costs {
+  display: grid;
+  gap: 10px;
+  align-items: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.aisle-twins {
+  text-align: center;
+  font-size: 14px;
+}
+.aisle-replay {
+  grid-template-columns: 100%;
+}
+.aisle-key {
+  display: flex;
+  gap: 6px 18px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+.aisle-key span:nth-child(-n + 2)::before {
+  content: '';
+  display: inline-block;
+  width: 24px;
+  border-bottom: 3px solid var(--teal);
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.aisle-key span:nth-child(2)::before {
+  border-color: var(--accent);
+  border-bottom-style: dashed;
+}
+.aisle-row {
+  grid-template-columns: 1.15fr 1fr 1fr;
+  padding: 8px 0;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.aisle-row > :last-child {
+  text-align: right;
+}
+.aisle-costs {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.systems .sys-lab .aisle-costs button {
+  display: block;
+  border-radius: var(--r);
+  padding: 7px 2px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.aisle-prob,
+.aisle-scale {
+  height: 18px;
+  position: relative;
+  background: var(--sand);
+  border-radius: 5px;
+  margin-top: 6px;
+}
+.aisle-prob span,
+.aisle-scale span {
+  display: block;
+  position: absolute;
+  background: var(--teal);
+  height: 100%;
+  border-radius: 5px;
+}
+.aisle-scale b {
+  position: absolute;
+  width: 3px;
+  height: 28px;
+  top: -5px;
+  margin-left: -2px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--paper);
+}
+.aisle-trials {
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+}
+.aisle-trials span {
+  text-align: center;
+  font-weight: 700;
+  background: var(--sand);
+  color: var(--golden);
+  border-radius: 4px;
+  line-height: 1.6;
+}
+.aisle-trials [data-pass='true'] {
+  background: var(--mint);
+  color: var(--teal);
+}
+.systems .sys-investigate input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+@container (max-width:400px) {
+  .aisle-row {
+    gap: 5px;
+    font-size: 13px;
+  }
+  .aisle-costs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .aisle-trials {
+    gap: 2px;
+  }
+  .aisle-key {
+    gap: 4px 12px;
+    font-size: 12px;
+  }
+}

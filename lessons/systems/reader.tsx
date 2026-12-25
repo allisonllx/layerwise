@@ -18,13 +18,25 @@ import {
 import { systems, type SystemSlug } from '../../lib/systems-catalog';
 import { replaceLessonStep, useLessonLink } from '../../lib/use-lesson-link';
 import { ThemePicker, useReaderTheme } from '../../components/lesson-reader';
+import { Prediction } from '../../components/prediction';
+import { predictions } from './predictions';
 import { implementation } from './implementation';
 import type { SystemLesson } from './types';
 
 import { modern, type ModernSlug } from '../../lib/modern-catalog';
 import { compute, type ComputeSlug } from '../../lib/compute-catalog';
 import { training, type TrainingSlug } from '../../lib/training-catalog';
-type Slug = TrainingSlug | SystemSlug | ModernSlug | ComputeSlug;
+import { robotics, type RoboticsSlug } from '../../lib/robotics-catalog';
+import { retrieval, type RetrievalSlug } from '../../lib/retrieval-catalog';
+import { safety, type SafetySlug } from '../../lib/safety-catalog';
+type Slug =
+  | RetrievalSlug
+  | SafetySlug
+  | RoboticsSlug
+  | TrainingSlug
+  | SystemSlug
+  | ModernSlug
+  | ComputeSlug;
 const pad = (n: number) => String(n).padStart(2, '0');
 
 function lessonModule(load: () => Promise<{ default: SystemLesson }>) {
@@ -39,6 +51,42 @@ function lessonModule(load: () => Promise<{ default: SystemLesson }>) {
 }
 
 const modules = {
+  vectors: lessonModule(() => import('../retrieval/representation/vectors')),
+  contrastive: lessonModule(
+    () => import('../retrieval/representation/contrastive'),
+  ),
+  lexical: lessonModule(() => import('../retrieval/ranking/lexical')),
+  graph: lessonModule(() => import('../retrieval/indexes/graph')),
+  partitions: lessonModule(() => import('../retrieval/indexes/partitions')),
+  ranking: lessonModule(() => import('../retrieval/ranking/ranking')),
+  evidence: lessonModule(() => import('../retrieval/delivery/evidence')),
+  measures: lessonModule(() => import('../retrieval/delivery/measures')),
+  lab: lessonModule(() => import('../retrieval/delivery/lab')),
+  alignment: lessonModule(() => import('../safety/incentives/alignment')),
+  gaming: lessonModule(() => import('../safety/incentives/gaming')),
+  generalisation: lessonModule(
+    () => import('../safety/evidence/generalisation'),
+  ),
+  readouts: lessonModule(() => import('../safety/mechanisms/readouts')),
+  circuits: lessonModule(() => import('../safety/mechanisms/circuits')),
+  evaluations: lessonModule(() => import('../safety/evidence/evaluations')),
+  'ai-control': lessonModule(() => import('../safety/oversight/control')),
+  agents: lessonModule(() => import('../safety/oversight/agents')),
+  kinematics: lessonModule(() => import('../robotics/motion/kinematics')),
+  control: lessonModule(() => import('../robotics/motion/control')),
+  localisation: lessonModule(() => import('../robotics/motion/localisation')),
+  imitation: lessonModule(() => import('../robotics/learning/imitation')),
+  reinforcement: lessonModule(
+    () => import('../robotics/learning/reinforcement'),
+  ),
+  generation: lessonModule(() => import('../robotics/actions/generation')),
+  vla: lessonModule(() => import('../robotics/actions/vla')),
+  'world-models': lessonModule(() => import('../robotics/aisle/world-models')),
+  planning: lessonModule(() => import('../robotics/aisle/planning')),
+  'robot-evaluation': lessonModule(
+    () => import('../robotics/aisle/robot-evaluation'),
+  ),
+  sandbox: lessonModule(() => import('../robotics/aisle/sandbox')),
   inference: lessonModule(() => import('./inference')),
   batching: lessonModule(() => import('./batching')),
   paging: lessonModule(() => import('./paging')),
@@ -103,25 +151,41 @@ function Reader({ slug, lesson }: { slug: Slug; lesson: SystemLesson }) {
   const isModern = modern.some((item) => item.id === slug);
   const isCompute = compute.some((item) => item.id === slug);
   const isTraining = training.some((item) => item.id === slug);
-  const catalog = isTraining
-    ? training
-    : isCompute
-      ? compute
-      : isModern
-        ? modern
-        : systems;
-  const track = isTraining
-    ? 'training'
-    : isCompute
-      ? 'compute'
-      : isModern
-        ? 'modern'
-        : 'systems';
+  const isRobotics = robotics.some((item) => item.id === slug);
+  const isRetrieval = retrieval.some((item) => item.id === slug);
+  const isSafety = safety.some((item) => item.id === slug);
+  const catalog = isRetrieval
+    ? retrieval
+    : isSafety
+      ? safety
+      : isRobotics
+        ? robotics
+        : isTraining
+          ? training
+          : isCompute
+            ? compute
+            : isModern
+              ? modern
+              : systems;
+  const track = isRetrieval
+    ? 'retrieval'
+    : isSafety
+      ? 'safety'
+      : isRobotics
+        ? 'robotics'
+        : isTraining
+          ? 'training'
+          : isCompute
+            ? 'compute'
+            : isModern
+              ? 'modern'
+              : 'systems';
   const root = '/' + track + '/';
   const position = catalog.findIndex((item) => item.id === slug);
   const { title } = catalog[position];
   const next = catalog[position + 1];
   const chapter = chapters[index];
+  const question = predictions[slug + '/' + chapter.id];
   const code =
     slug in implementation ? implementation[slug as SystemSlug] : null;
   const experiment =
@@ -182,13 +246,19 @@ function Reader({ slug, lesson }: { slug: Slug; lesson: SystemLesson }) {
           <div className="sys-index">
             <a href={'/#' + track}>
               <ArrowLeft size={16} />
-              {isTraining
-                ? 'Training and alignment'
-                : isCompute
-                  ? 'GPU programming'
-                  : isModern
-                    ? 'Modern LLMs'
-                    : 'Inference systems'}
+              {isRetrieval
+                ? 'Search and retrieval'
+                : isSafety
+                  ? 'AI Safety & Interpretability'
+                  : isRobotics
+                    ? 'Robotics & Embodied AI'
+                    : isTraining
+                      ? 'Training and alignment'
+                      : isCompute
+                        ? 'GPU programming'
+                        : isModern
+                          ? 'Modern LLMs'
+                          : 'Inference systems'}
             </a>
             <span>
               {pad(position + 1)} / {pad(catalog.length)}　{title}
@@ -210,11 +280,17 @@ function Reader({ slug, lesson }: { slug: Slug; lesson: SystemLesson }) {
               <h2 ref={heading} tabIndex={-1}>
                 {chapter.title}
               </h2>
-              {isTraining || isCompute || typeof chapter.intro === 'string' ? (
+              {isRetrieval ||
+              isSafety ||
+              isRobotics ||
+              isTraining ||
+              isCompute ||
+              typeof chapter.intro === 'string' ? (
                 <p className="lead">{chapter.intro}</p>
               ) : (
                 chapter.intro
               )}
+              {question && <Prediction question={question} />}
               <div className="tip">
                 <MoveRight />
                 {chapter.tryThis}
@@ -250,24 +326,36 @@ function Reader({ slug, lesson }: { slug: Slug; lesson: SystemLesson }) {
                     href={
                       next
                         ? root + next.id
-                        : isTraining
-                          ? '/#training'
-                          : isCompute
-                            ? '/#compute'
-                            : isModern
-                              ? '/systems/inference'
-                              : '/systems/sandbox'
+                        : isRetrieval
+                          ? '/#retrieval'
+                          : isSafety
+                            ? '/#safety'
+                            : isRobotics
+                              ? '/#robotics'
+                              : isTraining
+                                ? '/#training'
+                                : isCompute
+                                  ? '/#compute'
+                                  : isModern
+                                    ? '/systems/inference'
+                                    : '/systems/sandbox'
                     }
                   >
                     {next
                       ? 'Next · ' + next.title
-                      : isTraining
-                        ? 'Back to training'
-                        : isCompute
-                          ? 'Back to GPU programming'
-                          : isModern
-                            ? 'Next · Inference systems'
-                            : 'Try the server sandbox'}{' '}
+                      : isRetrieval
+                        ? 'Back to search and retrieval'
+                        : isSafety
+                          ? 'Back to AI safety'
+                          : isRobotics
+                            ? 'Back to robotics'
+                            : isTraining
+                              ? 'Back to training'
+                              : isCompute
+                                ? 'Back to GPU programming'
+                                : isModern
+                                  ? 'Next · Inference systems'
+                                  : 'Try the server sandbox'}{' '}
                     <ArrowRight size={18} />
                   </a>
                 ) : (
@@ -327,6 +415,11 @@ function Reader({ slug, lesson }: { slug: Slug; lesson: SystemLesson }) {
                       →
                     </a>
                   )}
+                {slug === 'evaluation' && last && (
+                  <a className="sys-experiment" href="/safety/alignment">
+                    Explore AI safety · Set a reward for the library desk →
+                  </a>
+                )}
                 {slug === 'gpu' && last && (
                   <a className="sys-experiment" href="/compute/tuning#lab">
                     Compare tiles in the kernel lab →

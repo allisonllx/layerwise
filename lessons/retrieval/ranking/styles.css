@@ -1,0 +1,139 @@
+.sr-posts,
+.sr-lists,
+.sr-body,
+.sr-order {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.sr-posts > div,
+.sr-lists > div {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.sr-posts > div > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sr-posts b {
+  flex: 0 0 68px;
+}
+.sr-posts span,
+.sr-lists span,
+.sr-match span {
+  padding: 5px;
+  min-width: 25px;
+  text-align: center;
+  border-radius: 5px;
+  background: var(--wash);
+}
+.sr-posts span[data-pass='true'],
+.sr-lists > div:first-child span,
+.sr-match span {
+  background: var(--mint);
+  color: var(--teal);
+}
+.sr-posts span[data-picked='true'] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.sr-lists span,
+.sr-match span {
+  flex: 1;
+}
+.sr-lists b {
+  flex: 0 0 58px;
+}
+.sr-lists > div + div span,
+.systems .sys-lab .sr-body mark,
+.systems .sys-lab .sr-bm mark {
+  background: var(--sand);
+  color: var(--golden);
+}
+.sr-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.sr-table th,
+.sr-table td {
+  padding: 6px 0;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+}
+.sr-table th:first-child {
+  text-align: left;
+}
+.sr-table td:last-child,
+.sr-table th:last-child {
+  text-align: right;
+}
+.sr-table td:last-child {
+  font-weight: 650;
+}
+.sr-votes {
+  display: flex;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--wash);
+  overflow: hidden;
+}
+.sr-votes i:first-child {
+  background: var(--teal);
+}
+.sr-votes i:last-child {
+  background: var(--golden);
+}
+.sr-picker,
+.sr-match {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sr-picker {
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+.sr-picker select {
+  min-height: 36px;
+  max-width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  padding: 4px;
+}
+.sr-match span {
+  min-width: 0;
+}
+@container (max-width:380px) {
+  .sr-table {
+    font-size: 12px;
+  }
+  .sr-table:has(.sr-votes) th:last-child {
+    width: 25%;
+  }
+  .sr-table:has(.sr-votes) td:last-child {
+    white-space: nowrap;
+  }
+  .sr-posts,
+  .sr-lists,
+  .sr-body,
+  .sr-order {
+    font-size: 13px;
+  }
+  .sr-picker select {
+    font-size: 14px;
+  }
+  .sr-match span {
+    padding-inline: 1px;
+  }
+}
+
+.sr-table tr[data-inspect='true'] {
+  background: var(--pale);
+}

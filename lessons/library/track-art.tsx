@@ -323,10 +323,174 @@ function Compute() {
     </>
   );
 }
+function Robotics() {
+  return (
+    <>
+      <path d="M10 167H378" stroke="var(--wire)" strokeDasharray="4 7" />
+      <path
+        d="M223 83Q275 15 330 62"
+        fill="none"
+        strokeWidth="3"
+        strokeDasharray="5 8"
+        stroke="var(--deep)"
+      />
+      <path d="M326 44L331 63 311 61" fill="none" strokeWidth="4" />
+      <path d="M85 124L121 36 208 70" strokeWidth="33" fill="none" />
+      <path
+        d="M85 124L121 36 208 70"
+        strokeWidth="28"
+        stroke="var(--sea)"
+        fill="none"
+      />
+      <path d="M205 68V96M176 122V95H235V122" fill="none" strokeWidth="11" />
+      <path
+        d="M205 68V96M176 122V95H235V122"
+        fill="none"
+        stroke="var(--sun)"
+        strokeWidth="6"
+      />
+      {[
+        [85, 122, 25],
+        [121, 36, 25],
+        [205, 68, 18],
+      ].map(([x, y, r]) => (
+        <g key={x}>
+          <circle cx={x} cy={y} r={r} fill="var(--sun)" />
+          <circle cx={x} cy={y} r={r * 0.43} fill="var(--deep)" />
+        </g>
+      ))}
+      <rect x="29" y="133" width="112" height="27" rx="10" fill="var(--teal)" />
+      <path d="M18 164V153H151V164Z" fill="var(--deep)" />
+      <rect x="185" y="104" width="41" height="35" rx="5" fill="var(--coral)" />
+      <path d="M200 104V119L206 115 212 119V104" fill="var(--sky)" />
+      {['sea', 'sun', 'coral'].map((fill, i) => (
+        <g key={fill} transform={`translate(${283 + i * 26} ${98 - i * 8})`}>
+          <rect
+            width="24"
+            height={57 + i * 8}
+            rx="3"
+            fill={'var(--' + fill + ')'}
+          />
+          <path d="M5 12H19M5 19H19" strokeWidth="3" />
+        </g>
+      ))}
+      <path d="M274 155H370V165H274Z" fill="var(--deep)" />
+    </>
+  );
+}
+function Safety() {
+  return (
+    <>
+      <g stroke="var(--wire)" fill="none" strokeDasharray="4 5">
+        <path d="M30 43H103L174 94H269L330 38H374M30 94H330M30 145H103L174 94L237 143H281" />
+      </g>
+      {['sun', 'sea', 'coral'].map((c, i) => (
+        <g key={c} transform={`translate(12 ${25 + i * 51})`}>
+          <rect width="68" height="34" rx="6" fill={`var(--${c})`} />
+          <path d="M12 11H53M12 21H38" strokeWidth="3" />
+        </g>
+      ))}
+      <circle cx="340" cy="38" r="23" fill="var(--sea)" />
+      <circle cx="340" cy="94" r="23" fill="var(--sun)" />
+      <path
+        d="M329 38l8 8 14-16M332 86l16 16m-16 0 16-16"
+        strokeWidth="4"
+        fill="none"
+      />
+      <g transform="translate(185 79)">
+        <path d="M40 36l25 20-9 11-26-22z" fill="var(--deep)" />
+        <rect
+          x="69"
+          y="-13"
+          width="70"
+          height="26"
+          rx="9"
+          transform="rotate(41)"
+          fill="var(--coral)"
+        />
+        <circle r="69" fill="var(--deep)" />
+        <circle cx="-3" cy="-4" r="68" fill="var(--sea)" />
+        <circle cx="-3" cy="-4" r="56" fill="var(--paper)" />
+        <path
+          d="M-47-23L-1 4 31-29M-47 24L-1 4 36 22"
+          fill="none"
+          strokeWidth="3"
+        />
+        <circle cx="-1" cy="4" r="14" fill="var(--coral)" />
+        <circle cx="31" cy="-29" r="9" fill="var(--sun)" />
+        <circle cx="36" cy="22" r="9" fill="var(--sea)" />
+        <path
+          d="M-43-36Q-32-50-14-53"
+          fill="none"
+          strokeWidth="4"
+          stroke="var(--sky)"
+        />
+      </g>
+    </>
+  );
+}
+function Retrieval() {
+  return (
+    <>
+      <g transform="translate(19 26)">
+        <rect x="12" y="9" width="139" height="124" rx="9" fill="var(--deep)" />
+        <rect x="5" y="4" width="140" height="124" rx="9" fill="var(--sea)" />
+        <rect width="139" height="123" rx="9" fill="var(--sky)" />
+        <path
+          d="M15 22h105M15 42h71M15 82h80M15 102h94"
+          fill="none"
+          strokeWidth="5"
+        />
+        <rect
+          x="14"
+          y="54"
+          width="110"
+          height="15"
+          rx="4"
+          fill="var(--coral)"
+        />
+      </g>
+      <path d="M168 86H210M193 71l17 15-17 15" fill="none" strokeWidth="5" />
+      <path d="M309 114l53 49" stroke="var(--ink)" strokeWidth="26" />
+      <path d="M309 114l53 49" stroke="var(--coral)" strokeWidth="20" />
+      <circle cx="275" cy="79" r="64" fill="var(--deep)" />
+      <circle cx="275" cy="79" r="53" fill="var(--sea)" />
+      <path
+        d="M240 99l30-45 39 29-34 25z"
+        stroke="var(--deep)"
+        fill="none"
+        strokeDasharray="4 5"
+      />
+      {[
+        [240, 99],
+        [270, 54],
+        [309, 83],
+        [275, 108],
+      ].map(([x, y], i) => (
+        <circle
+          key={i}
+          cx={x}
+          cy={y}
+          r={i === 1 ? 13 : 7}
+          fill={i === 1 ? 'var(--sun)' : 'var(--sky)'}
+        />
+      ))}
+    </>
+  );
+}
+
 export default function TrackArt({
   track,
 }: {
-  track: 'models' | 'systems' | 'modern' | 'compute' | 'training';
+  track:
+    | 'retrieval'
+    | 'models'
+    | 'systems'
+    | 'modern'
+    | 'compute'
+    | 'training'
+    | 'robotics'
+    | 'safety';
 }) {
   return (
     <svg
@@ -338,7 +502,13 @@ export default function TrackArt({
       strokeLinejoin="round"
       strokeLinecap="round"
     >
-      {track === 'training' ? (
+      {track === 'retrieval' ? (
+        <Retrieval />
+      ) : track === 'safety' ? (
+        <Safety />
+      ) : track === 'robotics' ? (
+        <Robotics />
+      ) : track === 'training' ? (
         <Training />
       ) : track === 'compute' ? (
         <Compute />

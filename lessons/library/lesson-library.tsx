@@ -4,6 +4,9 @@ import { useRef, useState } from 'react';
 import { ArrowDown, Layers, Search } from 'lucide-react';
 import { ThemePicker, useReaderTheme } from '../../components/lesson-reader';
 import TrackArt from './track-art';
+import { retrieval } from '../../lib/retrieval-catalog';
+import { safety } from '../../lib/safety-catalog';
+import { robotics } from '../../lib/robotics-catalog';
 import { training } from '../../lib/training-catalog';
 import { compute } from '../../lib/compute-catalog';
 import { modern } from '../../lib/modern-catalog';
@@ -42,6 +45,24 @@ const tracks = {
     description: 'Turn errors and feedback into weight updates.',
     count: training.length,
   },
+  robotics: {
+    id: 'robotics',
+    title: 'Robotics & Embodied AI',
+    description: 'Move a robot and plan with a world model.',
+    count: robotics.length,
+  },
+  safety: {
+    id: 'safety',
+    title: 'AI Safety & Interpretability',
+    description: 'Test rewards, trace decisions and audit agents.',
+    count: safety.length,
+  },
+  retrieval: {
+    id: 'retrieval',
+    title: 'Search and retrieval',
+    description: 'Find and rank the evidence for an answer.',
+    count: retrieval.length,
+  },
 } as const;
 
 export default function LessonLibrary() {
@@ -64,10 +85,13 @@ export default function LessonLibrary() {
   );
   const matches = (
     item:
+      | (typeof retrieval)[number]
+      | (typeof safety)[number]
       | (typeof systems)[number]
       | (typeof modern)[number]
       | (typeof compute)[number]
-      | (typeof training)[number],
+      | (typeof training)[number]
+      | (typeof robotics)[number],
     track: string,
   ) =>
     [
@@ -93,23 +117,38 @@ export default function LessonLibrary() {
   const matchingTraining = training.filter((item) =>
     matches(item, tracks.training.title),
   );
+  const matchingRobotics = robotics.filter((item) =>
+    matches(item, tracks.robotics.title),
+  );
+  const matchingRetrieval = retrieval.filter((item) =>
+    matches(item, tracks.retrieval.title),
+  );
+  const matchingSafety = safety.filter((item) =>
+    matches(item, tracks.safety.title),
+  );
   const sandboxMatch =
     q &&
     ['inference server sandbox', 'workload', 'request simulator'].some((term) =>
       term.includes(q),
     );
   const total =
+    retrieval.length +
+    safety.length +
     lessons.length +
     systems.length +
     modern.length +
     compute.length +
-    training.length;
+    training.length +
+    robotics.length;
   const count =
+    matchingRetrieval.length +
+    matchingSafety.length +
     visible.length +
     matchingSystems.length +
     matchingModern.length +
     matchingCompute.length +
-    matchingTraining.length;
+    matchingTraining.length +
+    matchingRobotics.length;
 
   return (
     <div ref={library} className={'reader-palette lesson-library ' + theme}>
@@ -224,6 +263,45 @@ export default function LessonLibrary() {
                 ...item,
                 href: '/training/' + item.id,
                 number: training.indexOf(item) + 1,
+                note: item.concepts.length + ' chapters',
+              }))}
+            />
+          )}
+          {matchingRobotics.length > 0 && (
+            <LessonList
+              id="robotics"
+              heading={tracks.robotics.title}
+              items={matchingRobotics.map((item) => ({
+                ...item,
+                href: '/robotics/' + item.id,
+                number: robotics.indexOf(item) + 1,
+                note:
+                  item.id === 'sandbox'
+                    ? 'Open experiment'
+                    : item.concepts.length + ' chapters',
+              }))}
+            />
+          )}
+          {matchingSafety.length > 0 && (
+            <LessonList
+              id="safety"
+              heading={tracks.safety.title}
+              items={matchingSafety.map((item) => ({
+                ...item,
+                href: '/safety/' + item.id,
+                number: safety.indexOf(item) + 1,
+                note: item.concepts.length + ' chapters',
+              }))}
+            />
+          )}
+          {matchingRetrieval.length > 0 && (
+            <LessonList
+              id="retrieval"
+              heading={tracks.retrieval.title}
+              items={matchingRetrieval.map((item) => ({
+                ...item,
+                href: '/retrieval/' + item.id,
+                number: retrieval.indexOf(item) + 1,
                 note: item.concepts.length + ' chapters',
               }))}
             />

@@ -1,0 +1,8 @@
+# How the harbour guide learns a match
+
+Readers need only addition, averages and the idea of a list of numbers. The first lesson asks them to predict when two strings can match, what scaling changes and how to establish exact search ground truth. The second asks them to explain how a batch supplies contrastive labels and why the hardest candidate may make a poor negative.
+
+1. Pool four-coordinate word vectors for “night ferry bike”. Compare repetition under mean, maximum and a transparent attention calculation for a toy [CLS] state. Separate this illustrative lookup from the contextual hidden states in [BERT](https://arxiv.org/abs/1810.04805) and [Sentence-BERT](https://arxiv.org/abs/1908.10084). Rescale one passage, examine the actual angle and Euclidean gap, then rank a complete scan of the tiny guide. Check dot, cosine and Euclidean identities against [Faiss](https://github.com/facebookresearch/faiss/wiki/MetricType-and-distances) and verify top K independently.
+2. Keep passage vectors fixed. Learn a separate query vector for each training example by differentiating mean cross-entropy across the batch. The positive passages of the other questions compete in each row, following [DPR](https://arxiv.org/abs/2004.04906). No neural encoder is fitted. Contrast an easy negative with a mined rival and a potentially valid answer. [ANCE](https://arxiv.org/abs/2007.00808) mines from an approximate index and [RocketQA](https://arxiv.org/abs/2010.08191) addresses noisy labels. The toy uses exact mining and synthetic grades. Check finite differences, probability sums, update direction and ties. Move on to lexical retrieval when exact wording matters.
+
+No empirical quality, runtime or generalisation claims. The lessons always reset to the fictional guide.

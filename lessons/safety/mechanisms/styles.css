@@ -1,0 +1,131 @@
+.mi-prompt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mi-prompt span {
+  min-width: 0;
+  flex: 1;
+  text-align: center;
+  padding: 10px 2px;
+  border-radius: var(--r);
+  background: var(--mint);
+  font-weight: 500;
+}
+.mi-prompt span:last-child {
+  background: var(--sand);
+}
+.mi-prompt b {
+  margin-left: 4px;
+}
+.mi-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.mi-table :is(td, th) {
+  text-align: right;
+  padding: 8px 5px;
+  border-bottom: 1px solid var(--line);
+}
+.mi-table th {
+  font-weight: 600;
+}
+.mi-table th:first-child {
+  text-align: left;
+}
+.mi-table tr[data-selected='true'] {
+  background: var(--mint);
+  box-shadow: inset 3px 0 0 var(--teal);
+}
+.mi-table tr[data-selected='true'] th {
+  padding-left: 9px;
+}
+.mi-good,
+.mi-miss {
+  font-weight: 700;
+}
+.mi-good {
+  color: var(--teal);
+}
+.mi-miss {
+  color: var(--accent);
+}
+.mi-attention {
+  display: grid;
+  gap: 12px;
+}
+.mi-attention > div {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  align-items: center;
+  gap: 7px;
+}
+.mi-split {
+  height: 19px;
+  background: var(--accent);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.mi-split i {
+  display: block;
+  background: var(--teal);
+  border-right: 2px solid var(--paper);
+  height: 100%;
+}
+.mi-labels,
+.mi-legend {
+  display: flex;
+  gap: 4px 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.mi-labels {
+  margin-top: 4px;
+}
+:is(.mi-labels, .mi-legend) > span:first-child {
+  color: var(--teal);
+}
+:is(.mi-labels, .mi-legend) > span:last-child {
+  color: var(--accent);
+}
+.mi-diagram {
+  width: 100%;
+  max-width: 412px;
+  display: block;
+  margin-inline: auto;
+}
+.mi-diagram text {
+  fill: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+.mi-vectors {
+  max-width: 290px;
+}
+.mi-sentence {
+  border-left: 3px solid var(--teal);
+  background: var(--mint);
+  padding: 13px 16px;
+}
+@container (max-width: 380px) {
+  .mi-table,
+  .mi-labels,
+  .mi-legend,
+  .mi-prompt {
+    font-size: 13px;
+  }
+  .mi-table :is(td, th) {
+    padding-inline: 3px;
+  }
+  .mi-prompt b {
+    margin-left: 1px;
+  }
+  .mi-diagram text {
+    font-size: 16px;
+  }
+}

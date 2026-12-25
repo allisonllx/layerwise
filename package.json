@@ -9,7 +9,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --experimental-strip-types --test lessons/training/*/test.mjs lessons/compute/*/test.mjs lessons/modern/test.mjs lessons/modern/flow.test.mjs lessons/systems/*/test.mjs scripts/check-clip.mjs scripts/check-cnn.mjs scripts/check-diffusion.mjs scripts/check-mamba-motion.mjs scripts/check-mamba-recall.mjs scripts/check-mamba.mjs scripts/check-transitions.mjs",
+    "test": "node --experimental-strip-types --test lessons/retrieval/*/test.mjs lessons/safety/*/test.mjs lessons/robotics/*/test.mjs lessons/training/*/test.mjs lessons/compute/*/test.mjs lessons/modern/test.mjs lessons/modern/flow.test.mjs lessons/systems/*/test.mjs scripts/check-clip.mjs scripts/check-cnn.mjs scripts/check-diffusion.mjs scripts/check-mamba-motion.mjs scripts/check-mamba-recall.mjs scripts/check-mamba.mjs scripts/check-transitions.mjs",
     "lint": "oxlint",
     "format": "oxfmt"
   },

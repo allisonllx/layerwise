@@ -4,6 +4,25 @@ import type { ReactNode } from 'react';
 
 // Compact visual index. Each sketch represents a lesson in the index.
 const sketches: Record<string, string[]> = {
+  alignment: ['m..m..m..', '.m..m..m.', '..m..m..m', 'ggggggggg'],
+  gaming: ['m.......g', '..m...g..', '....p....', '..g...m..'],
+  generalisation: ['mmm..ggg.', 'm.m..g.g.', 'mmm..ggg.', '....p....'],
+  readouts: ['mggp..m..', 'mgpp.g.g.', 'mpgp..p..'],
+  circuits: ['m...g...p', '.m.g.g.p.', '..g...g..', '.p.....m.'],
+  evaluations: ['mmmm.ggg.', 'mmmm.ggg.', 'ggg..pppp', 'ggg..pppp'],
+  'ai-control': ['gggg..p..', 'mmmm..p.m', 'ggmm..p.g', 'gggg..p..'],
+  agents: ['..mmmmm..', '.g.....m.', '.g.....p.', '..ggppp..'],
+  kinematics: ['....g....', '..gg.mm..', '.m.....p.', '.m.......', 'mmm......'],
+  control: ['..mg.....', '.m..gg.pp', 'm.....p..'],
+  localisation: ['......p..', 'm.g..g.m.', '..mmmg...', '...gg....'],
+  imitation: ['.ggggggg.', 'm.......m', '.ppppppp.'],
+  reinforcement: ['...gg..p.', 'mm......g', '..mmm..p.'],
+  generation: ['..mmm.g..', '.m...g..g', 'm...p...m', '.m.....m.', '..mmmmm..'],
+  vla: ['mmm..g...', '....g.mm.', 'ppp..g...'],
+  'world-models': ['mmm.g.ppp', 'm.m...p.p', 'mmm.g.ppp'],
+  planning: ['..gggg..p', '.g....gg.', 'm...pp...', '.m....mm.', '..mmmm...'],
+  'robot-evaluation': ['ggggggg..', 'mmmmm....', 'ppp......'],
+  sandbox: ['mm..ggg..', '....g....', 'ppp.g...m', '..pp....m', '....mmmmm'],
   layout: ['mmmgggppp', '.........', 'mgp.mgp..', 'mgp......'],
   execution: ['mgpmgpmgp', '.m..g..p.', 'mmmgggppp'],
   gemm: ['ppp..mgg.', 'mmm..mgg.', 'ppp..mgg.'],
@@ -21,6 +40,15 @@ const sketches: Record<string, string[]> = {
   policy: ['..mmmm...', '.g....p..', '..ggpp...'],
   relative: ['..m...m..', 'g.m.g.m.g', '..m...m..'],
   evaluation: ['mmmg.....', 'mmggg....', 'mgggggg..'],
+  vectors: ['.m....p..', '..m...g..', '...m..m..', '....m....'],
+  contrastive: ['mggg.....', 'gmgg.....', 'ggmg.....', 'gggm.....'],
+  lexical: ['m..ggg...', 'm..pppppp', 'm..gg....'],
+  graph: ['.g...g...', '..m....p.', 'm..mm...m', '.g...g...'],
+  partitions: ['mm...gg.g', 'm.m...gg.', '..ppp....', '...p.....'],
+  ranking: ['mmgg...g.', 'ggmm..m..', 'ppgg...p.'],
+  evidence: ['mmgggg...', '..ggggppp', '...mmm...'],
+  measures: ['..m......', '..m..p...', '..m..p..g'],
+  lab: ['mgg...ppp', '..mg..pp.', '...gggp..'],
   transformer: [
     'm........',
     'gm.......',
@@ -96,7 +124,15 @@ export default function LessonList({
   heading,
   items,
 }: {
-  id: 'systems' | 'models' | 'modern' | 'compute' | 'training';
+  id:
+    | 'retrieval'
+    | 'systems'
+    | 'models'
+    | 'modern'
+    | 'compute'
+    | 'training'
+    | 'robotics'
+    | 'safety';
   heading: string;
   items: Entry[];
 }) {
@@ -104,19 +140,45 @@ export default function LessonList({
     <section id={id} className="library-list" aria-labelledby={id + '-heading'}>
       <span className="library-kicker">
         Track{' '}
-        {id === 'training'
-          ? '05'
-          : id === 'compute'
-            ? '04'
-            : id === 'systems'
-              ? '03'
-              : id === 'modern'
-                ? '02'
-                : '01'}
+        {id === 'retrieval'
+          ? '08'
+          : id === 'safety'
+            ? '07'
+            : id === 'robotics'
+              ? '06'
+              : id === 'training'
+                ? '05'
+                : id === 'compute'
+                  ? '04'
+                  : id === 'systems'
+                    ? '03'
+                    : id === 'modern'
+                      ? '02'
+                      : '01'}
       </span>
       <h3 id={id + '-heading'}>{heading}</h3>
       <p>
-        {id === 'training' ? (
+        {id === 'retrieval' ? (
+          <>
+            Search a fictional harbour guide. Follow a question from its first
+            word to the evidence for an answer. The vectors and relevance
+            judgements are illustrative.{' '}
+            <a href="/retrieval/lab#trace">Open the retrieval lab</a>
+          </>
+        ) : id === 'safety' ? (
+          <>
+            Follow a book request from the reward an assistant earns to the
+            checks on its final action. Review{' '}
+            <a href="/training/evaluation#audit">held-out tests</a> or the{' '}
+            <a href="/transformer#residual">residual stream</a> as you go.
+          </>
+        ) : id === 'robotics' ? (
+          <>
+            Help a library robot return a book. Start at the gripper, steer past
+            a trolley and test the delivery in a new aisle.{' '}
+            <a href="/robotics/sandbox">Try the embodied AI sandbox</a>
+          </>
+        ) : id === 'training' ? (
           <>
             Follow an error from a token prediction to a weight update. Then use
             examples, preferences and rewards to steer the same choice.{' '}

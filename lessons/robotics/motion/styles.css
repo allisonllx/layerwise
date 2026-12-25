@@ -1,0 +1,49 @@
+.motion-plot {
+  display: block;
+  width: 100%;
+  max-height: 265px;
+  fill: var(--ink);
+  font:
+    550 15px/1 dm-sans,
+    sans-serif;
+}
+.motion-plot.motion-arm {
+  max-height: 325px;
+}
+.motion-arm[data-movable='true'] {
+  cursor: crosshair;
+}
+.motion-key {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 12px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--teal);
+}
+.motion-key > span + span {
+  color: var(--accent);
+}
+@container (max-width: 360px) {
+  .motion-plot {
+    font-size: 17px;
+  }
+}
+
+.motion-push {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+.motion-push span {
+  flex: 1;
+  padding: 5px;
+  border-radius: 4px;
+  background: var(--mint);
+  color: var(--ink);
+}
+.motion-push span[data-direction='back'] {
+  background: var(--pale);
+}
