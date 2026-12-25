@@ -34,9 +34,21 @@ export function expectation(z: number, b: number) {
     variance: p * (a - grad) ** 2 + (1 - p) * (c - grad) ** 2,
   };
 }
+// D_KL(first || second) for the same two outcomes, in natural-log units.
+// Finite logits in the lesson keep each outcome possible.
+export function splitKL(first: number, second: number) {
+  if (!(first > 0 && first < 1 && second > 0 && second < 1))
+    throw new RangeError('Both probabilities must be inside (0, 1)');
+  const rows = [first, 1 - first].map((weight, i) => {
+    const other = i === 0 ? second : 1 - second;
+    const logRatio = Math.log(weight / other);
+    return { weight, other, logRatio, term: weight * logRatio };
+  });
+  return { rows, total: rows[0].term + rows[1].term };
+}
 export function regularized(z: number, q: number, beta: number) {
   const p = sigmoid(z),
-    kl = p * Math.log(p / q) + (1 - p) * Math.log((1 - p) / (1 - q));
+    kl = splitKL(p, q).total;
   const rewardGrad = -p * (1 - p),
     penaltyGrad = beta * p * (1 - p) * (z - logit(q));
   return {

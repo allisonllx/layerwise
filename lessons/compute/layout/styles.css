@@ -93,3 +93,19 @@
   overflow-wrap: anywhere;
   border-left: 2px solid var(--teal);
 }
+.cl-route {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.cl-route > span:first-child {
+  width: 100%;
+  color: var(--muted);
+}
+.cl-route > b {
+  background: var(--pale);
+  padding: 3px 8px;
+  border-radius: 6px;
+}

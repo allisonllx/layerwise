@@ -6,6 +6,10 @@ import {
   sinusoid,
   dot,
   relative,
+  biasedRow,
+  encodeKV,
+  keyProjection,
+  earliestRoute,
   bands,
   retained,
   kv,
@@ -218,4 +222,97 @@ test('positive 2×2 scaling preserves both sums and repeated mixing preserves th
     close(y[0] + y[1], 3);
     assert.ok(y.every((v) => v >= 1 && v <= 2));
   }
+});
+
+test('a recency cost changes the gap odds and the normalizer of every share', () => {
+  const row = biasedRow([2, 0, 0, 1, 0], 0.4);
+  vector(row.scores, [0.4, -1.2, -0.8, 0.6, 0]);
+  close(row.mass[4], 1);
+  close(
+    row.weights[4],
+    1 / (1 + Math.exp(0.4) + Math.exp(-1.2) + Math.exp(-0.8) + Math.exp(0.6)),
+  );
+  close(row.weights[0] / row.weights[3], Math.exp(-0.2));
+  for (let i = 0; i <= 10; i++) {
+    const p = i / 10;
+    const { weights, scores } = biasedRow([2, 0, 0, 1, 0], p);
+    close(scores[4], 0);
+    close(
+      weights.reduce((a, b) => a + b),
+      1,
+    );
+    close(weights[0] / weights[3], Math.exp(1 - 3 * p));
+  }
+});
+test('four speed schedules honour the displayed training span, blend and prefix boundary', () => {
+  for (let s = 1; s <= 8; s++) {
+    for (let pair = 0; pair < 4; pair++) {
+      const r = bands(pair, s);
+      const base = 10 ** -pair;
+      close(r.cycles, (4096 * base) / (2 * Math.PI));
+      close(r.pi * s, base);
+      close(r.ntk, (10000 * s ** (4 / 3)) ** (-pair / 4));
+      const share =
+        pair === 3
+          ? 0
+          : pair === 2
+            ? ((4096 * 0.01) / (2 * Math.PI) - 1) / 31
+            : 1;
+      close(r.fast, share);
+      close(r.yarn, share * base + ((1 - share) * base) / s);
+    }
+  }
+  close(retained(4, 3, 4) - retained(3, 3, 4), -5 / 3);
+  close(retained(1, 3, 0) - retained(0, 3, 0), 1 / 3);
+});
+test('the MLA bottleneck loses distinctions but moving a projection preserves the score', () => {
+  assert.deepEqual(encodeKV([1, 1, 1]), encodeKV([2, 0, 1]));
+  for (let a = -2; a <= 2; a++)
+    for (let b = -2; b <= 2; b++) {
+      const c = a + b;
+      assert.deepEqual(encodeKV([a, b, 1]), {
+        c: [c, 1],
+        key: [c + 2, -1, c],
+        value: [c, c - 1, 2],
+      });
+    }
+  for (let x = -3; x <= 3; x++)
+    for (let y = -3; y <= 3; y++) {
+      const r = latentScores([1, y, 2], keyProjection, [x, 1]);
+      vector(r.absorbed, [3, 2 - y]);
+      close(r.expanded, 3 * x + 2 - y);
+      close(r.compressed, r.expanded);
+    }
+  for (let n = 1; n <= 16; n++) {
+    const equal = kv(8, 2, 1024 * n, 128, 32, 448, 64);
+    assert.equal(equal.grouped, equal.mla);
+    assert.equal(equal.grouped, 32 * n * 2 ** 20);
+  }
+});
+test('the displayed path starts at the earliest possible input and crosses one allowed edge per layer', () => {
+  assert.deepEqual(earliestRoute(12, [4, 4, 4]), [2, 5, 8, 11]);
+  assert.equal(reach(12, [4, 4, 4]).edges, 126);
+  assert.equal(reach(12, [4, 4, 12]).edges, 162);
+  for (let w = 1; w <= 6; w++)
+    for (let count = 1; count <= 6; count++)
+      for (const mode of ['local', 'hybrid', 'full']) {
+        const ws = Array.from({ length: count }, (_, i) =>
+          mode === 'full' || (mode === 'hybrid' && i % 3 === 2) ? 12 : w,
+        );
+        const { history, edges } = reach(12, ws);
+        const path = earliestRoute(12, ws);
+        assert.equal(path[0], history[count].indexOf(true));
+        assert.equal(path[count], 11);
+        assert.equal(
+          history[count].filter(Boolean).length,
+          Math.min(12, 1 + ws.reduce((n, v) => n + v - 1, 0)),
+        );
+        ws.forEach((v, i) =>
+          assert.ok(path[i + 1] - path[i] >= 0 && path[i + 1] - path[i] < v),
+        );
+        assert.equal(
+          edges,
+          ws.reduce((n, v) => n + 12 * v - (v * (v - 1)) / 2, 0),
+        );
+      }
 });

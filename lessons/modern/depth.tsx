@@ -1,46 +1,103 @@
-import { useState } from 'react';
-import { Lab, Range, Choice, Bars, Result, lesson, vec, fmt } from './ui';
-import { depth, add, balance, streams, sum } from './model';
-function Paths({ count }: { count: number }) {
+import { Equation } from '../../components/equation';
+import './flow.css';
+import { useState, Fragment } from 'react';
+import {
+  Lab,
+  Range,
+  Choice,
+  Bars,
+  Playback,
+  Result,
+  lesson,
+  vec,
+  fmt,
+} from './ui';
+import { depth, add, balance, streams, sum, norm, times } from './model';
+
+function sources(x: number, signal = 1) {
+  return [
+    [1, 0],
+    [0, signal],
+    [x, 0],
+    [-1, 0],
+    [0, -signal],
+    [1, 1],
+  ];
+}
+function Accumulate() {
+  const [n, set] = useState(5);
+  const withClue = sources(3);
+  const without = sources(3, 0);
+  const left = withClue.slice(0, n + 1).reduce(add);
+  const right = without.slice(0, n + 1).reduce(add);
   return (
-    <div className="ml-sources" aria-label="Sources grouped for the depth read">
-      {Array.from({ length: 6 }, (_, i) => {
-        const group = i === 0 ? 0 : Math.ceil(i / count);
-        return (
-          <span
-            key={i}
-            style={{
-              background: group % 2 ? 'var(--mint)' : 'var(--pale)',
-              borderRadius: '5px',
-            }}
-          >
-            {i === 0 ? 'E' : 'Δ' + i}
-            <small>{i === 0 ? 'Input' : 'Block ' + group}</small>
-          </span>
-        );
-      })}
-    </div>
+    <Lab>
+      <strong>Two histories for the same token</strong>
+      <Playback frame={n} max={5} onChange={set} />
+      <table
+        className="flow-table"
+        aria-label="Running sums, with or without a cancelling pair"
+      >
+        <thead>
+          <tr>
+            <th>Stage</th>
+            <th>With clue</th>
+            <th>Sum</th>
+            <th>No clue</th>
+            <th>Sum</th>
+          </tr>
+        </thead>
+        <tbody>
+          {withClue.map((a, i) => (
+            <tr key={i} data-mark={i === n}>
+              <th>{i ? 'Δ' + i : 'Start'}</th>
+              {[withClue, without].map((history, j) => (
+                <Fragment key={j}>
+                  <td>{vec(history[i])}</td>
+                  <td>
+                    <b>
+                      {i <= n ? vec(history.slice(0, i + 1).reduce(add)) : '–'}
+                    </b>
+                  </td>
+                </Fragment>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <Result>
+        The next branch receives <strong>{vec(left)}</strong> or{' '}
+        <strong>{vec(right)}</strong>.{' '}
+        {n === 0
+          ? 'Both histories start at the token embedding.'
+          : n < 4
+            ? 'Only the first sum still contains the clue in coordinate two.'
+            : 'The fourth update cancelled the clue. The next branch sees the same sum in both cases.'}
+      </Result>
+      <p className="sys-caption">
+        Start at the embedding E. Each Δ is the output of one attention or
+        feed-forward branch. The highlighted row shows the current step.
+      </p>
+    </Lab>
   );
 }
 function Residual({ blocks = false }: { blocks?: boolean }) {
   const [size, set] = useState(2),
     [q, turn] = useState(2),
     [scale, grow] = useState(3);
-  const rows = [
-    [1, 0],
-    [0, 1],
-    [scale, 0],
-    [-1, 0],
-    [0, -1],
-    [1, 1],
-  ];
-  const r = depth(rows, [q, 1], blocks ? size : 1);
+  const rows = sources(scale),
+    width = blocks ? size : 1;
+  const r = depth(rows, [q, 1], width);
+  const second = width === 1 ? 2 : 1;
+  const key = norm(r.groups[second]);
+  const source = (i: number) => {
+    if (!i) return 'E';
+    const first = (i - 1) * width + 1,
+      last = Math.min(5, i * width);
+    return first === last ? 'Δ' + first : 'Δ' + first + '–' + last;
+  };
   return (
     <Lab>
-      <p className="sys-caption">
-        Embedding {vec(rows[0])} · five updates{' '}
-        {rows.slice(1).map(vec).join(' ')}
-      </p>
       <div className="ml-pair">
         <Range
           label="Depth query x"
@@ -59,30 +116,87 @@ function Residual({ blocks = false }: { blocks?: boolean }) {
         />
       </div>
       {blocks && (
-        <Range
-          label="Updates per block"
-          min={1}
-          max={4}
-          value={size}
-          onChange={set}
-        />
+        <>
+          <Range
+            label="Updates per block"
+            min={1}
+            max={4}
+            value={size}
+            onChange={set}
+          />
+          <div className="flow-grid">
+            {rows.map((row, i) => (
+              <span
+                key={i}
+                style={{ flex: '1 0 40px' }}
+                data-used={i > 0 && Math.ceil(i / size) % 2 === 1}
+                data-live={i > 0 && Math.ceil(i / size) % 2 === 0}
+              >
+                {i ? 'Δ' + i : 'E'}
+                <br />
+                {vec(row)}
+              </span>
+            ))}
+          </div>
+        </>
       )}
-      {blocks && <Paths count={size} />}
-      <Bars
-        names={r.groups.map((row, i) => (i === 0 ? 'E ' : i + ' ') + vec(row))}
-        values={r.weights}
-        limit={1}
-        percent
-      />
+      <p className="sys-caption">
+        The query is [{q}, 1]. For each score, apply RMSNorm to the source and
+        take its dot product with the query. Softmax converts those scores into
+        shares.
+      </p>
+      <table
+        className="flow-table"
+        aria-label="Depth attention over earlier outputs"
+      >
+        <thead>
+          <tr>
+            <th>Source</th>
+            <th>Value</th>
+            <th>Score</th>
+            <th>Share</th>
+            <th style={{ width: '28%' }}>Share × value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {r.groups.map((row, i) => (
+            <tr key={i}>
+              <th>{source(i)}</th>
+              <td>{vec(row)}</td>
+              <td>{fmt(r.scores[i])}</td>
+              <td className="flow-share">
+                <i style={{ width: r.weights[i] * 100 + '%' }} />
+                {(100 * r.weights[i]).toFixed(1)}%
+              </td>
+              <td>{vec(times(row, r.weights[i]))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <Result>
-        Ordinary sum {vec(rows.reduce(add))}
-        <br />
-        {blocks ? 'Block' : 'Full'} AttnRes <strong>{vec(r.out)}</strong> from{' '}
-        {r.groups.length} sources.
-        {blocks && size > 1 && (
-          <> Full uses the same query to get {vec(depth(rows, [q, 1]).out)}.</>
+        Add the last column → <strong>{vec(r.out)}</strong> for the next layer.{' '}
+        {blocks ? (
+          <>
+            Reading all six separately gives {vec(depth(rows, [q, 1]).out)}.
+            This grouping uses {r.groups.length} sources.
+          </>
+        ) : (
+          <>Ordinary addition sends {vec(rows.reduce(add))}.</>
         )}
       </Result>
+      <details className="sys-investigate">
+        <summary>Follow {source(second)} from value to contribution</summary>
+        <p>
+          RMSNorm maps {vec(r.groups[second])} to {vec(key)}. Multiply its
+          coordinates by the query and add.
+        </p>
+        <Equation>{String.raw`${q}\cdot ${fmt(key[0])}+1\cdot ${fmt(key[1])}\approx ${fmt(r.scores[second])}`}</Equation>
+        <p>
+          Exponentiate this score and divide by the sum of all exponentials. Use
+          that fraction of the original vector.
+        </p>
+        <Equation>{String.raw`\frac{e^{${fmt(r.scores[second])}}}{${fmt(sum(r.scores.map((x) => Math.exp(x))))}}\cdot ${vec(r.groups[second])}\approx ${vec(times(r.groups[second], r.weights[second]))}`}</Equation>
+      </details>
     </Lab>
   );
 }
@@ -105,7 +219,7 @@ function Streams() {
         onChange={choose}
       />
       <Range
-        label="First raw entry"
+        label="Contribution of A to A · raw"
         value={gain}
         min={0.25}
         max={2}
@@ -113,7 +227,8 @@ function Streams() {
         onChange={set}
       />
       <p>
-        Rows {vec(m[0])} and {vec(m[1])}
+        New A = {fmt(m[0][0])} × A + {fmt(m[0][1])} × B<br />
+        New B = {fmt(m[1][0])} × A + {fmt(m[1][1])} × B
         <br />
         Row sums {vec(m.map(sum))} · column sums {vec(add(m[0], m[1]))}
       </p>
@@ -179,7 +294,8 @@ function Streams() {
       </svg>
       <p className="sys-caption">
         One mix, left to right. Thicker lines carry larger coefficients. The
-        bars below repeat that mix {steps} times.
+        bars compare the start with the result after {steps}{' '}
+        {steps === 1 ? 'mix' : 'mixes'}.
       </p>
       <Bars
         names={['Start A', 'Start B', 'After A', 'After B']}
@@ -197,6 +313,32 @@ function Streams() {
 export default lesson(
   [
     {
+      id: 'sum',
+      label: 'Residual addition',
+      title: (
+        <>
+          Where did the <em>clue go?</em>
+        </>
+      ),
+      intro:
+        'An attention branch or an expert sends an update back to the residual stream. Imagine one update writes a clue as +1 in the second coordinate. A later update subtracts one. Can the next layer tell this history from one in which neither happened?',
+      tryThis:
+        'Reset and step through the updates. At which point do the running sums become indistinguishable?',
+      Lab: Accumulate,
+      caption:
+        'Both paths use invented two-number vectors. Add the coordinates separately, so [1, 0] plus [0, 1] gives [1, 1]. Each branch receives the preceding sum.',
+      takeaway:
+        'A running sum is cheap to pass along. Once two histories have the same sum, the next layer needs some other source of information to distinguish them.',
+      explain: 'Do real networks lose every cancelled signal?',
+      deeper: (
+        <p>
+          The sum alone cannot identify its terms. Earlier layers could have
+          copied the clue elsewhere before cancellation. Here we keep all other
+          updates fixed to isolate what the connection itself carries.
+        </p>
+      ),
+    },
+    {
       id: 'residual',
       label: 'Attention Residuals',
       title: (
@@ -205,22 +347,26 @@ export default lesson(
         </>
       ),
       intro:
-        'Whether a block uses one network or several experts, its update usually joins a running sum. Suppose a late layer wants to revisit a faint early signal. Attention Residuals (AttnRes) lets it score earlier outputs at the same token position.',
+        'Keep the first history, but let the next layer read the individual updates. Attention Residuals (AttnRes) gives this layer a learned query. It can now favour the positive clue over the update that erased it. The query looks back through layers at one token.',
       tryThis:
-        'Increase update 2 from 3 to 6. Why does the result change while its weight barely moves? Set the query to −3 and try again.',
+        'Compare the shares of Δ1 and Δ4. Turn the query’s first coordinate negative. Which source takes the lead? Then double update 2 and compare its score with its contribution.',
       Lab: Residual,
       caption:
-        'E is the input embedding. Each bar is the softmax weight of one source. The updates stay fixed so we can isolate the read.',
+        'E is the embedding. Δ1 to Δ5 are successive branch outputs. The query slider changes how the next layer reads them. The other slider edits just one output.',
       takeaway:
         'The query scores directions using normalised keys. The values retain their original scale. A source can matter through either its weight or its magnitude.',
       explain: 'Which dimension gets attention?',
       deeper: (
         <p>
-          For one token the learned query [x, 1] scores each earlier output hᵢ
-          with qᵀ RMSNorm(hᵢ). Softmax runs over depth. The weighted sum uses
-          raw hᵢ. Ordinary residual addition gives coefficient one to every
-          fixed update. A network trained with different connections would also
-          learn different updates.
+          For one token, use one query q for this receiving layer. For each
+          source h, RMSNorm rescales it for scoring. This keeps a very large
+          vector from winning simply by size.
+          <Equation>{String.raw`s_i=q^\top\operatorname{RMSNorm}(h_i)`}</Equation>
+          <Equation>{String.raw`y=\sum_i\frac{e^{s_i}}{\sum_j e^{s_j}} h_i`}</Equation>
+          Softmax competes over depth. The values remain at full scale. Here the
+          rescaling uses unit gains and the same small stabiliser as in the
+          decoder lesson. In a trained model each layer could learn different
+          queries and updates.
         </p>
       ),
     },
@@ -233,19 +379,20 @@ export default lesson(
         </>
       ),
       intro:
-        'Reading every earlier update at every layer creates a growing list of sources. Block AttnRes adds nearby updates first. A layer can then attend to completed blocks and the current partial sum.',
+        'Reading every earlier update at every layer creates a growing list of sources. Block AttnRes adds nearby updates first. A layer can score completed blocks and the current partial sum with the same rule.',
       tryThis:
-        'Set the block size to one. Then group three updates. Lower update 2 until it cancels update 3. Can the query recover either separately?',
+        'Set the block size to one. Then group three updates. Lower update 2 to 1. Its first coordinate now cancels update 3’s. Can the query recover either separately?',
       Lab: () => <Residual blocks />,
       caption:
-        'The embedding stays separate. Consecutive updates form blocks. The last group includes whatever has accumulated so far.',
+        'E stays separate. Alternating shades mark consecutive groups. Δ1–3 means the sum of updates 1 through 3. The final group may be incomplete.',
       takeaway:
         'Grouping reduces the number of vectors to read, but a query can no longer separate contributions inside one sum.',
       explain: 'How does the cost grow?',
       deeper: (
         <p>
           At depth L the full read uses L prior sources plus the embedding in
-          this counting convention. Grouping B updates gives ⌈L/B⌉ groups plus
+          this counting convention. Using B updates per block gives{' '}
+          <Equation inline>{String.raw`\lceil L/B\rceil`}</Equation> groups plus
           the embedding. Summed over depth, full scoring grows quadratically. A
           fixed block size reduces its coefficient. Training and inference also
           need to move and retain those representations.
@@ -261,14 +408,14 @@ export default lesson(
         </>
       ),
       intro:
-        'Could we keep several paths open without saving a list of updates? Hyper-Connections mix parallel residual streams before each layer reads and updates them. Isolate the mixer here. The constrained version makes each row and each column of weights sum to one.',
+        'Could we keep several paths open without saving a list of updates? Hyper-Connections mix parallel residual streams before each layer reads and updates them. Isolate the mixer here. Each row tells one output how much of A and B to use. Each column tracks where one input goes.',
       tryThis:
         'Repeat six times. Switch to Constrained without changing the raw entry. Watch what happens to the mean and to the gap between streams.',
       Lab: Streams,
       caption:
         'Two scalar streams. The same positive mixer repeats at every step with branch updates switched off. All calculations use unrounded entries.',
       takeaway:
-        'A doubly stochastic mixer preserves the mean across streams. It can still wash out differences. The guarantee covers the residual mixer alone.',
+        'The constrained mixer makes every row and column sum to one. That preserves the mean, though differences can shrink. The guarantee applies to the mixer alone.',
       explain: 'What does manifold-constrained mean?',
       deeper: (
         <p>
@@ -276,8 +423,13 @@ export default lesson(
           every row and column summing to one. Rows make convex combinations and
           column sums preserve the total. Sinkhorn normalisation alternates row
           and column scaling. For positive rows [a,b], [c,d], the exact
-          two-stream limit has diagonal √(ad)/(√(ad)+√(bc)) and off-diagonal one
-          minus that. Real mixers can vary with the token and layer.
+          two-stream limit has the same diagonal entry t on both rows. The other
+          entry is one minus t.
+          <Equation>{String.raw`t=\frac{\sqrt{ad}}{\sqrt{ad}+\sqrt{bc}}`}</Equation>
+          In a real layer a separate learned combination feeds the branch, whose
+          output can be written back to several streams. Those operations can
+          change the mean. Production code may stop after a finite number of
+          balancing steps.
         </p>
       ),
     },

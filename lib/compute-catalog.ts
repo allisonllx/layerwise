@@ -43,9 +43,11 @@ export const compute = [
     question: 'What happens inside a matrix instruction?',
     description:
       'Fit a product into fixed-size fragments and follow a small contribution through a running sum.',
-    keywords: 'WMMA FP16 FP32 floating point rounding',
+    keywords:
+      'WMMA FP16 FP32 BF16 bfloat16 exponent significand floating point rounding',
     concepts: [
       ['Tensor cores', 'fragments'],
+      ['Inside a float', 'bits'],
       ['Accumulation', 'accumulation'],
     ],
   },
@@ -55,11 +57,14 @@ export const compute = [
     question: 'What fits in four bits?',
     description:
       'Compress a row of weights and watch one outlier change the precision available to its neighbours.',
-    keywords: 'quantisation INT8 INT4 clipping E4M3FN reconstruction error',
+    keywords:
+      'quantisation INT8 INT4 clipping E4M3FN E5M2 MXFP4 MXFP8 E8M0 E2M1 reconstruction error',
     concepts: [
       ['Integer grids', 'integers'],
       ['Group scales', 'scales'],
-      ['FP8', 'fp8'],
+      ['FP8 formats', 'variants'],
+      ['Scaled FP8', 'fp8'],
+      ['Microscaling', 'microscaling'],
     ],
   },
   {

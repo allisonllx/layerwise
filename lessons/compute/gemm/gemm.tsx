@@ -1,3 +1,4 @@
+import { Equation } from '../../../components/equation';
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { useState } from 'react';
 import {
@@ -196,6 +197,43 @@ function Tiles({ edges = false }: { edges?: boolean }) {
           </>
         )}
       </Result>
+      <details className="sys-investigate">
+        <summary>
+          {edges
+            ? 'Where do the extra operations come from?'
+            : 'Rebuild the byte count'}
+        </summary>
+        {edges ? (
+          <>
+            <p>
+              {cost.rows} × {cost.cols} blocks each reserve {size} × {size}{' '}
+              output slots. Each runs {cost.rounds} rounds of two products. Each
+              product adds one multiply and one add to our count.
+            </p>
+            <Equation>{String.raw`${height}\cdot${width}\cdot${2 * cost.rounds}\cdot 2=${cost.issued}`}</Equation>
+            <p>
+              Only {m} × {n} outputs and {k} terms were requested. Masked writes
+              disappear from the memory count, though this fixed-size loop still
+              does the arithmetic.
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              Every column of blocks needs a full copy of A. Every row of blocks
+              needs a full copy of B. We ignore cache hits. There are 16 values
+              in each input.
+            </p>
+            <Equation>{String.raw`16\cdot${cost.cols}+16\cdot${cost.rows}=${cost.reads}`}</Equation>
+            <p>
+              Each read takes two bytes. Write 16 outputs once at four bytes
+              each. Divide the 128 useful operations by this total to get
+              intensity.
+            </p>
+            <Equation>{String.raw`${cost.reads}\cdot 2+16\cdot4=${cost.bytes}`}</Equation>
+          </>
+        )}
+      </details>
     </Lab>
   );
 }

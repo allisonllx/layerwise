@@ -21,14 +21,16 @@ export const W = [0.375, -0.25, 0.125, -0.125, 0.75, 0.5, -0.25, 0.125];
 export const x = [1, 0, 1, 0];
 const dot = (a: number[], b: number[]) =>
   a.reduce((s, v, i) => s + v * b[i], 0);
-export function adapter(base: number[], a: number[], b: number[]) {
+export function adapter(base: number[], a: number[], b: number[], gain = 1) {
   const h = dot(a, x);
-  const logits = b.map((v, i) => dot(base.slice(4 * i, 4 * i + 4), x) + v * h);
+  const logits = b.map(
+    (v, i) => dot(base.slice(4 * i, 4 * i + 4), x) + gain * v * h,
+  );
   const z = logits[0] - logits[1],
     p = sigmoid(z),
     g = p - 1;
-  const da = x.map((v) => v * g * (b[0] - b[1])),
-    db = [g * h, -g * h];
+  const da = x.map((v) => gain * v * g * (b[0] - b[1])),
+    db = [gain * g * h, -gain * g * h];
   const rate = 0.5;
   return {
     a,
@@ -44,10 +46,10 @@ export function adapter(base: number[], a: number[], b: number[]) {
     nextB: b.map((v, i) => v - rate * db[i]),
   };
 }
-export function train(base: number[], steps: number, cold = false) {
-  let state = adapter(base, Array(4).fill(cold ? 0 : 0.5), [0, 0]);
+export function train(base: number[], steps: number, cold = false, gain = 1) {
+  let state = adapter(base, Array(4).fill(cold ? 0 : 0.5), [0, 0], gain);
   for (let i = 0; i < steps; i++)
-    state = adapter(base, state.nextA, state.nextB);
+    state = adapter(base, state.nextA, state.nextB, gain);
   return state;
 }
 

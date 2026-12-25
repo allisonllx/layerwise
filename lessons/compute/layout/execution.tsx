@@ -130,6 +130,12 @@ function Mapping() {
           <span>Dot · chosen lane</span>
         </div>
       </div>
+      <p className="sys-caption">
+        Slot = row × 64 + column. The highlighted thread reads {l.row} × 64 +{' '}
+        {l.col} and writes {l.col} × 64 + {l.row}. Each group of eight
+        consecutive floats starting at a multiple of eight shares one 32-byte
+        sector.
+      </p>
       <Result>
         <strong>
           x[{l.row}, {l.col}] → y[{l.col}, {l.row}]
@@ -230,10 +236,20 @@ function Banks() {
         </div>
         <div className="cl-label">
           <span>
-            tile[{selected.row}][{selected.col}] → word {selected.word} → bank{' '}
-            {selected.bank}
+            Row {selected.row} × pitch {32 + pad} + column {selected.col} = word{' '}
+            {selected.word}. Divide by 32 and keep the remainder → bank{' '}
+            {selected.bank}.
           </span>
         </div>
+      </div>
+      <div className="cl-route">
+        <span>Other lanes using bank {selected.bank}</span>
+        <b>
+          {b.lanes
+            .map((v, i) => (v.bank === selected.bank && i !== lane ? i : null))
+            .filter((i) => i !== null)
+            .join(', ') || 'None'}
+        </b>
       </div>
       <Result>
         <strong>

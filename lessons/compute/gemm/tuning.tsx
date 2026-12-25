@@ -1,3 +1,4 @@
+import { Equation } from '../../../components/equation';
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { useState } from 'react';
 import { Lab, Choice, Bars, Result, fmt, lesson } from '../../modern/ui';
@@ -37,6 +38,19 @@ function Budget() {
         values={r.limits.map((x) => x.count)}
         active={r.limits.flatMap((x, i) => (x.count === r.blocks ? [i] : []))}
       />
+      <details className="sys-investigate">
+        <summary>Trace one block’s budget</summary>
+        <p>
+          A and B each need {side} × {depth} input values per buffer. Each value
+          uses two bytes. Divide by 1,024 for KiB.
+        </p>
+        <Equation>{String.raw`\frac{2\cdot${side}\cdot${depth}\cdot${copies}\cdot2}{1024}=${r.shared}`}</Equation>
+        <p>
+          Distribute {+side * +side} sums across 128 threads. Each thread needs{' '}
+          {r.registers - 24} registers for its sums and an assumed 24 for other
+          work. Only whole blocks count.
+        </p>
+      </details>
       <Result>
         {r.blocks ? (
           <>
@@ -147,7 +161,30 @@ function Search() {
         )}
       </Result>
       {r.time !== null && (
-        <Bars names={['Math µs', 'Traffic µs']} values={[r.math, r.memory]} />
+        <>
+          <Bars names={['Math µs', 'Traffic µs']} values={[r.math, r.memory]} />
+          <details className="sys-investigate">
+            <summary>Why {r.time.toFixed(2)} microseconds?</summary>
+            <p>
+              There are {r.rows} × {r.cols} output blocks. Each runs {r.rounds}{' '}
+              full K steps of {depth}, including any padding. Count every
+              multiply and add.
+            </p>
+            <p>
+              {r.issued.toLocaleString('en-US')} operations ÷ {peak} million per
+              µs ≈ {fmt(r.math)} µs.
+            </p>
+            <p>
+              {r.bytes.toLocaleString('en-US')} bytes ÷ {bw} million per µs ≈{' '}
+              {fmt(r.memory)} µs.
+            </p>
+            <p>
+              The longer bar sets this ideal bound. Occupancy only screens out
+              impossible tiles here. The estimate does not predict the actual
+              speed of a kernel with few active warps.
+            </p>
+          </details>
+        </>
       )}
     </Lab>
   );

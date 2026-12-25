@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { budget, retrieve } from './retriever.ts';
 import {
   W,
   adapter,
@@ -73,7 +74,10 @@ test('NF4 indices, metadata, zero-difference logits for pairs and frozen weights
     [8, 12, 20],
   );
   // For group size two, every column with a nonzero input was a group maximum.
-  assert.deepEqual(train(pack(2).weights, 3), train(W, 3));
+  const pairs = pack(2).weights;
+  assert.notDeepEqual(pairs, W);
+  for (const i of [0, 2, 4, 6]) assert.equal(pairs[i], W[i]);
+  for (let i = 0; i <= 6; i++) assert.deepEqual(train(pairs, i), train(W, i));
 });
 test('Bradley–Terry loss gives opposite score updates and ignores a common offset', () => {
   const first = score(1, 0, 1);
@@ -119,4 +123,72 @@ test('DPO uses both log ratios and a fixed reference. Preference reversal flips 
           assert.ok(sign * (r.after - r.p) > 0);
           assert.ok(direct(sign, r.next, ref, beta).loss < r.loss);
         }
+});
+
+test('rank and target counts, gain changes the gradient before the optimizer step', () => {
+  assert.deepEqual(budget(8, 3), {
+    matrices: 36,
+    base: 21233664,
+    per: 12288,
+    trainable: 442368,
+  });
+  for (const r of [4, 8, 16, 32, 64])
+    for (const n of [2, 3, 4]) {
+      const result = budget(r, n);
+      assert.equal(result.trainable, 12 * n * r * 1536);
+      near(result.trainable / result.base, r / 384);
+    }
+  for (const gain of [0, 0.5, 1, 1.5, 2]) {
+    const first = train(W, 1, false, gain);
+    near(first.b[0], gain / 4);
+    near(first.z, (gain * gain) / 2);
+    assert.equal(train(W, 6, true, gain).p, 0.5);
+    for (let i = 0; i <= 6; i++) {
+      const item = train(W, i, false, gain);
+      const params = [...item.a, ...item.b];
+      [...item.da, ...item.db].forEach((d, j) =>
+        near(
+          d,
+          derivative((value) => {
+            const [a1, , a3, , b1, b2] = params.with(j, value);
+            return Math.log1p(Math.exp(gain * (a1 + a3) * (b2 - b1)));
+          }, params[j]),
+        ),
+      );
+    }
+  }
+});
+
+test('normalized retrieval InfoNCE agrees with hand logits and differentiating a separate loss', () => {
+  const initial = retrieve(0, 0.5);
+  near(initial.h, 0.7);
+  near(initial.logits[0], 1.2);
+  near(initial.logits[1], 1.6);
+  near(initial.loss, Math.log1p(Math.exp(0.4)));
+  near(initial.da[0], 0);
+  near(initial.da[1], 0);
+  near(initial.db[0], -0.7 * 2 * (1 - initial.p) * 1.12);
+  near(initial.db[1], 0.7 * 2 * (1 - initial.p) * 0.84);
+  assert.ok(retrieve(1, 0.5).p > 0.5);
+  assert.ok(retrieve(3, 2).p < 0.5 && retrieve(4, 2).p > 0.5);
+  for (let t = 0.25; t <= 2; t += 0.25)
+    for (let i = 0; i <= 5; i++) {
+      const r = retrieve(i, t);
+      near(Math.hypot(...r.q), 1);
+      near(r.dRaw[0] * r.raw[0] + r.dRaw[1] * r.raw[1], 0);
+      const params = [...r.a, ...r.b];
+      function loss([a, b, c, d]) {
+        const x = 0.6 + c * (0.6 * a + 0.8 * b),
+          y = 0.8 + d * (0.6 * a + 0.8 * b);
+        return Math.log1p(Math.exp((y - x) / (Math.sqrt(x * x + y * y) * t)));
+      }
+      near(r.loss, loss(params));
+      [...r.da, ...r.db].forEach((grad, j) =>
+        near(
+          grad,
+          derivative((v) => loss(params.with(j, v)), params[j]),
+        ),
+      );
+      assert.ok(r.loss > retrieve(i + 1, t).loss);
+    }
 });

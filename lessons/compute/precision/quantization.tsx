@@ -1,3 +1,5 @@
+import { EightBits, Microscale } from './floating';
+import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import { Lab, Range, Choice, Result, lesson } from '../../modern/ui';
 import { encode, fields, weights, limits } from './model';
@@ -61,6 +63,13 @@ function Integers() {
         Codes ±{limits[format]} · restored range ±{limits[format] * scale} · *
         clipped
       </p>
+      <div>
+        <p className="sys-caption">
+          Follow the second weight. Round to the nearest code, then multiply
+          back.
+        </p>
+        <Equation>{String.raw`\frac{0.5}{${scale}} \to ${data.rows[1].code} \to ${data.rows[1].restored}`}</Equation>
+      </div>
       <WeightTable data={data} />
       <Result>
         Mean absolute error {show(data.error)} ·{' '}
@@ -248,6 +257,41 @@ export default lesson(
       next: 'Give each weight an exponent',
     },
     {
+      id: 'variants',
+      label: 'Two ways to spend eight bits',
+      title: (
+        <>
+          A finer grid or a <em>longer ruler?</em>
+        </>
+      ),
+      intro:
+        'With an integer and a shared scale, every weight lands on the same evenly spaced grid. Give each weight a small exponent of its own and that grid can stretch. After the sign, E4M3FN spends four bits on the exponent and three on the fraction. E5M2 trades one fraction bit for another exponent bit.',
+      tryThis:
+        'Switch formats at 1.125. Then ask each to store 1,024. Look for the first place the extra exponent bit helps.',
+      Lab: EightBits,
+      caption:
+        'No shared scale yet. This experiment clips overflow to the largest finite magnitude. FN allows finite values and an invalid number (NaN), with no infinity. A normal number has a leading 1 before its fraction bits.',
+      takeaway:
+        'Range and precision answer different questions. Can we reach the largest weight? Can we still tell the smallest ones apart? A shared scale lets us move the grid to suit a row of real weights.',
+      explain: 'Where do 448 and 57,344 come from?',
+      deeper: (
+        <>
+          <p>
+            In E4M3FN the last fraction code at the highest exponent is reserved
+            for an invalid number (NaN). E5M2 reserves its whole top exponent for infinities and invalid results.
+            The largest remaining significands are 1 + 6/8 and 1 + 3/4.
+          </p>
+          <Equation>{String.raw`(1+6/8)\,2^{15-7}=448`}</Equation>
+          <Equation>{String.raw`(1+3/4)\,2^{30-15}=57{,}344`}</Equation>
+          <p>
+            FP8 names a family. Check the exact format, rounding rule and scale
+            convention when moving weights between runtimes.
+          </p>
+        </>
+      ),
+      next: 'Try a scaled row',
+    },
+    {
       id: 'fp8',
       label: 'Floating codes',
       title: (
@@ -263,7 +307,7 @@ export default lesson(
       caption:
         'Both formats use one scale per row. Divide the largest magnitude by 448 for FP8 or 127 for INT8. The bits show the selected FP8 code before rescaling.',
       takeaway:
-        'Floating spacing can preserve tiny values beside a large outlier. On a narrow range, INT8 can give smaller errors. Finding the largest magnitude combines many numbers into one. Next we’ll use that same parallel pattern to add counts.',
+        'Floating spacing can preserve tiny values beside a large outlier. On a narrow range, INT8 can give smaller errors. A scale saves precision, but we just spent 32 bits storing it. Can a group share only eight?',
       explain: 'How do I read those bits?',
       deeper: (
         <>
@@ -281,6 +325,50 @@ export default lesson(
           </p>
         </>
       ),
+      next: 'Share an exponent',
+    },
+    {
+      id: 'microscaling',
+      label: 'Microscaling',
+      title: (
+        <>
+          How can a single <em>byte</em> help 32 weights?
+        </>
+      ),
+      intro:
+        'Take four copies of our row with the last value set to 1. Change just the final weight of the block. In a microscaling (MX) format each weight has its own small floating code. All 32 also share an exponent. One byte moves the whole group up or down by powers of two.',
+      tryThis:
+        'At MXFP4, move the last weight from 6 to 7. Why does the highlighted 0.5 disappear? Keep the same input and switch to MXFP8.',
+      Lab: Microscale,
+      caption:
+        'MXFP4 uses E2M1. The positive magnitudes are 0.5, 1, 1.5, 2, 3, 4 and 6. MXFP8 here uses E4M3. We choose the smallest power-of-two scale that fits the peak, then round each code to nearest, ties to even.',
+      takeaway:
+        'A larger neighbour can erase an unchanged weight. The extra scale costs a quarter of a bit per weight before padding. A smaller file saves arithmetic time only if the execution path benefits too. Next we’ll combine values in parallel, the operation needed to find the peak.',
+      explain: 'What does a deployed model actually store?',
+      deeper: (
+        <>
+          <p>
+            The shared byte is E8M0. A field from 0 through 254 stores a power
+            of two with exponent equal to the field minus 127. At scale 2 the
+            input 0.5 becomes 0.25, exactly halfway between 0 and 0.5 in E2M1.
+            Rounding picks 0.
+          </p>
+          <Equation>{String.raw`\frac{32\cdot4+8}{32}=4.25\ \text{bits per weight}`}</Equation>
+          <p>
+            The gpt-oss-20b configuration uses MXFP4 for expert weights and
+            excludes attention and the router. The 4.25-bit calculation applies
+            to those packed blocks. The model also needs other weights,
+            activations and a KV cache.
+          </p>
+          <p>
+            NVIDIA Transformer Engine documents native MXFP8 on Blackwell. A
+            runtime might instead expand packed weights before multiplication.
+            The choice of scale, tensor layout and supported kernels all matter.
+            This demonstration computes representation error, without timing a
+            kernel.
+          </p>
+        </>
+      ),
     },
   ],
   <p>
@@ -294,6 +382,22 @@ export default lesson(
     [
       'TensorRT · quantization schemes',
       'https://docs.nvidia.com/deeplearning/tensorrt/latest/inference-library/quantized-types-schemes.html',
+    ],
+    [
+      'OCP · Microscaling formats, sections 5 and 6',
+      'https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf',
+    ],
+    [
+      'NVIDIA Transformer Engine · MXFP8 scaling',
+      'https://docs.nvidia.com/deeplearning/transformer-engine/features/low_precision_training/mxfp8/mxfp8.html',
+    ],
+    [
+      'OpenAI · gpt-oss model card, section on quantization',
+      'https://cdn.openai.com/pdf/419b6906-9da6-406c-a19d-1bb078ac7637/oai_gpt-oss_model_card.pdf',
+    ],
+    [
+      'OpenAI · gpt-oss-20b quantization configuration',
+      'https://huggingface.co/openai/gpt-oss-20b/blob/main/config.json',
     ],
     ['ONNX · float8 formats', 'https://onnx.ai/onnx/technical/float8.html'],
     ['Micikevicius et al. · FP8 Formats for Deep Learning', '2209.05433'],

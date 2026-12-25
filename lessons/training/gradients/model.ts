@@ -133,3 +133,25 @@ export function train(method: Method, rate: number, decay = 0, steps = 12) {
     return { ...next, before, gradient, loss, after: batch(next.b).loss };
   });
 }
+
+// Three fixed shuffles of two 4s and two 5s. Both tracks evaluate the
+// mean of all four after every step, including the one-record updates.
+const sequence = [4, 5, 4, 5, 4, 4, 5, 5, 5, 4, 5, 4];
+export function trajectory(rate: number, oneAtATime: boolean) {
+  let b = -1;
+  return sequence.map((target) => {
+    const all = batch(b);
+    const sample = example(prompts[target === 4 ? 0 : 1], 1, b);
+    const gradient = oneAtATime ? sample.db : all.gradient;
+    const before = b;
+    b -= rate * gradient;
+    return {
+      before,
+      b,
+      loss: all.loss,
+      after: batch(b).loss,
+      gradient,
+      target: oneAtATime ? target : null,
+    };
+  });
+}

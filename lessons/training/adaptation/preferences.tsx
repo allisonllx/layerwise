@@ -1,3 +1,4 @@
+import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import {
   Lab,
@@ -28,6 +29,66 @@ function Pair({
   );
 }
 
+function Roles() {
+  const [answer, choose] = useState('4'),
+    [path, pick] = useState('Train a scorer');
+  const win = answer === '4' ? 1 : -1;
+  const scorer = path === 'Train a scorer';
+  const pair = score(win, 0, scorer ? 1 : 0),
+    writer = direct(win, 0, 0, 1);
+  const p = scorer ? 0.5 : writer.after;
+  return (
+    <Lab>
+      <p>
+        <b>Prompt</b>　2 + 2 =
+      </p>
+      <Choice
+        label="Which completion does the tutor choose?"
+        options={['4', '5']}
+        value={answer}
+        onChange={choose}
+      />
+      <div className="ad-path">
+        <b>One saved comparison</b>
+        <div>Chosen · {answer}</div>
+        <div>Rejected · {answer === '4' ? '5' : '4'}</div>
+      </div>
+      <Choice
+        label="Where should that example go?"
+        options={['Train a scorer', 'Train the writer']}
+        value={path}
+        onChange={pick}
+      />
+      <div className="ad-update">
+        <b>After one step</b>
+        <b>Before</b>
+        <b>After</b>
+        <b>Score for 4</b>
+        <span>0</span>
+        <span data-ignore={!scorer}>{fmt(pair.four)}</span>
+        <b>Score for 5</b>
+        <span>0</span>
+        <span data-ignore={!scorer}>{fmt(pair.five)}</span>
+        <b>Writer · P(4)</b>
+        <span>50%</span>
+        <span data-ignore={scorer}>{fmt(100 * p)}%</span>
+        <b>Reference · P(4)</b>
+        <span>50%</span>
+        <span>50%</span>
+      </div>
+      <Result>
+        {scorer
+          ? 'The scorer now ranks ' +
+            answer +
+            ' higher. The writer still gives both answers equal odds.'
+          : 'The writer now favours ' +
+            answer +
+            '. It compared its chances to a frozen copy. The scorer sat this one out.'}{' '}
+        {answer === '5' && 'The tutor’s mistake is part of the data.'}
+      </Result>
+    </Lab>
+  );
+}
 function Reward() {
   const [answer, choose] = useState('4'),
     [offset, shift] = useState(0),
@@ -51,6 +112,10 @@ function Reward() {
         limit={4}
         symmetric
       />
+      <p className="sys-caption">
+        Subtract half the gradient to get each new score. Step forward to use
+        the right column.
+      </p>
       <div className="ad-update">
         <b>Reply</b>
         <b>Gradient</b>
@@ -75,12 +140,18 @@ function Reward() {
   );
 }
 
+function precise(n: number) {
+  return n !== 0 && Math.abs(n) < 0.001 ? n.toExponential(2) : fmt(n);
+}
+
 function Direct() {
   const [answer, choose] = useState('4'),
     [z, set] = useState(0),
     [ref, anchor] = useState(0),
     [beta, scale] = useState(1);
   const r = direct(answer === '4' ? 1 : -1, z, ref, beta);
+  const smallStep = Math.abs(r.next - z) < 0.001;
+  const digits = Math.abs(r.p - r.after) < 0.0001 ? 6 : 2;
   return (
     <Lab>
       <Pair answer={answer} choose={choose} />
@@ -122,16 +193,31 @@ function Direct() {
           </div>
         ))}
       </div>
+      <p className="sys-caption">
+        A positive log ratio means this writer is more likely to give that reply
+        than the reference. Scale the difference by β.
+      </p>
       <p>
-        Scaled margin {fmt(r.margin)} · pair loss {fmt(r.loss)}
+        Margin = {beta} × ({fmt(answer === '4' ? r.ratio4 : r.ratio5)} − (
+        {fmt(answer === '4' ? r.ratio5 : r.ratio4)})) ≈ {fmt(r.margin)}
         <br />
-        Next z = {z} − 0.5 × ({fmt(r.gradient)}) ={' '}
-        <strong>{fmt(r.next)}</strong>
+        Pair loss {precise(r.loss)} · gradient {precise(r.gradient)}
+        <br />
+        Next z = {z} − 0.5 × ({precise(r.gradient)}) ≈{' '}
+        <strong>{smallStep ? r.next.toFixed(7) : fmt(r.next)}</strong>
+        {smallStep && (
+          <>
+            <br />
+            The policy already favours the chosen answer much more than the
+            reference does. The slope is small but still points toward that
+            answer.
+          </>
+        )}
       </p>
       <Result>
         Policy chance of writing 4<br />
         <strong>
-          {(100 * r.p).toFixed(2)}% → {(100 * r.after).toFixed(2)}%
+          {(100 * r.p).toFixed(digits)}% → {(100 * r.after).toFixed(digits)}%
         </strong>{' '}
         after one step
       </Result>
@@ -142,6 +228,34 @@ function Direct() {
 export default lesson(
   [
     {
+      id: 'comparison',
+      label: 'Two learning paths',
+      title: (
+        <>
+          Who learns from <em>one choice?</em>
+        </>
+      ),
+      intro:
+        'A tutor gets two completed answers to the same question. They can mark the better one without giving either a score. Should that comparison teach a model to judge replies, or teach the writer to produce different replies?',
+      tryThis:
+        'Choose 4, then send the same comparison down both paths. Which numbers stay fixed? Try a mistaken vote for 5.',
+      Lab: Roles,
+      caption:
+        'Two independent runs from a tie. Green marks the quantities being trained. Both use a step size of 0.5. The next two chapters reconstruct these updates.',
+      takeaway:
+        'A reward model gives a reply a score. A policy gives a reply a probability. A reference records how the writer behaved before training. Start with the scorer and leave the other two alone.',
+      explain: 'Why keep a fixed reference?',
+      deeper: (
+        <p>
+          Imagine a writer that already prefers 4. A copy saved before the
+          update lets us ask how much that preference has changed. When learning
+          a scorer alone we never need the copy. Here it stays visible so you
+          can track each role.
+        </p>
+      ),
+      next: 'Fit the two scores',
+    },
+    {
       id: 'reward',
       label: 'Reward models',
       title: (
@@ -150,7 +264,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Our tutor sees two replies to “2 + 2 =” and picks one. Train a reward model to put the chosen reply ahead. Each reply gets a score. The sigmoid function turns the gap between scores into the predicted chance of that preference.',
+        'Give each reply one adjustable score. Subtract the rejected score from the chosen score. A gap of zero predicts a coin flip. Widen the gap and the scorer becomes more confident the tutor picked that reply. The sigmoid curve converts this gap to a probability.',
       tryThis:
         'Take two steps. Raise both starting scores together. Does the predicted preference move? Now give the tutor the wrong label.',
       Lab: Reward,
@@ -162,10 +276,13 @@ export default lesson(
       deeper: (
         <>
           <p>
-            The Bradley–Terry model predicts σ(m) = 1 / (1 + exp(−m)), where m
-            is chosen score minus rejected score. Pair loss is −ln σ(m). The
-            chosen score gets gradient σ(m) − 1. The rejected score gets its
-            negative. At a tie, the gradients are −0.5 and +0.5.
+            Call the chosen score minus the rejected score m. The Bradley–Terry
+            model turns that margin into the probability of the observed choice.
+            Minimise the negative log of that probability.
+            <Equation>{String.raw`\sigma(m)=\frac{1}{1+e^{-m}}`}</Equation>
+            <Equation>{String.raw`\frac{d}{dm}[-\ln\sigma(m)]=\sigma(m)-1`}</Equation>
+            The chosen score enters m with a plus sign and the other with a
+            minus. At a tie, the gradients are −0.5 and +0.5.
           </p>
           <p>
             Adding a common offset cancels in the gap. A real reward network
@@ -185,7 +302,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Use the same comparison to update the generator, also called the policy. Direct preference optimization (DPO) scores each reply by how much its log probability has risen from a frozen reference. Reward the policy for improving the preferred reply more than the other.',
+        'Keep the vote but put the scorer away. Direct preference optimisation (DPO) compares today’s writer with a frozen copy. Has the chosen reply gained more ground than the rejected one? Each gap slider sets the log odds of 4 over 5. Zero means a tie.',
       tryThis:
         'Raise the policy gap to 2. Then move the reference to 2 as well. Compare gradients. Flip the label and check which way 4 moves.',
       Lab: Direct,
@@ -197,17 +314,20 @@ export default lesson(
       deeper: (
         <>
           <p>
-            For each reply y, compute u(y) = ln π(y) − ln πref(y), with both
-            probabilities conditioned on the prompt. The margin m = β[u(chosen)
-            − u(rejected)] goes into the same loss −ln σ(m). For longer replies,
-            sum conditional log probabilities over answer tokens.
+            For the same prompt, compare the policy probability of each reply y
+            with its frozen reference probability. Call the chosen and rejected
+            replies w and l.
+            <Equation>{String.raw`u(y)=\ln\frac{\pi(y)}{\pi_{\rm ref}(y)}`}</Equation>
+            <Equation>{String.raw`m=\beta[u(w)-u(l)]`}</Equation>
+            Use the same negative log sigmoid loss as the scorer. For longer
+            replies, sum conditional log probabilities over answer tokens.
           </p>
           <p>
             Our policy has one parameter z, the log odds of 4 over 5. When 4
-            wins, m = β(z − zref). Its loss gradient on z is β(σ(m) − 1).
-            Reverse the preference and both the margin and its derivative change
-            sign. At equal gaps the margin is zero even if both models strongly
-            favour 4.
+            wins, m = β(z − zref). Multiply the scorer’s margin gradient by β to
+            get the slope on z. Reverse the preference and both the margin and
+            its derivative change sign. At equal gaps the margin is zero even if
+            both models strongly favour 4.
           </p>
         </>
       ),

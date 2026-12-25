@@ -1,3 +1,5 @@
+import { BitBudget } from './floating';
+import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import { Lab, Range, Choice, Result, lesson } from '../../modern/ui';
 import { tileWork, dotTrace } from './model';
@@ -165,6 +167,46 @@ export default lesson(
           </p>
         </>
       ),
+      next: 'Look inside a number',
+    },
+    {
+      id: 'bits',
+      label: 'Inside a float',
+      title: (
+        <>
+          Which numbers <em>fit?</em>
+        </>
+      ),
+      intro:
+        'Your running sum is 2048. Will it change if you add 1? First try storing a smaller number, 1.5. A floating-point number works like scientific notation in base two. The sign chooses a side of zero. The exponent sets the scale. The fraction fills in the detail between powers of two.',
+      tryThis:
+        'Change 1.5 to −1.5. Which bit moves? Try 257 in both 16-bit formats. Then try 65,536. Does the same format win?',
+      Lab: BitBudget,
+      caption:
+        'These presets show normal numbers. The leading 1 and the fraction together form the significand. We subtract a fixed bias to read a signed exponent from unsigned bits. The highlighted row drives the diagram.',
+      takeaway:
+        'BF16 uses eight exponent bits, like FP32. That buys a similar range. FP16 keeps three more fraction bits than BF16. Try 2049 in FP16, then see what happens when a sum keeps landing in this gap.',
+      explain: 'Why does the step above 2048 equal two?',
+      deeper: (
+        <>
+          <p>
+            Each fraction bit halves the gap. Ten bits split the interval from 1
+            to 2 into 1,024 steps. Scaling by 2,048 scales each step too.
+          </p>
+          <Equation>{String.raw`2^{11}\cdot\frac{1}{2^{10}}=2`}</Equation>
+          <p>
+            FP16 uses five exponent bits and a bias of 15. Field 26 means
+            exponent 11. The largest finite value is 65,504. The diagram flags
+            overflow and shows the nearest finite endpoint. An ordinary FP16
+            conversion of 65,536 with round-to-nearest would produce infinity.
+          </p>
+          <p>
+            Zero and tiny subnormal numbers use a special exponent field and no
+            hidden leading 1. All-ones exponents in these three formats mark
+            infinities or invalid results.
+          </p>
+        </>
+      ),
       next: 'Follow one sum',
     },
     {
@@ -218,6 +260,10 @@ export default lesson(
     [
       'PTX ISA · matrix multiply-accumulate precision',
       'https://docs.nvidia.com/cuda/parallel-thread-execution/index.html',
+    ],
+    [
+      'NVIDIA Transformer Engine · FP32, FP16 and BF16 layouts',
+      'https://docs.nvidia.com/deeplearning/transformer-engine-releases/release-2.16/user-guide/features/low_precision_training/introduction/introduction.html',
     ],
     ['Micikevicius et al. · Mixed Precision Training', '1710.03740'],
   ],

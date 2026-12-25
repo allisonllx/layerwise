@@ -1,0 +1,96 @@
+.ad-width {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.ad-width > div:first-child {
+  background: var(--sand);
+  color: var(--golden);
+  padding: 8px;
+  border-radius: 6px;
+  font-weight: 650;
+}
+.ad-neck {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  margin-block: 12px;
+}
+.ad-neck > span {
+  padding: 8px;
+  background: var(--wash);
+  border-radius: 4px;
+}
+.ad-neck svg {
+  display: block;
+  margin: auto;
+  width: 100%;
+  max-width: 250px;
+}
+.ad-neck b {
+  color: var(--teal);
+}
+.ad-dims {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  color: var(--teal);
+  margin-bottom: 10px;
+}
+.ad-dims b {
+  padding: 8px 4px;
+  border-radius: 6px;
+  background: var(--mint);
+}
+.ad-ray {
+  max-width: 355px;
+  display: block;
+  width: 100%;
+  margin: auto;
+  font-size: 14px;
+  fill: var(--ink);
+  font-weight: 600;
+}
+.ad-scores {
+  border-collapse: collapse;
+  font-size: 14px;
+  text-align: left;
+  width: 100%;
+}
+.ad-scores :is(td, th) {
+  padding: 5px 3px;
+  border-bottom: 1px solid var(--line);
+}
+.ad-scores td,
+.ad-scores th:not(:first-child) {
+  text-align: right;
+}
+.ad-scores td[data-first='true'] {
+  background: var(--mint);
+  color: var(--teal);
+  font-weight: 700;
+}
+.ad-trace {
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.ad-trace summary {
+  font-weight: 700;
+  cursor: pointer;
+  padding: 12px 0 2px;
+}
+.ad-trace > div {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: 100%;
+  gap: 10px;
+}
+@container (max-width:340px) {
+  .ad-scores {
+    font-size: 13px;
+  }
+  .ad-scores :is(th, td) {
+    padding-inline: 1px;
+  }
+}

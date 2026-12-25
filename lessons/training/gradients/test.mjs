@@ -7,6 +7,7 @@ import {
   split,
   batch,
   train,
+  trajectory,
   advance,
   initial,
 } from './model.ts';
@@ -104,4 +105,36 @@ test('finite trajectories across controls, including zero learning rate', () => 
       }
     }
   }
+});
+
+test('loss landscape and training history use the same fixed four records', () => {
+  const objective = (b) =>
+    (Math.log1p(Math.exp(-1 - b)) + Math.log1p(Math.exp(-1 + b))) / 2;
+  const run = trajectory(1, true);
+  close(run[0].b, -0.5);
+  close(run[1].b, -0.5 - 1 / (1 + Math.exp(1.5)));
+  assert.ok(run[0].after < run[0].loss && run[1].after > run[1].loss);
+  for (let i = 0; i < run.length; i += 4)
+    assert.equal(run.slice(i, i + 4).filter((r) => r.target === 4).length, 2);
+  assert.ok(trajectory(12, false)[0].after > objective(-1));
+  for (let rate = 0; rate <= 12; rate += 0.5)
+    for (const stochastic of [true, false]) {
+      let b = -1;
+      for (const r of trajectory(rate, stochastic)) {
+        close(r.before, b);
+        close(r.loss, objective(b));
+        const first = -1 / (1 + Math.exp(1 + b)),
+          second = 1 / (1 + Math.exp(1 - b));
+        const slope = stochastic
+          ? r.target === 4
+            ? first
+            : second
+          : (first + second) / 2;
+        close(r.gradient, slope);
+        b -= rate * slope;
+        close(r.b, b);
+        close(r.after, objective(b));
+        assert.ok(r.after >= objective(0) - 1e-12);
+      }
+    }
 });

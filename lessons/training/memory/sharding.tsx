@@ -1,4 +1,5 @@
 /* eslint-disable nextjs/no-html-link-for-pages */
+import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import { Lab, Range, Choice, Result, lesson, fmt } from '../../modern/ui';
 import { replicas, shards, stages } from './model';
@@ -23,6 +24,11 @@ function Replicas() {
         value={mode}
         onChange={pick}
       />
+      <p className="sys-caption">
+        Both models start at P(4) = 0.5. Subtract 1 for a target of 4 and 0 for
+        a target of 5. Each copy on GPU A contributes −0.5. On B it contributes
+        +0.5.
+      </p>
       <div className="tm-replicas">
         {data.means.map((mean, i) => (
           <div key={i}>
@@ -48,6 +54,7 @@ function Replicas() {
         ))}
       </div>
       <Result>
+        <Equation>{String.raw`\frac{2(-0.5)+${count}(0.5)}{2+${count}}\approx ${fmt(target.gradient)}`}</Equation>
         All {count + 2} examples on one GPU would give gradient{' '}
         <strong>{fmt(target.gradient)}</strong>.{' '}
         {Math.abs(data.gradient - target.gradient) < 1e-10

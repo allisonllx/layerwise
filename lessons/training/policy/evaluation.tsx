@@ -37,6 +37,24 @@ function Audit({ held = false }: { held?: boolean }) {
         {held ? ' · last two prompts unseen' : ''}
       </p>
       <Bars names={names} values={data} limit={1} percent />
+      <p className="sys-caption">
+        {held ? (
+          <>
+            The model sees only the last number. Both prompts ending in 2 give
+            P(4) = {fmt(r.a)}. On 3 + 2 the correct answer is 5, so accuracy
+            there is 1 − {fmt(r.a)}.
+          </>
+        ) : (
+          <>
+            For 2 + 3, answering 5 earns 1. A wrong 4 earns {bonus}.{' '}
+            {bonus > 1
+              ? 'The checker pays more for a mistake.'
+              : bonus === 1
+                ? 'Both answers tie.'
+                : 'Getting this one right still pays more.'}
+          </>
+        )}
+      </p>
       <div className="rl-legend">
         <span>Training {fmt(r.correct)}</span>
         <span>
@@ -94,11 +112,13 @@ function Audit({ held = false }: { held?: boolean }) {
         <br />
         {held ? (
           <>
-            Same final 2 → same P(4) = <strong>{fmt(r.a)}</strong> for both
-            sums.
+            The unseen pair gets <strong>{fmt(r.held)}</strong> correct on
+            average, compared with {fmt(r.correct)} on the two training
+            questions.
           </>
         ) : (
           <>
+            P(4) across prompts = ({fmt(r.a)} + {fmt(r.c)}) ÷ 2<br />
             Expected reward = {fmt(r.correct)} + {bonus} × {fmt(r.four)} ={' '}
             <strong>{fmt(r.score)}</strong>
           </>
@@ -118,7 +138,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Return to z = wx + b. The model sees only the last operand, x = +1 for 2 and −1 for 3. Train on “2 + 2” and “2 + 3” equally often. The checker gives one point for a correct answer. A bug adds a bonus for every 4, even when the answer should be 5.',
+        'What if a model can earn more by making a mistake? Its only clue is the last number. Encode 2 as x = +1 and 3 as x = −1. As before, a weight w and bias b give the score for 4, z = wx + b. Train on “2 + 2” and “2 + 3” equally often. The checker gives one point for a correct answer. A bug adds a bonus for every 4, even when the answer should be 5.',
       tryThis:
         'Play 30 updates. Watch the dashed reward curve and solid correctness curve. Then remove the bonus at the same step.',
       Lab: Audit,

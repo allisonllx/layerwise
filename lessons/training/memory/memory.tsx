@@ -1,4 +1,5 @@
 /* eslint-disable nextjs/no-html-link-for-pages */
+import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import {
   Lab,
@@ -18,7 +19,9 @@ function Trace({ span }: { span: number }) {
   return (
     <>
       <div>
-        <p className="sys-caption">Layer inputs · {f.live.length} held now</p>
+        <p className="sys-caption">
+          Layer inputs · {f.live.length} held during this operation
+        </p>
         <div className="tm-inputs">
           {Array.from({ length: 8 }, (_, i) => (
             <span
@@ -65,6 +68,13 @@ function Trace({ span }: { span: number }) {
         )}
         <br />
         Extra forward calls so far · {f.extra}
+        {f.phase === 'Backward' && (
+          <>
+            <br />
+            Running weight gradient · {fmt(f.gradient)}. Each backward step adds
+            one layer’s contribution.
+          </>
+        )}
       </Result>
       <div className="tm-summary">
         <b>Whole step</b>
@@ -118,6 +128,11 @@ function CacheLab() {
           seek(0);
         }}
       />
+      <p className="sys-caption">
+        Each image score is its feature times the shared weight, currently 1.
+        Turn the scores into probabilities. The loss slope on the correct score
+        is its chance minus 1. Each rival’s slope equals its chance.
+      </p>
       <div className="tm-cache">
         {['Image', 'Feature', 'Chance', 'Slope'].map((label) => (
           <b key={label}>{label}</b>
@@ -134,6 +149,17 @@ function CacheLab() {
           </div>
         ))}
       </div>
+      <details className="sys-investigate">
+        <summary>Reconstruct the chance of A</summary>
+        <p>Exponentiate each score. A gets its share of that total.</p>
+        <Equation>{String.raw`\frac{e^{${data.scores[0]}}}{${data.scores.map((v) => 'e^{' + v + '}').join('+')}} \approx ${fmt(data.probabilities[0])}`}</Equation>
+        {small !== 'Four' && (
+          <p>
+            C is outside this comparison. Its slider still affects the
+            four-image gradient below.
+          </p>
+        )}
+      </details>
       <Playback
         key={small}
         frame={step}

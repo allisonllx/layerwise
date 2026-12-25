@@ -82,3 +82,35 @@
     font-size: 17px;
   }
 }
+.tg-plot {
+  margin: 0;
+  min-width: 0;
+}
+.tg-plot figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 1.35;
+  align-items: baseline;
+}
+.tg-plot figcaption span {
+  color: var(--accent);
+  font-weight: 650;
+}
+.tg-plot svg {
+  display: block;
+  width: 100%;
+  max-width: 430px;
+  margin: 6px auto 0;
+}
+.tg-plot text {
+  font-size: 13.5px;
+  fill: var(--ink);
+}
+@container (max-width:340px) {
+  .tg-plot text {
+    font-size: 15px;
+  }
+}

@@ -46,6 +46,10 @@ function Inspector({ views = false }: { views?: boolean }) {
         value={index}
         onChange={setIndex}
       />
+      <p className="sys-caption">
+        Read {t.width} values per row, starting at row 0. Element {index} skips{' '}
+        {row} full {row === 1 ? 'row' : 'rows'} and moves {col} places right.
+      </p>
       <div className="cl-display">
         <div className="cl-label">
           <b>
@@ -69,6 +73,20 @@ function Inspector({ views = false }: { views?: boolean }) {
             </span>
           ))}
         </div>
+        {views && (
+          <div className="cl-route">
+            <span>Neighbouring values in this row</span>
+            {rowSlots.map((s, i) => (
+              <span key={s}>
+                {i ? '→ ' : ''}
+                {s}
+              </span>
+            ))}
+            <b>
+              Jump {t.colStride} {t.colStride === 1 ? 'slot' : 'slots'}
+            </b>
+          </div>
+        )}
         <div className="cl-label">
           <b>{view === 'Packed copy' ? 'New' : 'Original'} storage</b>
           <span>Slot above value</span>
@@ -92,7 +110,16 @@ function Inspector({ views = false }: { views?: boolean }) {
         </div>
         <div className="cl-label">
           <span>
-            Row {row} visits slots {rowSlots.join(' → ')}
+            {views ? (
+              <>
+                A row of {t.width} values spans{' '}
+                {rowSlots.at(-1)! - rowSlots[0] + 1} storage slots.
+              </>
+            ) : (
+              <>
+                Row {row} visits slots {rowSlots.join(' → ')}
+              </>
+            )}
           </span>
         </div>
       </div>

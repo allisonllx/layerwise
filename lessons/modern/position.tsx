@@ -1,57 +1,100 @@
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { useState } from 'react';
-import {
-  Lab,
-  Range,
-  Choice,
-  Strip,
-  Result,
-  Bars,
-  lesson,
-  fmt,
-  vec,
-} from './ui';
-import { rotate, dot, sinusoid, add, relative, seq } from './model';
+import { Equation } from '../../components/equation';
+import { Lab, Range, Choice, Strip, Result, lesson, fmt, vec } from './ui';
+import { rotate, dot, sinusoid, add, biasedRow, seq, freq, sum } from './model';
+import './order.css';
+
+const learned = [
+  [0.5, 0.1],
+  [-0.4, 0.2],
+  [0.7, -0.4],
+  [0.8, 0.9],
+  [-0.4, -0.6],
+  [0.1, 0.1],
+];
+const cat = [1, -0.5, 0, 0.5, -1, 1, 0.5, 0];
 function Absolute() {
   const [p, set] = useState(2),
-    [kind, choose] = useState('Learned');
-  const learned = [
-    [0.5, 0.1],
-    [-0.4, 0.2],
-    [0.7, -0.4],
-    [0.8, 0.9],
-    [-0.4, -0.6],
-    [0.1, 0.1],
-  ];
-  const x = [1, -0.5],
-    code = kind === 'Learned' ? learned[p] : sinusoid(p).slice(0, 2);
+    [kind, choose] = useState('Learned'),
+    [pair, pick] = useState(0);
+  const sine = kind === 'Sinusoidal',
+    i = sine ? pair : 0,
+    w = freq(i),
+    word = cat.slice(2 * i, 2 * i + 2),
+    code = sine ? sinusoid(p).slice(2 * i, 2 * i + 2) : learned[p];
   return (
     <Lab>
-      <Strip
-        label="Same word, different slot"
-        values={seq(8).map((i) => (i === p ? 'cat' : '·'))}
-        active={seq(8).map((i) => i === p)}
-      />
+      <div className="ord-slots">
+        <Strip
+          label="Eight slots · token position starts at 0"
+          values={seq(8).map((j) => (j === p ? 'cat' : j))}
+          active={seq(8).map((j) => j === p)}
+        />
+      </div>
       <Range label="Position" min={0} max={7} value={p} onChange={set} />
       <Choice
         label="Position vector"
-        options={['Learned', 'Sinusoidal', 'None']}
+        options={['None', 'Learned', 'Sinusoidal']}
         value={kind}
         onChange={choose}
       />
-      {kind === 'None' ? (
-        <Result>The input stays {vec(x)} in every slot.</Result>
-      ) : code ? (
+      <div>
+        <div className="sys-caption">
+          “cat” embedding · eight numbers grouped into four pairs
+        </div>
+        <div className="ord-pairs">
+          {seq(4).map((j) => (
+            <div key={j} data-current-pair={i === j}>
+              <small>Pair {j}</small>
+              <b>{vec(cat.slice(j * 2, j * 2 + 2))}</b>
+            </div>
+          ))}
+        </div>
+      </div>
+      {kind === 'Learned' && (
+        <details>
+          <summary>Where did the position numbers come from?</summary>
+          We made up these six rows to stand in for the first pair of a learned
+          table. During training the model can adjust each row separately.
+          <div className="ord-learned">
+            {learned.map((v, j) => (
+              <div key={j} data-current-pair={p === j}>
+                Slot {j}
+                <br />
+                <b>{vec(v)}</b>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+      {sine && (
         <>
-          <Bars
-            names={['Word x', 'Word y', 'Position x', 'Position y']}
-            values={[...x, ...code]}
-            limit={1}
+          <Range
+            label="Pair index"
+            min={0}
+            max={3}
+            value={pair}
+            onChange={pick}
           />
-          <Result>
-            {vec(x)} + {vec(code)} = <strong>{vec(add(x, code))}</strong>
-          </Result>
+          <div>
+            Each step adds {w} {w === 1 ? 'radian' : 'radians'} to this pair’s
+            angle. At slot {p} the angle is {p} × {w} = {fmt(p * w)}.
+            <Equation>{String.raw`[\sin(${fmt(p * w)}),\ \cos(${fmt(p * w)})]\approx ${vec(code)}`}</Equation>
+          </div>
         </>
+      )}
+      {kind === 'None' ? (
+        <Result>
+          The first pair stays {vec(word)} in every slot. No position
+          information enters through this lookup.
+        </Result>
+      ) : code ? (
+        <Result>
+          Pair {i} · word + {sine ? 'sine and cosine' : 'table row ' + p}
+          <br />
+          {vec(word)} + {vec(code)} = <strong>{vec(add(word, code))}</strong>
+        </Result>
       ) : (
         <Result>
           This six-row table ends at position 5. There’s no vector to look up
@@ -61,14 +104,14 @@ function Absolute() {
     </Lab>
   );
 }
+
+const tokens = ['cat', 'sat', 'by', 'dog', 'it'];
 function Bias() {
-  const [b, set] = useState(0),
-    scores = [2, 0, 0, 1, 0],
-    words = ['cat', 'sat', 'by', 'dog', 'it'],
-    w = relative(scores, b);
+  const [b, set] = useState(0);
+  const { start, scores, weights, mass } = biasedRow([2, 0, 0, 1, 0], b);
   return (
     <Lab>
-      <Strip values={words} />
+      <div>Query “it” · how much of each word’s value will it use?</div>
       <Range
         label="Penalty per step"
         min={0}
@@ -77,62 +120,146 @@ function Bias() {
         value={b}
         onChange={set}
       />
-      <Bars names={words} values={w} limit={1} percent />
+      <table className="ord-data ord-bias">
+        <thead>
+          <tr>
+            <th>Key</th>
+            <th>Gap</th>
+            <th>Start − cost</th>
+            <th>Score</th>
+            <th>Share</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tokens.map((word, i) => (
+            <tr key={word}>
+              <th>{word}</th>
+              <td>{4 - i}</td>
+              <td>
+                {start[i]} − {fmt((4 - i) * b)}
+              </td>
+              <td>{fmt(scores[i])}</td>
+              <td>
+                <div
+                  className="ord-score"
+                  style={{ backgroundSize: 100 * weights[i] + '% 100%' }}
+                >
+                  {(100 * weights[i]).toFixed(1)}%
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="sys-caption">
+        Cost = gap × penalty. The starting scores are made up. A score of zero
+        still gets a share.
+      </div>
       <Result>
-        “cat” starts at 2 and pays 4 × {b}. “dog” starts at 1 and pays {b}.
-        Their scores become{' '}
-        <strong>
-          {fmt(2 - 4 * b)} and {fmt(1 - b)}
-        </strong>{' '}
-        before softmax.
+        “cat” loses 4 × {b} = {fmt(4 * b)}. “dog” loses {b}.{' '}
+        {scores[0] > scores[3]
+          ? 'The cat still leads.'
+          : scores[3] === 0
+            ? 'The dog ties with “it” for first place.'
+            : 'The dog now leads.'}
       </Result>
+      <details>
+        <summary>Where does the cat’s percentage come from?</summary>
+        Softmax raises e (about 2.718) to each score. Even negative scores now
+        get a positive number. Divide the cat’s number by the total for all five
+        words.
+        <Equation>{String.raw`\frac{e^{${fmt(scores[0])}}}{${fmt(sum(mass))}}\approx ${(weights[0] * 100).toFixed(1)}\%`}</Equation>
+        <p className="sys-caption">
+          Total ≈ {mass.map(fmt).join(' + ')}. Calculations use unrounded
+          values.
+        </p>
+      </details>
     </Lab>
+  );
+}
+
+function Dial({ q, k, title }: { q: number[]; k: number[]; title: string }) {
+  return (
+    <div>
+      <b>{title}</b>
+      <svg
+        className="ml-orbit"
+        viewBox="0 0 150 150"
+        aria-label={title + '. Query ' + vec(q) + ' and key ' + vec(k)}
+      >
+        <circle cx="75" cy="75" r="60" fill="none" stroke="var(--edge)" />
+        <path
+          d="M4 75H146 M75 4V146"
+          stroke="var(--edge)"
+          strokeDasharray="3 4"
+        />
+        {[k, q].map(([u, v], i) => {
+          const x = 75 + 45 * u,
+            y = 75 - 45 * v;
+          return (
+            <g key={i} style={{ color: i ? 'var(--accent)' : 'var(--teal)' }}>
+              <line
+                x1="75"
+                y1="75"
+                x2={x}
+                y2={y}
+                stroke="currentColor"
+                strokeWidth={i ? 2 : 4}
+              />
+              {i ? (
+                <circle cx={x} cy={y} r="4" fill="currentColor" />
+              ) : (
+                <rect
+                  x={x - 4}
+                  y={y - 4}
+                  width="8"
+                  height="8"
+                  fill="currentColor"
+                />
+              )}
+            </g>
+          );
+        })}
+      </svg>
+      <div>Q {vec(q)}</div>
+      <div>K {vec(k)}</div>
+    </div>
   );
 }
 function Rotation() {
   const [p, set] = useState(1),
     [gap, move] = useState(2),
-    [x, edit] = useState(0.5);
-  const q = [1, x],
+    [y, edit] = useState(0.5);
+  const q = [1, y],
     k = [0.5, 1],
     angle = Math.PI / 6,
     a = rotate(q, (p + gap) * angle),
     b = rotate(k, p * angle);
   return (
     <Lab>
-      <svg
-        className="ml-orbit"
-        viewBox="0 0 310 216"
-        aria-label="Rotated query Q and key K share the same origin"
-      >
-        <circle cx="155" cy="108" r="94" fill="none" stroke="var(--edge)" />
-        <path
-          d="M50 108H260 M155 4V212"
-          stroke="var(--edge)"
-          strokeDasharray="3 4"
+      <div className="ord-key">
+        <b>● Q · “it” at {p + gap}</b>
+        <b>■ K · “cat” at {p}</b>
+      </div>
+      <div className="ord-dials">
+        <Dial q={q} k={k} title="Content" />
+        <Dial q={a} k={b} title="After RoPE" />
+      </div>
+      <div className="sys-caption">
+        Each slot adds 30° counterclockwise. Q turns {(p + gap) * 30}°, K turns{' '}
+        {p * 30}°. Q turns {gap * 30}° more than K.
+      </div>
+      <div className="ml-pair">
+        <Range
+          label="Query y"
+          min={-1}
+          max={1}
+          value={y}
+          step={0.25}
+          onChange={edit}
         />
-        {[b, a].map(([u, v], i) => (
-          <g key={i} style={{ color: i ? 'var(--accent)' : 'var(--teal)' }}>
-            <line
-              x1="155"
-              y1="108"
-              x2={155 + 62 * u}
-              y2={108 - 62 * v}
-              stroke="currentColor"
-              strokeWidth={i ? 3 : 5}
-            />
-            <circle
-              cx={155 + 62 * u}
-              cy={108 - 62 * v}
-              r="5"
-              fill="currentColor"
-            />
-            <text x={i ? 263 : 6} y="24" style={{ fill: 'currentColor' }}>
-              {i ? 'Q · ' + (p + gap) : 'K · ' + p}
-            </text>
-          </g>
-        ))}
-      </svg>
+        <Range label="Gap" value={gap} min={0} max={12} onChange={move} />
+      </div>
       <Range
         label="Slide both · key position"
         value={p}
@@ -140,26 +267,25 @@ function Rotation() {
         min={0}
         max={12}
       />
-      <div className="ml-pair">
-        <Range label="Gap" value={gap} min={0} max={12} onChange={move} />
-        <Range
-          label="Query y"
-          min={-1}
-          max={1}
-          value={x}
-          step={0.25}
-          onChange={edit}
-        />
-      </div>
       <Result>
-        Q′ {vec(a)} · K′ {vec(b)} = <strong>{fmt(dot(a, b))}</strong>
+        Dot product after rotation ≈ <strong>{fmt(dot(a, b))}</strong>
         <br />
-        Rotate only Q by {gap * 30}° instead. Its dot product with K is{' '}
-        <strong>{fmt(dot(rotate(q, gap * angle), k))}</strong>.
+        Rotate just Q by {gap * 30}° and score against the original K →{' '}
+        <strong>{fmt(dot(rotate(q, gap * angle), k))}</strong>
       </Result>
+      <details>
+        <summary>Calculate the rotated dot product</summary>
+        Multiply the two horizontal coordinates, then the two vertical ones. Add
+        the products. Using rounded coordinates,
+        <p>
+          ({fmt(a[0])} × {fmt(b[0])}) + ({fmt(a[1])} × {fmt(b[1])}) ≈{' '}
+          {fmt(dot(a, b))}.
+        </p>
+      </details>
     </Lab>
   );
 }
+
 export default lesson(
   [
     {
@@ -167,27 +293,36 @@ export default lesson(
       label: 'Absolute positions',
       title: (
         <>
-          Which “cat” came <em>first?</em>
+          How can “cat” <em>change places?</em>
         </>
       ),
       intro:
-        'Move the word “cat” to a different slot. Its embedding, the pair of numbers representing the word here, stays the same. How could a model tell that it moved? Try adding a second vector that depends on the slot.',
+        '“Cat chases dog” and “dog chases cat” tell different stories. But looking up “cat” in a model’s vocabulary gives the same list of numbers, or embedding, both times. Add a second list for its position, matching numbers one by one.',
       tryThis:
-        'Move past slot 5 with the learned table. Switch to a sinusoid and watch the two coordinates.',
+        'Move “cat” past slot 5. Switch to Sinusoidal. Compare pair 0 with pair 3 as you move back one slot.',
       Lab: Absolute,
       caption:
-        'A made-up table stands in for learned embeddings. The sinusoid shows the first pair of coordinates.',
+        'The word and table entries are invented stand-ins for learned weights. Each highlighted pair contains two consecutive coordinates. Pair 0 uses the first two, pair 1 the next two, and so on.',
       takeaway:
-        'A formula gives you a vector at any index. That alone tells you nothing about how well the model will use it.',
-      explain: 'Why use several frequencies?',
+        'A learned position table needs an entry per slot. A formula can keep going. But if the whole sentence moves, its position vectors change even though the words are still the same distance apart.',
+      explain: 'How fast does each pair turn?',
       deeper: (
-        <p>
-          Pair i uses sin(pωᵢ) and cos(pωᵢ), where ωᵢ = 10000^(−2i/d). A fast
-          pair can wrap many times while a slow one hardly moves. A learned
-          table instead gets a separate row of trainable parameters for each
-          slot. Causal masking also supplies ordering information, even if these
-          vectors are absent.
-        </p>
+        <>
+          <p>
+            Picture the tip of a clock hand. A full turn is 2π radians. For pair{' '}
+            <i>i</i>, multiply the slot <i>p</i> by its speed ω to find the
+            angle. Sine gives the hand’s vertical coordinate, cosine the
+            horizontal one.
+          </p>
+          <Equation>{String.raw`\omega_i=10000^{-2i/8},\quad \theta_i=p\,\omega_i`}</Equation>
+          <p>
+            The denominator is our embedding width. The four speeds are 1, 0.1,
+            0.01 and 0.001 radians per step. The fastest pair changes quickly
+            between neighbours. The slowest can distinguish distant positions
+            across many turns of the first. Even without these codes, a causal
+            mask gives some clues about order.
+          </p>
+        </>
       ),
     },
     {
@@ -199,22 +334,30 @@ export default lesson(
         </>
       ),
       intro:
-        'When “it” looks back, the distance to a noun may matter more than its page number. Instead of changing each word vector, change the score between two words.',
+        'Imagine reading “Cat sat by Dog. It…” The token “it” asks a question with a vector called a query. Each word offers a key. Their match gives a starting score. If nearby words are often useful, we can subtract a little for each step back. This change to the score is a relative bias.',
       tryThis:
-        'Start with no penalty. How large a penalty makes the nearer dog outweigh the cat?',
+        'Why is the gap to “cat” four? Compare the two nouns at penalties of 0.3 and 0.4. Watch the share for “it” too.',
       Lab: Bias,
       caption:
-        'One invented row of attention. The bars show the share of the value mixture, unrelated to any actual pronoun prediction.',
+        'Five tokens, ignoring punctuation. These percentages are attention weights in one head. They do not predict which noun the pronoun refers to.',
       takeaway:
-        'The same distance penalty applies if the whole phrase moves ten slots. At a penalty above ⅓, the nearer noun wins here.',
-      explain: 'Where does the bias go?',
+        '“cat” starts one point ahead but sits three steps farther away. Above a penalty of one third, “dog” gets more weight. Moving the whole phrase keeps the gaps unchanged.',
+      explain: 'How does the bias enter attention?',
       deeper: (
-        <p>
-          For each allowed pair add b(i−j) to the scaled query–key score before
-          softmax. Here b(r) = −mr, a single ALiBi-style slope. T5 learns biases
-          for distance buckets. Shaw-style relative representations can also
-          interact with query vectors.
-        </p>
+        <>
+          <p>
+            For query position <i>i</i> and key position <i>j</i>, the dot
+            product multiplies matching coordinates and sums them. Divide by the
+            square root of the key width <i>d</i> to get the starting score.
+            Then subtract the distance cost at rate <i>m</i>.
+          </p>
+          <Equation>{String.raw`s_{ij}=\frac{q_i^\top k_j}{\sqrt d}-m(i-j)`}</Equation>
+          <p>
+            ALiBi fixes a different slope for each head. T5 learns a bias for
+            each distance bucket. Neither requires a new word embedding at every
+            position.
+          </p>
+        </>
       ),
     },
     {
@@ -222,26 +365,36 @@ export default lesson(
       label: 'Rotary embeddings',
       title: (
         <>
-          Can the dot product <em>measure distance?</em>
+          What changes when <em>both turn?</em>
         </>
       ),
       intro:
-        'Can we make distance part of the score without a separate penalty? Rotary position embeddings (RoPE) turn pairs of query and key coordinates like hands on a clock. A common turn changes both vectors but preserves the angle between them.',
+        'A penalty always favours shorter gaps, all else equal. Rotary position embeddings (RoPE) let the content decide how a gap affects the match. Start with a query and key, then rotate each by its own slot number times 30°.',
       tryThis:
-        'Slide both positions, then change just the gap. Try a gap of 12. Why does the score repeat?',
+        'Change Query y. Both views change because you edited the original query. Change Gap. Only the rotated view changes. Now slide both. Does their match change?',
       Lab: Rotation,
       caption:
-        'One pair, 30° per token. Q starts at [1, y] and K at [0.5, 1]. Raw dot products use unrounded coordinates.',
+        'A new toy pair for “it” and “cat”. Each vector lists horizontal then vertical coordinates. The dots and squares mark the tips. The display rounds coordinates after calculating the raw dot product.',
       takeaway:
-        'The score depends on the content and relative offset. One frequency repeats after a full turn, so models use many pairs.',
-      explain: 'Why does the starting position cancel?',
+        'A shared turn preserves lengths and the angle between the vectors. A gap of 12 gives a full extra turn here. A real head combines pairs turning at many speeds.',
+      explain: 'Why does the shared turn cancel?',
       deeper: (
-        <p>
-          Rotations preserve lengths and R(a)ᵀR(b) = R(b−a). With query position
-          m and key position n the score is qᵀR((n−m)ω)k. Equivalently rotate q
-          by (m−n)ω. This identity holds for fixed input vectors. Their upstream
-          context can still change.
-        </p>
+        <>
+          <p>
+            Call the rotation matrix for angle θ <i>R</i>. Its transpose turns
+            the other way.
+          </p>
+          <Equation>{String.raw`R(\theta)=\begin{bmatrix}\cos\theta&-\sin\theta\\ \sin\theta&\cos\theta\end{bmatrix}`}</Equation>
+          <p>
+            If Q turns by <i>a</i> and K by <i>b</i>, rotate them both back by{' '}
+            <i>b</i>. This leaves only the extra turn on Q.
+          </p>
+          <Equation>{String.raw`(R(a)q)^\top R(b)k=(R(a-b)q)^\top k`}</Equation>
+          <p>
+            This identity assumes fixed content. In a full model, earlier layers
+            can also change the vectors when the surrounding text changes.
+          </p>
+        </>
       ),
     },
   ],

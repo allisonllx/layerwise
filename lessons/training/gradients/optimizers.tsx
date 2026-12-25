@@ -8,7 +8,81 @@ import {
   lesson,
   fmt,
 } from '../../modern/ui';
-import { train, split, type Method } from './model';
+import { train, split, batch, trajectory, type Method } from './model';
+import { Equation } from '../../../components/equation';
+import { LossPlot, type Point } from './loss-plot';
+
+function History() {
+  const [mode, pick] = useState('All four');
+  const [rate, set] = useState(1);
+  const [frame, seek] = useState(0);
+  const run = trajectory(rate, mode === 'One record');
+  const step = run[frame];
+  const extent = Math.max(
+    1.25,
+    Math.ceil(2 * Math.max(...run.map((r) => Math.abs(r.b)))) / 2,
+  );
+  const top = Math.ceil(20 * batch(extent).loss) / 20;
+  const landscape: Point[] = Array.from({ length: 101 }, (_, i) => {
+    const bias = extent * (i / 50 - 1);
+    return [bias, batch(bias).loss];
+  });
+  const history: Point[] = [
+    [0, run[0].loss],
+    ...run.slice(0, frame + 1).map((r, i): Point => [i + 1, r.after]),
+  ];
+  return (
+    <Lab>
+      <Choice
+        label="Use these records to choose each step"
+        options={['All four', 'One record']}
+        value={mode}
+        onChange={pick}
+      />
+      <Range
+        label="Learning rate"
+        min={0}
+        max={12}
+        step={0.5}
+        value={rate}
+        onChange={set}
+      />
+      <LossPlot
+        label="Landscape · bias b"
+        points={landscape}
+        cursor={[step.b, step.after]}
+        previous={[step.before, step.loss]}
+        ticks={[-extent, 0, extent]}
+        bottom={0.3}
+        top={top}
+      />
+      <LossPlot
+        label="History · update number"
+        points={history}
+        history
+        cursor={[frame + 1, step.after]}
+        ticks={[0, 3, 6, 9, 12]}
+        bottom={0.3}
+        top={top}
+      />
+      <Playback
+        frame={frame}
+        max={run.length - 1}
+        onChange={seek}
+        delay={1500}
+      />
+      <Result>
+        Update {frame + 1} ·{' '}
+        {step.target ? 'target ' + step.target : 'all four targets'}
+        <br />
+        b ≈ {fmt(step.before)} − {rate} × ({fmt(step.gradient)}) ≈{' '}
+        <strong>{fmt(step.b)}</strong>
+        <br />
+        Mean loss {step.loss.toFixed(4)} → {step.after.toFixed(4)}
+      </Result>
+    </Lab>
+  );
+}
 
 function Batch() {
   const [count, reweight] = useState(2),
@@ -42,12 +116,16 @@ function Batch() {
         value={mode}
         onChange={pick}
       />
+      <p className="sys-caption">
+        At b = −1, a 4 contributes a slope of −0.5. A 5 contributes about 0.119.
+        Recalculate whenever the bias changes.
+      </p>
       <table className="tg-table">
         <thead>
           <tr>
             <th>Targets</th>
             <th>Start b</th>
-            <th>Mean slope</th>
+            <th>Piece slope</th>
             <th>End b</th>
           </tr>
         </thead>
@@ -63,7 +141,12 @@ function Batch() {
         </tbody>
       </table>
       <Result>
-        All four together · −1 − ({fmt(gradient)}) ≈ {fmt(oneStep)}
+        Mean of the four starting slopes
+        <br />
+        {count} × (−0.5) + {4 - count} × 0.119, all divided by 4 ≈{' '}
+        {fmt(gradient)}
+        <br />
+        One update · −1 − ({fmt(gradient)}) ≈ {fmt(oneStep)}
         <br />
         Your run ·{' '}
         {mode === 'Accumulate' || pieces.length === 1
@@ -133,6 +216,9 @@ function Run({ adaptive = false }: { adaptive?: boolean }) {
           <text x="12" y="64">
             0
           </text>
+          <text x="5" y="16">
+            {fmt(extent)}
+          </text>
           <polyline
             points={points
               .slice(0, r.t + 1)
@@ -188,8 +274,13 @@ function Run({ adaptive = false }: { adaptive?: boolean }) {
           <>Use the gradient directly.</>
         )}
         <br />
-        Step {fmt(r.change)}{' '}
-        {adaptive && <>· decay contribution {fmt(r.shrink)}</>}
+        Step = −{rate} × ({fmt(r.direction)}) ≈ {fmt(r.change)}
+        {adaptive && (
+          <>
+            <br />
+            Decay = −{rate} × {decay} × ({fmt(r.before)}) ≈ {fmt(r.shrink)}
+          </>
+        )}
       </p>
       <Result>
         Bias {fmt(r.before)} → <strong>{fmt(r.b)}</strong>
@@ -211,25 +302,74 @@ export default lesson(
         </>
       ),
       intro:
-        'Each record gives us a slope. A mini-batch groups a few records so we can average their slopes before changing the model. Keep the weight w at 1 and train just the bias b, which shifts both prompts toward 4 when it rises. Can we fit four examples into one update if we only have room for two at a time?',
+        'Our arithmetic tutor sees four questions. Two call for 4, the others for 5. Raising the bias b makes 4 more likely on every question. To balance those competing demands, a mini-batch averages the loss slopes before updating b. What if only two records fit in memory at once?',
       tryThis:
         'Change the piece size to three. Does the end bias still match all four together? Now update after each piece.',
       Lab: Batch,
       caption:
-        'Each 2 + 2 targets 4. The rest are 2 + 3 and target 5. Every update subtracts its mean gradient, a learning rate of 1.',
+        'The weight stays at 1. The bias starts at −1. Each row shows a piece of the batch. With a learning rate of 1, an update subtracts the mean slope across all records since the previous update.',
       takeaway:
         'Gradient accumulation keeps the bias fixed until every example has contributed. Updating early changes the bias seen by later examples and takes more steps. The size of each step matters too.',
       explain: 'Why can averaging averages go wrong?',
       deeper: (
-        <p>
-          We use logits [wx + b, 0] with x = 1 for 2 + 2 and −1 for 2 + 3. At b
-          = −1 the respective slopes are −0.5 and about 0.119. With pieces of
-          three and one, weight their means by ¾ and ¼. Equal weighting gives
-          one example half the vote. For language models averaging over tokens,
-          use the number of supervised tokens in each piece. Matching a large
-          batch also assumes identical computations per example and one
-          optimizer step at the end.
-        </p>
+        <>
+          <p>
+            Give “2 + 2” the tag x = 1 and “2 + 3” the tag x = −1. The score for
+            4 is x + b. The score for 5 is zero. The bias slope is the
+            probability of 4 minus the target indicator (1 if 4, 0 otherwise).
+            At b = −1 the scores for 4 are zero and −2 respectively.
+          </p>
+          <Equation>{String.raw`g_4=\tfrac12-1,\qquad g_5=\frac{1}{1+e^2}-0`}</Equation>
+          <p>
+            With pieces of three and one, weight their means by ¾ and ¼. Equal
+            weighting gives one example half the vote. For language models
+            averaging over tokens, use the number of supervised tokens in each
+            piece. Matching a large batch also assumes identical computations
+            per example and one optimizer step at the end.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'history',
+      label: 'Loss over time',
+      title: (
+        <>
+          Is the model <em>getting better?</em>
+        </>
+      ),
+      intro:
+        'Keep two copies of each question. The top curve shows the average loss we would get at each possible bias. The bottom curve records the loss after each update. Follow the coloured dot. Both graphs show exactly the same loss, but only one tells you where to move.',
+      tryThis:
+        'Play at rate 1. Switch to One record and replay. Why does the average loss rise on step 2? Try All four at rate 12.',
+      Lab: History,
+      caption:
+        'The hollow circle marks the previous bias. Both plots measure loss on all four records and share a zoomed vertical scale. The axes adjust to fit each run. Step zero is the starting model.',
+      takeaway:
+        'With all four examples, modest steps bring b towards zero, where the slopes cancel. A single example can pull it away again. The training loss can rise for a few steps even during an improving run.',
+      explain: 'Why does a different question change the direction?',
+      deeper: (
+        <>
+          <p>
+            Gradient descent subtracts the slope g times the learning rate η.
+            Using one sampled record at a time is one form of stochastic
+            gradient descent (SGD). For a replayable comparison we fix three
+            shuffled passes. Their targets are 4545, 4455 and 5454.
+          </p>
+          <Equation>{String.raw`b_{t+1}=b_t-\eta\,g_t`}</Equation>
+          <p>
+            From −1 at rate 1, the first 4 pulls b to −0.5. The next 5 pulls it
+            back to about −0.682. This improves its own loss but hurts the
+            average. At rate 12 even the full batch overshoots. Watch the bias
+            alternate while the loss appears to settle. A flat loss alone cannot
+            establish convergence.
+          </p>
+          <p>
+            In the full-batch run each update processes four times as many
+            examples. This compares the paths, not the time needed to train.
+            Real training logs may also measure a different batch each step.
+          </p>
+        </>
       ),
     },
     {
@@ -241,24 +381,30 @@ export default lesson(
         </>
       ),
       intro:
-        'Train b repeatedly on two copies of each sum. At b = 0 their slopes cancel. Stochastic gradient descent (SGD) subtracts the current mini-batch gradient times a learning rate. Momentum adds some of the previous direction, like a cart that keeps rolling after the slope changes.',
+        'A single batch can send a model in an unhelpful direction. What if we remember where the last few batches pointed? Momentum adds a fraction of the previous direction to the current gradient. Keep the same four examples on every step to see the effect of memory alone.',
       tryThis:
         'Step to update 3. Compare the sign of the gradient with the velocity. Switch to SGD and try a learning rate of 12.',
       Lab: Run,
       caption:
-        'Every run starts at b = −1. The same four records repeat to isolate the update rule. The graph rescales vertically for each run.',
+        'Each dot is the bias after an update. The starting bias is −1 at step zero. The graph rescales vertically for each run. SGD here uses the full batch.',
       takeaway:
         'Carrying a direction can smooth noisy gradients. Here it pushes the bias past the minimum. Could an optimizer adjust the step to the size of recent gradients?',
       explain: 'Trace the first two updates',
       deeper: (
-        <p>
-          Call the gradient g and start velocity v at zero. Each step sets v ←
-          0.8v + g and b ← b − ηv. For η = 3 the first g ≈ −0.190 moves b to
-          −0.429. The next gradient is about −0.084 but velocity is about
-          −0.236, enough to cross zero. Plain SGD sets v = g. In ordinary
-          training, new mini-batches introduce noise that this controlled
-          comparison omits.
-        </p>
+        <>
+          <p>
+            Call the gradient g and start velocity v at zero. Each step keeps
+            80% of the old velocity and adds the new gradient.
+          </p>
+          <Equation>{String.raw`v_t=0.8v_{t-1}+g_t`}</Equation>
+          <Equation>{String.raw`b_t=b_{t-1}-\eta v_t`}</Equation>
+          <p>
+            For η = 3 the first g ≈ −0.190 moves b to −0.429. The next gradient
+            is about −0.084 but velocity is about −0.236, enough to cross zero.
+            Plain SGD sets v = g. In ordinary training, new mini-batches
+            introduce noise that this controlled comparison omits.
+          </p>
+        </>
       ),
     },
     {
@@ -282,16 +428,38 @@ export default lesson(
       deeper: (
         <>
           <p>
-            Start m and v at zero. AdamW sets m ← 0.9m + 0.1g and v ← 0.999v +
-            0.001g². At update t divide by 1 − 0.9ᵗ and 1 − 0.999ᵗ respectively
-            to undo the initial pull toward zero. Use direction d = corrected m
-            / (√corrected v + 10⁻⁸).
+            Start both memories at zero. For gradient g, AdamW updates the first
+            moment m and second moment v. Use the old value on the right.
           </p>
+          <Equation>{String.raw`m\gets0.9m+0.1g`}</Equation>
+          <Equation>{String.raw`v\gets0.999v+0.001g^2`}</Equation>
           <p>
-            Lion takes d = sign(0.9m + 0.1g), then stores m ← 0.99m + 0.01g.
-            Both set b ← (1 − ηλ)b − ηd. This decay stays outside the running
-            averages. The controls hold rates equal for inspection. Choosing a
-            good rate for a real model requires tuning each method separately.
+            At step t, correct for the initial zeros. On step 1, dividing by 0.1
+            and 0.001 recovers the gradient and its square.
+          </p>
+          <Equation>{String.raw`\hat m=\frac{m}{1-0.9^t},\quad \hat v=\frac{v}{1-0.999^t}`}</Equation>
+          <p>
+            The direction d divides the corrected mean by a size estimate. A
+            tiny constant protects against division by zero.
+          </p>
+          <Equation>{String.raw`d=\frac{\hat m}{\sqrt{\hat v}+10^{-8}}`}</Equation>
+          <p>
+            Lion uses only the sign of a smoothed gradient. It computes the
+            direction before it updates its memory.
+          </p>
+          <Equation>{String.raw`d=\operatorname{sign}(0.9m+0.1g)`}</Equation>
+          <Equation>{String.raw`m\gets0.99m+0.01g`}</Equation>
+          <p>
+            Both use learning rate η and decay coefficient λ. Weight decay
+            shrinks the current parameter separately from the gradient update.
+          </p>
+          <Equation>{String.raw`b\gets(1-\eta\lambda)b-\eta d`}</Equation>
+          <p>
+            A learning rate schedule would vary η across steps. Adding an L2
+            penalty to the loss instead would feed an extra term into the
+            moments, generally changing Adam’s direction. The controls hold
+            rates equal for inspection. Choosing a good rate for a real model
+            requires tuning each method separately.
           </p>
         </>
       ),

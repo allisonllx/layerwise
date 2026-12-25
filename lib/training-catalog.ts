@@ -9,6 +9,7 @@ export const training = [
       'backpropagation loss gradients computational graph logits softmax cross entropy derivative',
     concepts: [
       ['Next-token loss', 'prediction'],
+      ['Reading a slope', 'slope'],
       ['Backpropagation', 'backward'],
     ],
   },
@@ -19,9 +20,10 @@ export const training = [
     description:
       'Combine examples, keep a history of gradients and compare update rules.',
     keywords:
-      'optimisation optimization optimisers mini-batches gradient accumulation learning rate SGD momentum AdamW',
+      'optimisation optimization optimisers mini-batches gradient accumulation loss landscape training curve learning rate SGD momentum AdamW Lion',
     concepts: [
       ['Mini-batches', 'batch'],
+      ['Loss over time', 'history'],
       ['Momentum', 'momentum'],
       ['AdamW and Lion', 'adam'],
     ],
@@ -58,10 +60,12 @@ export const training = [
     description:
       'Mark the response, train an adapter and inspect the error introduced by a compressed base.',
     keywords:
-      'SFT instruction masking supervised finetuning PEFT low rank adapters QLoRA',
+      'SFT instruction masking supervised finetuning PEFT low rank adapters rank dropout alpha retriever InfoNCE QLoRA',
     concepts: [
       ['Response masking', 'masking'],
       ['LoRA', 'lora'],
+      ['Adapter size', 'budget'],
+      ['Training a retriever', 'retriever'],
       ['QLoRA', 'qlora'],
     ],
   },
@@ -73,6 +77,7 @@ export const training = [
       'Fit a reward from comparisons, then use the same pair to change a policy directly.',
     keywords: 'Bradley Terry direct preference optimization DPO RLHF',
     concepts: [
+      ['Two learning paths', 'comparison'],
       ['Reward models', 'reward'],
       ['DPO', 'dpo'],
     ],
@@ -84,10 +89,11 @@ export const training = [
     description:
       'Trace one answer from a random draw to an update. Try a different baseline and a reference policy.',
     keywords:
-      'REINFORCE reinforcement learning policy gradients advantage KL divergence Monte Carlo RLHF',
+      'REINFORCE reinforcement learning policy gradients advantage forward reverse KL divergence Monte Carlo RLHF',
     concepts: [
       ['Training loop', 'rollout'],
       ['Advantage', 'advantage'],
+      ['KL direction', 'direction'],
       ['KL penalty', 'kl'],
     ],
   },

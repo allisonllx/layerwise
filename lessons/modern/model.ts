@@ -26,8 +26,18 @@ export const sinusoid = (p: number, d = 8) =>
     Math.sin(p * freq(i, d)),
     Math.cos(p * freq(i, d)),
   ]);
+// One causal row, with modest raw logits so learners can inspect unshifted exponentials.
+export function biasedRow(start: number[], penalty: number) {
+  const scores = start.map((s, i) => s - penalty * (start.length - 1 - i));
+  return {
+    start,
+    scores,
+    weights: softmax(scores),
+    mass: scores.map(Math.exp),
+  };
+}
 export function relative(scores: number[], penalty: number) {
-  return softmax(scores.map((s, i) => s - penalty * (scores.length - 1 - i)));
+  return biasedRow(scores, penalty).weights;
 }
 // Continuous frequency ramp from YaRN §3, without rounding boundaries to channels.
 export function bands(i: number, s: number, d = 8, training = 4096) {
@@ -37,6 +47,7 @@ export function bands(i: number, s: number, d = 8, training = 4096) {
   return {
     omega,
     cycles,
+    fast,
     pi: omega / s,
     ntk: omega * s ** ((-2 * i) / (d - 2)),
     yarn: omega * (fast + (1 - fast) / s),
@@ -196,4 +207,40 @@ export function balance([[a, b], [c, d]]: number[][]) {
     [t, 1 - t],
     [1 - t, t],
   ];
+}
+
+// A small linear MLA example. Rows are output coordinates.
+export const downProjection = [
+  [1, 1, 0],
+  [0, 0, 1],
+];
+export const keyProjection = [
+  [1, 2],
+  [0, -1],
+  [1, 0],
+];
+export const valueProjection = [
+  [1, 0],
+  [1, -1],
+  [0, 2],
+];
+export function encodeKV(hidden: number[]) {
+  const c = downProjection.map((row) => dot(row, hidden));
+  return {
+    c,
+    key: keyProjection.map((row) => dot(row, c)),
+    value: valueProjection.map((row) => dot(row, c)),
+  };
+}
+
+// Earliest input with any route to the final position. Walk the allowed
+// edges backwards and return one witness in forward, layer-by-layer order.
+export function earliestRoute(n: number, widths: number[]) {
+  let j = n - 1;
+  const path = [j];
+  for (let layer = widths.length - 1; layer >= 0; layer--) {
+    j = Math.max(0, j - widths[layer] + 1);
+    path.unshift(j);
+  }
+  return path;
 }

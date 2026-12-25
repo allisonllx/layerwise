@@ -93,10 +93,25 @@ function Tree({ scan = false }: { scan?: boolean }) {
           </>
         )}
       </div>
+      {scan && step === end && (
+        <div>
+          <p className="sys-caption">
+            One packed array · row {row} owns slots {offsets[index]} through{' '}
+            {offsets[index] + counts[index] - 1}, counting from zero.
+          </p>
+          <div className="coop-packing" aria-hidden>
+            {counts.map((count, i) => (
+              <span key={i} data-chosen={i === index} style={{ flex: count }}>
+                {i + 1}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
       <Playback frame={step} max={end} onChange={seek} />
       <Result>
         {!step ? (
-          'Start with one count per row.'
+          'Each cell starts as one row’s count. A dot below is a sum we haven’t computed yet.'
         ) : scan ? (
           <>
             Look {distance} {distance === 1 ? 'place' : 'places'} left.{' '}

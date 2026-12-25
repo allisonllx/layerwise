@@ -1,0 +1,34 @@
+.lw-equation {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 4px 0;
+  color: var(--ink);
+  font-size: 1em;
+  line-height: 1.5;
+  text-align: center;
+  overscroll-behavior-x: contain;
+}
+.lw-equation .katex-display {
+  margin: 0;
+  width: max-content;
+  min-width: 100%;
+}
+.lw-equation .katex,
+.lw-inline .katex {
+  font-size: 1.1em;
+  overflow-wrap: normal;
+}
+.lw-equation .katex *,
+.lw-inline .katex * {
+  box-sizing: content-box;
+}
+.lw-inline {
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .lw-equation .katex {
+    font-size: 1em;
+  }
+}

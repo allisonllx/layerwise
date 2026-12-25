@@ -72,3 +72,20 @@
 .systems .coop-axis span:nth-child(4) {
   left: 75%;
 }
+.coop-packing {
+  display: flex;
+  gap: 2px;
+  margin-block: 5px;
+}
+.coop-packing span {
+  background: var(--wash);
+  font-size: 13px;
+  text-align: center;
+  border-radius: 4px;
+  padding-block: 5px;
+}
+.coop-packing [data-chosen='true'] {
+  background: var(--teal);
+  color: white;
+  font-weight: 700;
+}

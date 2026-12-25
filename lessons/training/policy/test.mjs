@@ -4,6 +4,7 @@ import {
   sample,
   sigmoid,
   expectation,
+  splitKL,
   regularized,
   critic,
   clipped,
@@ -76,6 +77,19 @@ test('PPO only flattens the improving side, including for a negative advantage',
         assert.equal(r.flat, v > 0 === (y === a > 0) && v !== 0);
       }
 });
+test('probability to actor score at the default point and both clipping boundaries', () => {
+  for (const four of [true, false]) {
+    const advantage = four ? 0.5 : -0.5;
+    const slope = (p) => clipped(logit(p), 0.5, four, advantage, 0.2).grad;
+    // For 4 the ratio is 2p, for 5 it is 2(1-p). Both give -p(1-p).
+    near(slope(0.55), -0.2475);
+    near(sigmoid(logit(0.55) - slope(0.55)), 11 / (11 + 9 * Math.exp(-0.2475)));
+    near(slope(0.6), -0.24);
+    near(slope(0.65), 0);
+    near(slope(0.2), -0.16);
+  }
+});
+
 test('GRPO population deviation, centring, identical rewards and per-sample reference correction', () => {
   const ys = [true, false, false, false];
   const g = group(0, ys, true, 0);
@@ -117,4 +131,29 @@ test('exact proxy updates improve score but can harm correctness', () => {
   }
   assert.ok(train(20, 2)[20].correct < train(0, 2)[0].correct);
   assert.ok(train(20, 0)[20].held < 0.2);
+});
+
+test('KL direction selects the averaging distribution and the gradient', () => {
+  const a = splitKL(0.8, 0.5),
+    b = splitKL(0.5, 0.8);
+  near(a.total, 0.8 * Math.log(1.6) + 0.2 * Math.log(0.4));
+  near(b.total, Math.log(1.25));
+  assert.ok(a.rows[1].term < 0 && a.total > 0);
+  assert.throws(() => splitKL(0.5, 0), RangeError);
+  for (let i = 1; i < 20; i++)
+    for (let j = 1; j < 20; j++) {
+      const z = logit(i / 20),
+        q = j / 20;
+      const a = splitKL(i / 20, q);
+      assert.ok(a.total >= -1e-14);
+      if (i === j) near(a.total, 0);
+      near(
+        diff((v) => splitKL(sigmoid(v), q).total, z),
+        regularized(z, q, 1).penaltyGrad,
+      );
+      near(
+        diff((v) => splitKL(q, sigmoid(v)).total, z),
+        i / 20 - q,
+      );
+    }
 });

@@ -1,40 +1,70 @@
 /* eslint-disable nextjs/no-html-link-for-pages */
+import { Equation } from '../../components/equation';
+import './flow.css';
 import { useState } from 'react';
-import { Lab, Range, Choice, Result, Bars, lesson, fmt, vec } from './ui';
-import { capacity, route, dot, expertCost } from './model';
+import { Lab, Range, Choice, Result, Bars, lesson, fmt } from './ui';
+import { capacity, route, dot, expertCost, sum, seq } from './model';
 const names = ['Expert A', 'Expert B', 'Expert C', 'Expert D'];
 function Route() {
   const [a, set] = useState(1),
     [k, pick] = useState(2);
-  const r = route([a, 1, 0.5, -1], k),
+  const logits = [a, 1, 0.5, -1],
+    exp = logits.map((x) => Math.exp(x)),
+    r = route(logits, k),
+    kept = sum(r.selected.map((i) => r.probs[i])),
     v = [-2, 3, 1, 4];
   return (
     <Lab>
-      <Range
-        label="Logit A"
-        min={-2}
-        max={3}
-        step={0.25}
-        value={a}
-        onChange={set}
-      />
-      <Range
-        label="Experts per token"
-        min={1}
-        max={4}
-        value={k}
-        onChange={pick}
-      />
+      <div className="ml-pair">
+        <Range
+          label="Expert A · raw score"
+          min={-2}
+          max={3}
+          step={0.25}
+          value={a}
+          onChange={set}
+        />
+        <Range
+          label="Experts per token"
+          min={1}
+          max={4}
+          value={k}
+          onChange={pick}
+        />
+      </div>
+      <table className="flow-table" aria-label="Softmax routing for one token">
+        <thead>
+          <tr>
+            <th>Expert</th>
+            <th>Logit</th>
+            <th>
+              <Equation inline>{'e^{\\text{logit}}'}</Equation>
+            </th>
+            <th>Share</th>
+            <th>Run?</th>
+          </tr>
+        </thead>
+        <tbody>
+          {logits.map((v, i) => (
+            <tr key={i}>
+              <th>{'ABCD'[i]}</th>
+              <td data-mark={i === 0}>{v}</td>
+              <td>{fmt(exp[i])}</td>
+              <td className="flow-share">
+                <i style={{ width: r.probs[i] * 100 + '%' }} />
+                {(100 * r.probs[i]).toFixed(1)}%
+              </td>
+              <td>{r.selected.includes(i) ? 'Yes' : '–'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <p className="sys-caption">
-        Softmax of {vec([a, 1, 0.5, -1])} · selected bars in full colour
+        Softmax transforms each logit into a positive number with the
+        exponential. Divide by the column total {fmt(sum(exp))} to get a share.
+        For A that’s {fmt(exp[0])} ÷ {fmt(sum(exp))} ≈{' '}
+        {(100 * r.probs[0]).toFixed(1)}%.
       </p>
-      <Bars
-        names={names}
-        values={r.probs}
-        limit={1}
-        active={r.selected}
-        percent
-      />
       <svg
         className="ml-wires"
         viewBox="0 0 350 165"
@@ -83,9 +113,13 @@ function Route() {
         </text>
       </svg>
       <Result>
-        Keep {r.selected.map((i) => 'ABCD'[i]).join(' + ')}. Renormalised
-        weights {vec(r.weights)} applied to {vec(v)} give{' '}
-        <strong>{fmt(dot(r.weights, v))}</strong>.
+        The chosen experts have {(100 * kept).toFixed(1)}% of the original
+        weight. Divide each kept share by that total to make them sum to one.
+        <br />
+        {r.selected
+          .map((i) => fmt(r.weights[i]) + ' × (' + v[i] + ')')
+          .join(' + ')}{' '}
+        ≈ <strong>{fmt(dot(r.weights, v))}</strong>
       </Result>
     </Lab>
   );
@@ -97,6 +131,10 @@ function Balance() {
     1.2 + (kind === 'Varied' ? i * 0.12 : 0),
     ...[0, 1, 2].map((j) => (i % 3 === j ? 1 : 0)),
   ]);
+  const gaps = rows.map((row) => {
+    const p = route(row, 1).probs;
+    return p[0] - Math.max(...p.slice(1));
+  });
   const winners = rows.map(
     (row) => route(row, 1, [-bias, 0, 0, 0]).selected[0],
   );
@@ -118,9 +156,24 @@ function Balance() {
         onChange={set}
       />
       <Bars names={names} values={loads} limit={12} />
-      <p className="sys-caption">
-        Assignments in token order · {winners.map((i) => 'ABCD'[i]).join(' ')}
-      </p>
+      <div>
+        <p className="sys-caption">
+          Winner per token · penalty must exceed A’s lead to switch. Ties stay
+          with A.
+        </p>
+        <div className="flow-grid flow-pool">
+          {winners.map((w, i) => (
+            <span key={i} data-live={w === 0}>
+              {'ABCD'[w]}
+            </span>
+          ))}
+        </div>
+        <p className="sys-caption">
+          A’s lead over the runner-up starts at {fmt(gaps[0])} for token 1 and
+          ends at {fmt(gaps[11])} for token 12. The penalty subtracts {bias}{' '}
+          from A’s share for selection only.
+        </p>
+      </div>
       <Result>
         With three slots per expert,{' '}
         <strong>
@@ -150,12 +203,32 @@ function Budget() {
           onChange={extra}
         />
       </div>
+      <div>
+        <p className="sys-caption">
+          One square per expert · {k} selected (R), {shared} shared (S), {n - k}{' '}
+          idle (–)
+        </p>
+        <div className="flow-grid flow-pool">
+          {seq(shared).map((i) => (
+            <span key={'S' + i} data-used>
+              S
+            </span>
+          ))}
+          {seq(n).map((i) => (
+            <span key={i} data-live={i < k}>
+              {i < k ? 'R' : '–'}
+            </span>
+          ))}
+        </div>
+      </div>
       <Bars
         names={['Stored · M', 'Active · M']}
         values={[r.stored, r.active]}
       />
       <Result>
-        20M common weights + ({k} routed + {shared} shared) × 10M ={' '}
+        Store 20M common weights + ({n} routed + {shared} shared) × 10M ={' '}
+        {r.stored}M. <br />
+        Use 20M + ({k} selected + {shared} shared) × 10M ={' '}
         <strong>{r.active}M active</strong>. Storing the full layer at two bytes
         per weight takes {2 * r.stored} MB.
       </Result>
@@ -179,13 +252,25 @@ function Latent() {
           step={512}
         />
       </div>
-      <p className="sys-caption">Dispatch and return · KiB per token</p>
+      <div className="flow-layers">
+        <span>One vector · 4,096 numbers</span>
+        <b>↓ Project once to {width.toLocaleString('en-US')}</b>
+        <span>
+          {k} remote {k === 1 ? 'expert' : 'experts'} · each receives{' '}
+          {width.toLocaleString('en-US')} numbers and returns as many
+        </span>
+        <b>↓ Mix, then project once to 4,096</b>
+      </div>
+      <p className="sys-caption">
+        Dispatch and return · {k} × 2 trips × {width.toLocaleString('en-US')}{' '}
+        numbers × 2 bytes ÷ 1,024 bytes per KiB
+      </p>
       <Bars
         names={['Full', 'Latent']}
         values={[r.plainBytes / 1024, r.latentBytes / 1024]}
       />
       <p className="sys-caption">
-        Projection work · million multiply-accumulates
+        Matrix work · millions of multiply-accumulates
       </p>
       <Bars
         names={['Full', 'Latent']}
@@ -211,21 +296,26 @@ export default lesson(
         </>
       ),
       intro:
-        'Imagine replacing one feed-forward network with four alternatives. A small router scores each expert from the token’s hidden vector. Only the highest-scoring experts run.',
+        'A feed-forward network transforms every token. Could we store four such networks, called experts, but pay to run just two? A small router reads the token vector and predicts one score per expert. These raw scores are logits. We can edit A’s logit directly.',
       tryThis:
         'Set Experts per token to 1. Move A just below B’s score of 1. Then allow two experts and compare the output.',
       Lab: Route,
       caption:
-        'Four fixed scalar expert responses make the mixture easy to check. Ties favour earlier letters.',
+        'The links show who runs. The percentages on the right are weights after selection. We fixed A, B, C and D’s responses at −2, 3, 1 and 4. Ties favour earlier letters.',
       takeaway:
         'Soft scores can lead to a hard switch in computation. The selected experts share the output according to their relative weights.',
       explain: 'Why renormalise?',
       deeper: (
         <p>
-          After selecting k indices, we divide each kept probability by their
-          sum. This equals applying softmax to the selected logits. Different
-          routers use other conventions. Here k = 1 always gives the winner
-          weight one.
+          A common router learns one vector per expert. Its dot product with the
+          token representation gives the expert’s logit s. Softmax turns those
+          logits into shares p. Keep the k highest in a set K.
+          <Equation>{String.raw`p_i=\frac{e^{s_i}}{\sum_j e^{s_j}}`}</Equation>
+          Inside K we use the following weights. Outside K the weight is zero.
+          <Equation>{String.raw`w_i=\frac{p_i}{\sum_{j\in K}p_j}`}</Equation>
+          This equals running softmax on just the selected logits. At k = 1 the
+          sole winner has weight one. Other routers can keep the original share
+          instead.
         </p>
       ),
     },
@@ -238,12 +328,12 @@ export default lesson(
         </>
       ),
       intro:
-        'Twelve tokens arrive together. Each prefers A, with a different runner-up. On separate devices the last expert to finish can hold everyone else up. Try discouraging A without changing its original score.',
+        'Send twelve tokens to one expert each. All prefer A. Their second choices cycle through B, C and D. If four devices run one expert each, three devices sit idle while A works. Can we redirect the tokens with the smallest preference for A?',
       tryThis:
         'Find a penalty that fills all four experts evenly. Switch to Equal. Can the same trick still work?',
       Lab: Balance,
       caption:
-        'Top one per token. We subtract the penalty after softmax for selection only. Three slots is an illustrative processing limit.',
+        'The penalty is measured in shares. A penalty of 0.1 subtracts ten percentage points. Equal gives A the same lead on all tokens. Each expert can handle three tokens per wave here.',
       takeaway:
         'A bias can spread traffic, but identical preference margins can make every token switch at once. A balanced count says nothing about answer quality.',
       explain: 'How does a production router learn balance?',
@@ -267,7 +357,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Some computations may be useful on every token. A shared expert always runs, alongside a few routed experts. Count what has to be stored separately from what one token uses.',
+        'Rather than spending a routing slot on the same common skill again and again, give it a shared expert that runs on every token. Here each expert has ten million weights. The rest of this example layer uses twenty million more on every token.',
       tryThis:
         'Double the routed pool with selection fixed. Now add one shared expert. Which change affects both bars?',
       Lab: Budget,
@@ -294,9 +384,9 @@ export default lesson(
         </>
       ),
       intro:
-        'If experts live on other devices, a token can take several trips across the network. Project it into a narrower space once, run the selected experts there, combine their replies and project back.',
+        'Remote experts need a copy of the token. Could we send fewer numbers? Each latent coordinate is a learned combination of input features. For example, [3, 1] might become one difference, 2. Experts read and return these shorter vectors. A final matrix maps their combined answer back to the original width.',
       tryThis:
-        'Keep the latent width at 2,048. Start with two experts, then raise the count. When does the extra projection pay for itself in arithmetic?',
+        'At width 2,048 change the count from two to three. Why do bytes fall in both cases while the arithmetic only improves at three?',
       Lab: Latent,
       caption:
         'A teaching budget with model width 4,096 and gated expert hidden width 1,024. Each expert is remote. Shared local work and router costs are excluded.',
@@ -305,12 +395,17 @@ export default lesson(
       explain: 'What does the accounting include?',
       deeper: (
         <p>
-          Each selected expert receives and returns a vector of width w at two
-          bytes per number, for 4kw bytes. The three expert matrices cost 3kwh
-          multiply-accumulates. The latent path also pays 2dw to project down
-          and up once per token. Actual dispatch can combine traffic to experts
-          on one device. This counts logical payload and arithmetic, without
-          predicting latency.
+          Let d = 4,096 be the original width, w the transmitted width, h =
+          1,024 the middle width of each gated expert and k the number selected.
+          Count one multiply and add together as one MAC. A dense expert has
+          three projections, each with wh weights. Add two conversions of size
+          dw for the latent path.
+          <Equation>{String.raw`\mathrm{MACs}_{\rm full}=3kdh`}</Equation>
+          <Equation>{String.raw`\mathrm{MACs}_{\rm latent}=3kwh+2dw`}</Equation>
+          At w = 2,048 the conversions cost about 16.8 million MACs. Each expert
+          saves about 6.3 million. Two savings fall short and three cover the
+          cost. Actual devices may group messages. Equal width after expansion
+          does not recover all the original information.
         </p>
       ),
     },

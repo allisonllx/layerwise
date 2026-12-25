@@ -104,3 +104,75 @@ export function encode(
   const error = rows.reduce((sum, row) => sum + row.error, 0) / rows.length;
   return { scales, rows, error, payload, bytes: payload + 4 * scales.length };
 }
+
+export const formats = {
+  FP32: { e: 8, f: 23, max: (2 - 2 ** -23) * 2 ** 127 },
+  FP16: { e: 5, f: 10, max: 65504 },
+  BF16: { e: 8, f: 7, max: (2 - 2 ** -7) * 2 ** 127 },
+  E4M3FN: { e: 4, f: 3, max: 448 },
+  E5M2: { e: 5, f: 2, max: 57344 },
+  E2M1: { e: 2, f: 1, max: 6 },
+} as const;
+export type FloatKind = keyof typeof formats;
+
+// Teaching casts use the nearest finite code with an explicit overflow flag.
+// This differs from e.g. IEEE infinity on overflow. The presets are exact binary inputs.
+export function inspectFloat(input: number, format: FloatKind) {
+  const { e, f, max } = formats[format],
+    bias = 2 ** (e - 1) - 1;
+  const mag = Math.abs(input);
+  const rounded = roundFloat(mag, f, 1 - bias);
+  const stored = Math.min(max, rounded);
+  const exp = Math.max(1 - bias, Math.floor(Math.log2(stored)));
+  const normal = stored >= 2 ** (1 - bias);
+  const step = 2 ** (exp - f);
+  const mantissa = stored / step - (normal ? 2 ** f : 0);
+  const sign = Number(input < 0 || Object.is(input, -0));
+  const bits = [
+    String(sign),
+    (normal ? exp + bias : 0).toString(2).padStart(e, '0'),
+    mantissa.toString(2).padStart(f, '0'),
+  ];
+  return {
+    bits,
+    sign,
+    exp,
+    bias,
+    f,
+    e,
+    max,
+    step,
+    normal,
+    mantissa,
+    clipped: rounded > max,
+    value: sign ? -stored : stored,
+  };
+}
+
+// Explicit round-up scale convention, on 32 finite weights.
+// Each block is stored as one shared power of two and 32 mini-floats.
+export function microBlock(values: number[], kind: 'E4M3FN' | 'E2M1') {
+  if (values.length !== 32 || !values.every(Number.isFinite))
+    throw RangeError('Expected 32 finite weights');
+  const peak = Math.max(...values.map(Math.abs));
+  const exponent =
+    peak === 0
+      ? 0
+      : Math.min(
+          127,
+          Math.max(-127, Math.ceil(Math.log2(peak / formats[kind].max))),
+        );
+  const scale = 2 ** exponent;
+  const rows = values.map((x) => {
+    const code = inspectFloat(x / scale, kind).value;
+    return { x, code, restored: code * scale };
+  });
+  return {
+    rows,
+    exponent,
+    scale,
+    peak,
+    bytes: 1 + (kind === 'E2M1' ? 16 : 32),
+    lost: rows.filter((r) => r.x !== 0 && r.code === 0).length,
+  };
+}

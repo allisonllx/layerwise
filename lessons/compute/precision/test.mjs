@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   tileWork,
+  inspectFloat,
+  microBlock,
   half,
   dotTrace,
   fp8,
@@ -141,4 +143,66 @@ test('same eight-weight calibration can favor either eight-bit format', () => {
       assert.equal(data.bytes, format === 'INT4' ? 8 : 12);
     }
   }
+});
+
+test('stored bit fields and spacing match independent binary examples', () => {
+  assert.deepEqual(inspectFloat(-1.5, 'FP16').bits, [
+    '1',
+    '01111',
+    '1000000000',
+  ]);
+  assert.equal(inspectFloat(257, 'BF16').value, 256);
+  assert.equal(inspectFloat(257, 'FP16').value, 257);
+  assert.equal(inspectFloat(2049, 'FP16').step, 2);
+  assert.equal(inspectFloat(65536, 'FP16').clipped, true);
+  assert.equal(inspectFloat(65536, 'BF16').value, 65536);
+  assert.equal(inspectFloat(1.125, 'E5M2').value, 1);
+  assert.equal(inspectFloat(1.125, 'E4M3FN').value, 1.125);
+  assert.equal(inspectFloat(131072, 'E5M2').value, 57344);
+  for (const x of [0, 1.5, -1.5, 257, 2049, 65536, 0.25, 1 + 2 ** -24]) {
+    const buf = new DataView(new ArrayBuffer(4));
+    buf.setFloat32(0, x);
+    assert.equal(
+      inspectFloat(x, 'FP32').bits.join(''),
+      buf.getUint32(0).toString(2).padStart(32, '0'),
+    );
+  }
+  for (let code = 0; code < 127; code++) {
+    const e = Math.floor(code / 8),
+      m = code % 8,
+      x = e === 0 ? m / 512 : (1 + m / 8) * 2 ** (e - 7);
+    assert.equal(
+      inspectFloat(x, 'E4M3FN').bits.join(''),
+      code.toString(2).padStart(8, '0'),
+    );
+  }
+});
+test('MX uses a single byte for 32 values and discrete jumps when the peak crosses six', () => {
+  const block = [...weights(1), ...weights(1), ...weights(1), ...weights(6)];
+  const a = microBlock(block, 'E2M1');
+  assert.equal(a.scale, 1);
+  assert.equal(a.bytes, 17);
+  assert.equal(a.rows[1].restored, 0.5);
+  block[31] = 7;
+  const b = microBlock(block, 'E2M1');
+  assert.equal(b.scale, 2);
+  assert.equal(b.rows[1].restored, 0);
+  assert.equal(b.rows[31].restored, 8);
+  const wide = microBlock(block, 'E4M3FN');
+  assert.equal(wide.scale, 1 / 64);
+  assert.equal(wide.rows[1].restored, 0.5);
+  assert.equal(wide.bytes, 33);
+  for (let peak = 2; peak <= 48; peak++) {
+    block[31] = peak;
+    const m = microBlock(block, 'E2M1');
+    const grid = [0, 0.5, 1, 1.5, 2, 3, 4, 6].map((x) => x * m.scale);
+    for (const { x, restored } of m.rows)
+      assert.equal(
+        Math.abs(restored - x),
+        Math.min(...grid.map((y) => Math.abs(y - Math.abs(x)))),
+      );
+    assert.ok(m.scale * 6 >= peak && m.scale * 3 < peak);
+  }
+  assert.equal(microBlock(Array(32).fill(0), 'E2M1').lost, 0);
+  assert.throws(() => microBlock([1], 'E2M1'), RangeError);
 });

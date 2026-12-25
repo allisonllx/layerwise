@@ -87,3 +87,4 @@
     padding: 5px;
   }
 }
+.ad-update span[data-ignore="false"]{background:var(--mint);color:var(--teal);font-weight:700}

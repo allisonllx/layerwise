@@ -1,15 +1,17 @@
+import { Equation } from '../../../components/equation';
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { useState } from 'react';
 import {
   Lab,
   Range,
+  Choice,
   Playback,
   Result,
   Bars,
   lesson,
   fmt,
 } from '../../modern/ui';
-import { sample, expectation, regularized, sigmoid } from './model';
+import { sample, splitKL, expectation, regularized, sigmoid } from './model';
 
 function Rollout() {
   const [z, change] = useState(0),
@@ -87,14 +89,19 @@ function Rollout() {
       <Playback frame={step} max={5} onChange={seek} delay={1800} />
       <Result>
         {[
-          'The marker picks a token. Green means 4.',
+          'The line is a draw between 0 and 1. A draw in the green share picks 4. This is generation.',
           'A checker scores this answer. No weights have changed.',
-          'Advantage A measures the surprise in the reward.',
+          s.advantage === 0
+            ? 'The checker gave exactly the expected reward. This sample has no push.'
+            : s.advantage > 0
+              ? 'Better than predicted. Positive advantage A favours the sampled token.'
+              : 'Worse than predicted. Negative advantage A discourages the sampled token.',
           'Recompute the sampled token’s probability to build the loss.',
-          'Differentiate the loss with respect to z. Hold the answer and A fixed.',
+          'Hold the sampled token and A fixed. The final number in parentheses is 1 if we sampled 4, otherwise 0. A negative loss slope raises z.',
         ][step] ?? (
           <>
-            After one step, P(4) moves from {fmt(s.p)} to{' '}
+            Subtract the loss slope from z. Read the resulting probability with
+            the same sigmoid. P(4) moves from {fmt(s.p)} to{' '}
             <strong>{fmt(s.after)}</strong>.
           </>
         )}
@@ -137,6 +144,88 @@ function Baseline() {
         {fmt(r.variance)}
         <br />
         {fmt(p)} × ({fmt(r.a)}) + {fmt(1 - p)} × ({fmt(r.c)})
+      </Result>
+    </Lab>
+  );
+}
+function Direction() {
+  const [p, move] = useState(0.8),
+    [q, set] = useState(0.5),
+    [first, pick] = useState('Policy');
+  const policy = first === 'Policy',
+    start = policy ? p : q,
+    end = policy ? q : p;
+  const { rows, total } = splitKL(start, end);
+  return (
+    <Lab>
+      <div className="ml-pair">
+        <Range
+          label="Policy P(4)"
+          value={p}
+          min={0.05}
+          max={0.95}
+          step={0.05}
+          onChange={move}
+        />
+        <Range
+          label="Reference P(4)"
+          value={q}
+          min={0.05}
+          max={0.95}
+          step={0.05}
+          onChange={set}
+        />
+      </div>
+      <Choice
+        label="Whose answers do we average over?"
+        options={['Policy', 'Reference']}
+        value={first}
+        onChange={pick}
+      />
+      <div>
+        {['Policy', 'Reference'].map((name, i) => {
+          const prob = i ? q : p;
+          return (
+            <div className="rl-split" key={name} data-weight={name === first}>
+              <span>
+                {name}
+                {name === first ? ' · weights' : ''}
+              </span>
+              <div>
+                <i style={{ width: 100 * prob + '%' }} />
+              </div>
+              <span>
+                4 · {fmt(prob)}　5 · {fmt(1 - prob)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div>
+        <p className="sys-caption">
+          For each reply, multiply its share in the selected row by the log of
+          its probability ratio.
+        </p>
+        {rows.map((r, i) => (
+          <div key={i} className="rl-term">
+            <b>{i + 4}</b>
+            <Equation>{String.raw`${fmt(r.weight)}\ln\frac{${fmt(r.weight)}}{${fmt(r.other)}} \approx ${fmt(r.term)}`}</Equation>
+          </div>
+        ))}
+      </div>
+      <Result>
+        {policy ? 'Policy ‖ reference' : 'Reference ‖ policy'} ·{' '}
+        <strong>{fmt(total)} nats</strong>
+        <br />
+        {p === q ? (
+          'Same predictions. Both terms vanish.'
+        ) : (
+          <>
+            The negative term comes from reply {start > end ? '5' : '4'}. The
+            weighted sum stays positive. Swap the order and the sum is{' '}
+            {fmt(splitKL(end, start).total)}.
+          </>
+        )}
       </Result>
     </Lab>
   );
@@ -199,7 +288,7 @@ export default lesson(
         </>
       ),
       intro:
-        'A fixed preference pair tells us which reply someone liked. Now let the model try its own answer. Its policy is the distribution it samples from. For “2 + 2 =”, one trainable score z gives P(4) = sigmoid(z). The only other answer is 5. A checker gives 1 for a correct answer and 0 otherwise.',
+        'A fixed preference pair tells us which reply someone liked. Now let the model try its own answer. Its policy is the distribution it samples from. For “2 + 2 =”, a single score z sets the odds. At zero, 4 and 5 are equally likely. A higher score favours 4. A checker gives 1 for a correct answer and 0 otherwise.',
       tryThis:
         'Step through the six stages. Then move the draw to 0.8 and replay. Can the probability of 4 rise even when the model sampled 5?',
       Lab: Rollout,
@@ -210,14 +299,17 @@ export default lesson(
       explain: 'Where does the backward formula come from?',
       deeper: (
         <p>
-          For y = 1 when we sample 4 and 0 otherwise, the derivative of log
-          probability is y − P(4). Multiply the{' '}
+          Call the answer indicator y. It is 1 for a sampled 4 and 0 for a
+          sampled 5. The probability of 4 is the sigmoid of z. For advantage A,
+          the loss slope is
+          <Equation>{String.raw`\frac{\partial L}{\partial z}=A\big(\sigma(z)-y\big)`}</Equation>
+          It comes from multiplying the{' '}
           <a href="/training/gradients#prediction">negative log probability</a>{' '}
-          by A = reward − baseline. Its derivative is A × (P(4) − y). This is a
-          REINFORCE sample. The checker can be discrete because we differentiate
-          the policy’s score for a fixed action. In a longer reply the state
-          includes the prompt and earlier tokens. A final reward can affect many
-          such terms.
+          by A = reward − baseline. The baseline is the predicted reward before
+          the draw. This is a REINFORCE sample. The checker can be discrete
+          because we differentiate the policy’s score for a fixed action. In a
+          longer reply the state includes the prompt and earlier tokens. A final
+          reward can affect many such terms.
         </p>
       ),
     },
@@ -241,12 +333,55 @@ export default lesson(
       explain: 'Why does the baseline cancel?',
       deeper: (
         <p>
-          Write p = P(4). The average loss gradient is p(1 − b)(p − 1) + (1 −
-          p)(−b)p = −p(1 − p). That also comes from differentiating the negative
-          expected reward, −p. Treat b as constant in the policy gradient. A
-          baseline that depends on the sampled action can change the average.
+          Write p for the chance of drawing 4 and b for the prediction. The two
+          conditional slopes are (1 − b)(p − 1) and −bp. Weight them by the
+          chance of drawing each answer.
+          <Equation>{String.raw`p(1-b)(p-1)-(1-p)bp`}</Equation>
+          <Equation>{String.raw`= -p(1-p)=\frac{d(-p)}{dz}`}</Equation>
+          Treat b as constant in the policy gradient. A baseline that depends on
+          the sampled action can change the average.
         </p>
       ),
+    },
+    {
+      id: 'direction',
+      label: 'KL direction',
+      title: (
+        <>
+          Whose idea of <em>surprising?</em>
+        </>
+      ),
+      intro:
+        'An earlier copy of the model gave 4 and 5 equal odds. Now the policy gives 4 an 80% chance. To measure how much the predictions differ, imagine drawing a long list of replies. A list from the policy contains more fours than a list from the reference. That changes the average.',
+      tryThis:
+        'Leave both sliders alone and switch which model supplies the list. Watch the two weights. Now make the predictions agree.',
+      Lab: Direction,
+      caption:
+        'Green is the share of fours and tan is the share of fives. The selected distribution goes first in the ratio and supplies the weights. We use natural logs, so the unit is a nat. Values are rounded for display.',
+      takeaway:
+        'Kullback–Leibler divergence (KL) counts an average log probability ratio. The order matters. A policy trained from its own replies often pays the policy-first penalty. Let’s see how that changes the update.',
+      explain: 'Which direction is forward?',
+      deeper: (
+        <>
+          <p>
+            Write P for the first distribution, Q for the second and y for a
+            reply. Average over the first distribution.
+          </p>
+          <Equation>{String.raw`D_{\mathrm{KL}}(P\Vert Q)=\sum_y P(y)\ln\frac{P(y)}{Q(y)}`}</Equation>
+          <p>
+            In distillation, taking the teacher or reference as the target,
+            “forward” commonly means reference first. “Reverse” means policy
+            first. Some authors use different naming conventions. Read the
+            arguments to see which answers carry weight.
+          </p>
+          <p>
+            If Q assigns zero to a reply P can produce, the divergence is
+            infinite. Our controls stay inside the range where both replies are
+            possible. Neither direction measures whether an answer is correct.
+          </p>
+        </>
+      ),
+      next: 'Charge for drift',
     },
     {
       id: 'kl',
@@ -257,7 +392,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Only a 4 earns a point, so expected reward equals P(4). Pushing it higher can change behaviour we wanted to keep. Freeze a copy of an earlier policy as a reference. A Kullback–Leibler (KL) penalty charges for changing the distribution. With only two answers we can calculate it exactly.',
+        'Only 4 earns a point. Maximising reward alone would push its probability toward one. On a whole language model we might lose useful behaviour along the way. Add a cost for drifting from the frozen reference. The knob β sets how much that cost matters.',
       tryThis:
         'Start at z = 1 with the reference at 0.5. Raise β past 1. Watch the total loss gradient change sign.',
       Lab: Anchor,
@@ -268,11 +403,16 @@ export default lesson(
       explain: 'Compute the two terms',
       deeper: (
         <p>
-          For current probability p and reference q, forward KL is p ln(p/q) +
-          (1 − p) ln((1 − p)/(1 − q)). Its derivative is p(1 − p) × (z −
-          logit(q)), where logit(q) = ln(q/(1 − q)). Minimise −p + β KL. With
-          longer replies we usually estimate terms from samples. Next we’ll keep
-          the model that generated a sample separate from this reference.
+          Let p be the policy’s probability of 4, q the reference’s and z the
+          trainable score. Expected reward is p. Minimise its negative plus the
+          policy-first penalty.
+          <Equation>{String.raw`L=-p+\beta D_{\mathrm{KL}}(\pi\Vert\pi_{\rm ref})`}</Equation>
+          The derivative of p is p(1 − p). The penalty contributes that slope
+          times β and the difference in log odds.
+          <Equation>{String.raw`\frac{dL}{dz}=p(1-p)\big[-1+\beta(z-z_{\rm ref})\big]`}</Equation>
+          <Equation>{String.raw`z_{\rm ref}=\ln\frac{q}{1-q}`}</Equation>
+          With longer replies we usually estimate terms from samples. Next we’ll
+          keep the model that generated a sample separate from this reference.
         </p>
       ),
     },
@@ -289,6 +429,7 @@ export default lesson(
       'https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html',
     ],
     ['Ouyang et al. · InstructGPT', '2203.02155'],
+    ['Gu et al. · Forward and reverse KL in distillation', '2306.08543'],
     ['DeepSeek · DeepSeek-R1', '2501.12948'],
   ],
 );

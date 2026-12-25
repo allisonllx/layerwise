@@ -12,14 +12,18 @@ import {
 } from '../../modern/ui';
 import { prompts, example, update, type Prompt } from './model';
 
+import { Equation } from '../../../components/equation';
+import { LossPlot } from './loss-plot';
+
 function Prediction() {
   const [prompt, pick] = useState<Prompt>(prompts[0]);
   const [score, set] = useState(0);
   const r = example(prompt, 0, score);
+  const mass = Math.exp(score);
   return (
     <Lab>
       <Choice
-        label="Prefix seen by the model"
+        label="Question shown to the model"
         options={prompts}
         value={prompt}
         onChange={pick}
@@ -28,7 +32,7 @@ function Prediction() {
         <span>{prompt}</span>
         <span>→</span>
         <strong>{r.target}</strong>
-        <small>Recorded next token</small>
+        <small>Target from the training record</small>
       </div>
       <Range
         label="Score for 4 · z"
@@ -38,21 +42,103 @@ function Prediction() {
         step={0.25}
         onChange={set}
       />
-      <Bars
-        names={['4', '5']}
-        values={[r.p, 1 - r.p]}
-        limit={1}
-        percent
-        active={[r.y ? 0 : 1]}
-      />
+      <table className="tg-table">
+        <thead>
+          <tr>
+            <th>Token</th>
+            <th>Score</th>
+            <th>Exp. of score</th>
+            <th>Chance</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[4, 5].map((token, i) => (
+            <tr key={token}>
+              <th scope="row">
+                {token}
+                {r.target === token ? ' ✓' : ''}
+              </th>
+              <td>{i ? 0 : score}</td>
+              <td>
+                <Equation inline>{'e^{' + (i ? 0 : score) + '}'}</Equation> ≈{' '}
+                {fmt(i ? 1 : mass)}
+              </td>
+              <td>{(100 * (i ? 1 - r.p : r.p)).toFixed(1)}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div>
+        <p className="sys-caption">
+          Divide each positive amount by their total, about {fmt(mass + 1)}. The
+          tick marks the target.
+        </p>
+        <Bars
+          names={['4', '5']}
+          values={[r.p, 1 - r.p]}
+          limit={1}
+          percent
+          active={[r.y ? 0 : 1]}
+        />
+      </div>
       <Result>
-        Loss = −ln({fmt(r.y ? r.p : 1 - r.p)}) ≈ <strong>{fmt(r.loss)}</strong>
-        <br />{' '}
+        Loss for {r.target} ≈ −ln({fmt(r.y ? r.p : 1 - r.p)}) ≈{' '}
+        <strong>{fmt(r.loss)}</strong>
+        <br />
         {score === 0
           ? 'Both answers are equally likely.'
           : score > 0 === !!r.y
             ? 'The correct token is ahead.'
             : 'The wrong token is ahead.'}
+      </Result>
+    </Lab>
+  );
+}
+function Slope() {
+  const [prompt, pick] = useState<Prompt>(prompts[0]);
+  const [z, set] = useState(0);
+  const r = example(prompt, 0, z);
+  const next = example(prompt, 0, z + 0.1);
+  return (
+    <Lab>
+      <Choice
+        label="Question"
+        options={prompts}
+        value={prompt}
+        onChange={pick}
+      />
+      <Range
+        label="Score for 4 · z"
+        min={-3}
+        max={3}
+        step={0.25}
+        value={z}
+        onChange={set}
+      />
+      <LossPlot
+        label={'Loss for target ' + r.target + ' by score for 4'}
+        ticks={[-4, -2, 0, 2, 4]}
+        points={Array.from({ length: 81 }, (_, i) => [
+          i / 10 - 4,
+          example(prompt, 0, i / 10 - 4).loss,
+        ])}
+        bottom={0}
+        top={4.2}
+        cursor={[z, r.loss]}
+        slope={r.dz}
+      />
+      <div>
+        <b>Loss if the score rises by 0.1</b>
+        <p>
+          Starting at {fmt(r.loss)}, the slope predicts a change of {fmt(r.dz)}{' '}
+          × 0.1 ≈ {fmt(r.dz * 0.1)}.
+        </p>
+      </div>
+      <Result>
+        Estimated loss {fmt(r.loss + r.dz * 0.1)} · actual {fmt(next.loss)}
+        <br />
+        The slope is <strong>{fmt(r.dz)}</strong>. To lower this loss,{' '}
+        {r.dz < 0 ? 'raise' : 'lower'} the score for 4.
       </Result>
     </Lab>
   );
@@ -65,22 +151,26 @@ function Backward() {
     rate = 0.5;
   const { before: r, weight, bias, after } = update(prompt, w, b, rate);
   const stages = [
-    <>Forward · Multiply x by w and add b to get the score for 4.</>,
     <>
-      Forward · The target is {r.target}. Read its probability to compute the
-      loss.
+      Forward · This prompt gives x = {r.x}. Multiply by the weight, then add
+      the bias. The score for 5 stays at zero.
     </>,
     <>
-      Backward · Use y = 1 for 4 and 0 for 5. The loss slope at z is p(4) − y ={' '}
-      {fmt(r.p)} − {r.y} ≈ <strong>{fmt(r.dz)}</strong>.
+      Forward · The record calls for {r.target}. Take the negative log of its
+      probability, about {fmt(r.y ? r.p : 1 - r.p)}.
     </>,
     <>
-      Backward · Multiply that slope by x for w and by 1 for b. Neither
-      parameter has moved yet.
+      Backward · The slope is the chance of 4 minus {r.y} because the target is{' '}
+      {r.target}. That gives {fmt(r.p)} − {r.y} ≈ {fmt(r.dz)}.
     </>,
     <>
-      Update · Subtract half of each slope. Now w = {fmt(weight)} and b ={' '}
-      {fmt(bias)}. Run forward again and the loss goes from {fmt(r.loss)} to{' '}
+      Backward · Raising w {r.x > 0 ? 'raises' : 'lowers'} the score, so its
+      slope is {fmt(r.dz)} × ({r.x}). Adding 1 to b adds 1 to the score. The
+      loss slope for b is therefore {fmt(r.dz)} × 1 = {fmt(r.dz)}.
+    </>,
+    <>
+      Update · Subtract half of each slope. Now w ≈ {fmt(weight)} and b ≈{' '}
+      {fmt(bias)}. Testing the new pair takes loss from {fmt(r.loss)} to{' '}
       <strong>{fmt(after.loss)}</strong>.
     </>,
   ];
@@ -102,33 +192,34 @@ function Backward() {
       />
       <div className="tg-graph">
         <div className="tg-branches">
-          <div data-now={frame === 3}>
-            w × x = {w} × {r.x}
-            {frame >= 3 && <b>∂L/∂w ≈ {fmt(r.dw)}</b>}
+          <div data-now={frame >= 3}>
+            w × x = {w} × ({r.x}){frame >= 3 && <b>Weight slope {fmt(r.dw)}</b>}
+            {frame === 4 && <b>New w ≈ {fmt(weight)}</b>}
           </div>
-          <div data-now={frame === 3}>
+          <div data-now={frame >= 3}>
             b = {b}
-            {frame >= 3 && <b>∂L/∂b ≈ {fmt(r.db)}</b>}
+            {frame >= 3 && <b>Bias slope {fmt(r.db)}</b>}
+            {frame === 4 && <b>New b ≈ {fmt(bias)}</b>}
           </div>
         </div>
         <span aria-hidden="true">{frame >= 2 ? '↖　　 ↗' : '↘　　 ↙'}</span>
         <div data-now={frame === 0 || frame === 2}>
-          z = wx + b = {r.z}
-          {frame >= 2 && <b>∂L/∂z ≈ {fmt(r.dz)}</b>}
+          Score for 4 · z = wx + b = {r.z}
+          {frame >= 2 && <b>Score slope {fmt(r.dz)}</b>}
         </div>
         <span aria-hidden="true">{frame >= 2 ? '↑' : '↓'}</span>
         <div data-now={frame === 1}>
           {frame === 0 ? (
-            'Next · score the answer'
+            'Next · check against target ' + r.target
           ) : (
             <>
-              p(4) ≈ {fmt(r.p)} · L ≈ {fmt(r.loss)}
+              P(4) ≈ {fmt(r.p)} · loss ≈ {fmt(r.loss)}
             </>
           )}
         </div>
       </div>
       <Result>{stages[frame]}</Result>
-      <Playback frame={frame} max={4} onChange={seek} delay={2200} />
+      <Playback frame={frame} max={4} onChange={seek} delay={3200} />
     </Lab>
   );
 }
@@ -144,29 +235,73 @@ export default lesson(
         </>
       ),
       intro:
-        'Imagine a model that can answer with just 4 or 5. The training record says “2 + 2 = 4”. Give the model everything through the equals sign and ask how much probability it assigns to the recorded answer. A tiny probability carries a big penalty, called the loss.',
+        'Two tutors both answer “4” to “2 + 2”. One gives it a 51% chance. The other says 99%. Which one has more to learn? Give a tiny model two possible next tokens, 4 and 5. It assigns each a raw score, or logit. Softmax turns the scores into probabilities.',
       tryThis:
-        'Raise the score to 1, then to 4. The favourite stays the same between those settings. What happens to the loss? Keep the score at 4 and switch to 2 + 3.',
+        'Keep the score for 5 at zero. Raise the score for 4 from 1 to 4, then switch the question. Which numbers change?',
       Lab: Prediction,
       caption:
-        'Two raw scores, called logits. We vary the score for 4 and hold the score for 5 at zero. The darker bar marks the target.',
+        'You supply the score by hand. Switching the question changes only the recorded target. The display rounds after calculation.',
       takeaway:
-        'Cross-entropy for one recorded token is the negative natural log of its probability. Even a correct prediction leaves room to improve. To train the model, we need to find which weights pushed that score up or down.',
-      explain: 'Where did those probabilities come from?',
+        'Loss measures the cost of the prediction. We use cross-entropy, the negative natural log of the target’s probability. A confident mistake costs much more than a close call. How much would nudging the score help?',
+      explain: 'Why exponentials and a logarithm?',
       deeper: (
         <>
           <p>
-            Softmax exponentiates each score and divides by the sum. For scores
-            [z, 0], p(4) = exp(z)/(exp(z) + 1). This is the sigmoid of z. The
-            remaining probability goes to 5. At z = 0 either target costs −ln(½)
-            ≈ 0.693.
+            Call the score for 4 <i>z</i>. Exponentiation makes even a negative
+            score positive. The score for 5 is zero, so its exponential is one.
+            Divide by the total to get each token’s share.
+          </p>
+          <Equation>{String.raw`p(4)=\frac{e^z}{e^z+1},\quad p(5)=1-p(4)`}</Equation>
+          <p>
+            At a tie each answer costs about 0.693. Halving the target
+            probability adds another 0.693 to the loss every time. Adding losses
+            across a sequence is equivalent to taking the negative log of the
+            product of its conditional probabilities.
           </p>
           <p>
-            In <a href="/transformer#attention">a Transformer</a>, each position
-            predicts the following token. Shift the labels one place so the
-            score at “=” meets the target “4”. A causal mask keeps later tokens
-            hidden. Given a recorded sequence, we can score many such positions
-            in one forward pass without generating any answers.
+            A <a href="/transformer#attention">Transformer</a> can score many
+            positions in one forward pass. Shift the labels by one token so the
+            prediction at “=” meets the target “4”. A causal mask hides later
+            tokens.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'slope',
+      label: 'Reading a slope',
+      title: (
+        <>
+          Which way is <em>downhill?</em>
+        </>
+      ),
+      intro:
+        'Imagine trying every setting of the score slider. Each setting gives one loss. Joining those points draws a curve. At the current score, a short straight line follows the curve’s tilt. Its slope, or derivative, tells us how sensitive the loss is to a small move.',
+      tryThis:
+        'Start at zero. Raise the score toward 3 and watch the line flatten. Now change the target to 5. Which direction reduces loss?',
+      Lab: Slope,
+      caption:
+        'The horizontal axis is the score for 4. Height is loss. The dashed line is the tangent at the dot. A positive slope means moving right increases loss.',
+      takeaway:
+        'A steep slope means the same small nudge changes loss more. The slope predicts nearby changes, and its sign tells us which way to move. In a model, weights produce the score. How do we pass this information back to them?',
+      explain: 'How can we calculate the slope exactly?',
+      deeper: (
+        <>
+          <p>
+            Let <i>y</i> be 1 when 4 is the target and 0 when 5 is the target.
+            Apply the negative log to the target probability from softmax. Both
+            cases fit one expression for the loss <i>L</i>.
+          </p>
+          <Equation>{String.raw`L(z)=\ln(1+e^z)-yz`}</Equation>
+          <p>
+            Differentiate with respect to the score. The slope of the log term
+            is the derivative of its input divided by that input.
+          </p>
+          <Equation>{String.raw`\frac{dL}{dz}=\frac{e^z}{1+e^z}-y=p(4)-y`}</Equation>
+          <p>
+            At a tie with target 4, the slope is 0.5 − 1 = −0.5. An increase of
+            0.1 in the score should lower loss by about 0.05. The tangent gives
+            an estimate because the slope changes as you move.
           </p>
         </>
       ),
@@ -176,32 +311,39 @@ export default lesson(
       label: 'Backpropagation',
       title: (
         <>
-          Which way should a <em>weight move?</em>
+          Who gets <em>the credit?</em>
         </>
       ),
       intro:
-        'Now compute the score. Give the first prompt a feature x = 1 and the second x = −1. Multiply by a weight w and add a bias b. Backpropagation walks this calculation in reverse to find the slope of the loss with respect to each parameter. Together those slopes form the gradient.',
+        'Give each question a tag x. Use +1 for “2 + 2” and −1 for “2 + 3”. A weight w multiplies the tag. A bias b adds the same amount to either score for 4. Backpropagation follows these operations in reverse to find a loss slope for each parameter. Those slopes together form the gradient.',
       tryThis:
-        'Step through to the two branches. Switch prompts. Which slope changes sign? Advance once more to apply the update.',
+        'Step to the weight and bias slopes. Switch prompts. Which slope changes sign? Advance once more to apply an update.',
       Lab: Backward,
       caption:
-        'The graph shows the original pass. ∂L/∂w means the slope of loss L as w changes. The final step tests new parameters on that same record.',
+        'The arrows follow the original calculation forwards, then carry slopes back. Only the last step changes the parameters. We invented these tags to distinguish two prompts. They teach no general rule of addition.',
       takeaway:
-        'The bias moves both scores for token 4 together. The weight moves them in opposite directions. The two prompts agree on the weight but disagree on the bias. How should we combine their votes?',
+        'Gradient descent subtracts each slope times a learning rate, here 0.5. Both records favour raising w, but they pull b in opposite directions. How should we combine their votes?',
       explain: 'Why multiply slopes going backwards?',
       deeper: (
         <>
           <p>
-            Let y be 1 for target 4 and 0 for target 5. The loss is ln(1 +
-            exp(z)) − yz. Differentiating gives p(4) − y. Increasing w by a tiny
-            amount changes z by x times that amount. The chain rule gives ∂L/∂w
-            = (p(4) − y)x. For b, the multiplier is 1.
+            The score z equals wx + b. For a tiny increase in w, its change is x
+            times that increase. The same increase in b changes z one for one.
+            The chain rule multiplies these local slopes by the slope from the
+            loss.
           </p>
+          <Equation>{String.raw`\frac{\partial L}{\partial w}=\frac{dL}{dz}\,x,\qquad \frac{\partial L}{\partial b}=\frac{dL}{dz}\,1`}</Equation>
           <p>
-            At the initial settings the first example gives two slopes of −0.5.
-            Subtracting 0.5 times each slope raises w to 1.25 and b to −0.75.
-            This feature is supplied by hand. The model has learned nothing
-            about adding unfamiliar numbers.
+            The partial derivative symbol ∂ means we vary one parameter while
+            holding the other fixed. At the initial settings for “2 + 2”, both
+            slopes are −0.5. Using the same gradient for both updates gives the
+            new weight below, and the bias rises from −1 to −0.75.
+          </p>
+          <Equation>{String.raw`w_{\rm new}=1-0.5(-0.5)=1.25`}</Equation>
+          <p>
+            In larger networks the same weight may affect loss through several
+            paths. Backpropagation adds those contributions before the optimizer
+            updates that weight.
           </p>
         </>
       ),

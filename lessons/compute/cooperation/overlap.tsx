@@ -1,3 +1,4 @@
+import { Equation } from '../../../components/equation';
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { useState } from 'react';
 import { Choice, Lab, Range, Result, lesson } from '../../modern/ui';
@@ -154,7 +155,17 @@ function Pipeline() {
         />
       </div>
       <Timeline data={data} limit={baseline} />
+      {batches > 1 && (
+        <p className="sys-caption">
+          Batch 2 can start copying at {data.moves[1].start} ms. Its kernel
+          waits for two things · its own data at {data.moves[1].end} ms and the
+          end of kernel 1 at {data.kernels[0].end} ms. The later time wins.
+        </p>
+      )}
       <Result>
+        {batches > 1 && buffers === 'Two buffers' && (
+          <Equation>{String.raw`(${copy}+${compute})+${batches - 1}\cdot${Math.max(copy, compute)}=${data.finish}`}</Equation>
+        )}
         {data.finish} ms to finish, {saved} ms saved against {baseline} ms in
         sequence.{' '}
         {batches === 1 ? (

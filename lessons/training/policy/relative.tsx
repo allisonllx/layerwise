@@ -1,3 +1,4 @@
+import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import { Lab, Range, Choice, Result, Bars, lesson, fmt } from '../../modern/ui';
 import { critic, sample, clipped, group, logit, sigmoid } from './model';
@@ -51,6 +52,19 @@ function Critic() {
     </Lab>
   );
 }
+function ActorStep({ z, slope }: { z: number; slope: number }) {
+  return (
+    <p>
+      The slider sets the probability of 4. The actor learns its log odds z.
+      Divide the chance of 4 by the chance of 5 and take the natural log.
+      <Equation>{String.raw`z=\ln\frac{${fmt(sigmoid(z))}}{${fmt(1 - sigmoid(z))}}\approx ${Number(z.toFixed(5))}`}</Equation>
+      With a step size of 1, subtract the loss slope once. Convert the new score
+      back to a probability with the sigmoid function.
+      <Equation>{String.raw`z'=${Number(z.toFixed(5))}-(${Number(slope.toFixed(5))})\approx ${Number((z - slope).toFixed(5))}`}</Equation>
+      <Equation>{String.raw`P'(4)=\frac{1}{1+e^{-z'}}\approx ${Number(sigmoid(z - slope).toFixed(5))}`}</Equation>
+    </p>
+  );
+}
 function Clip() {
   const [ans, pick] = useState('4'),
     [p, move] = useState(0.55),
@@ -87,7 +101,9 @@ function Clip() {
         onChange={adjust}
       />
       <p>
-        A = {a} · ratio = {fmt(c.like)} ÷ 0.5 = <b>{fmt(c.ratio)}</b>
+        Advantage = {Number(four)} − 0.5 = {a}. The saved {ans} now has{' '}
+        {fmt(c.like)} probability. Its ratio to the old probability is{' '}
+        {fmt(c.like)} ÷ 0.5 = <b>{fmt(c.ratio)}</b>.
       </p>
       <svg
         className="rl-chart"
@@ -144,14 +160,43 @@ function Clip() {
         ))}
       </svg>
       <Result>
-        Objective = min({fmt(c.raw)}, {fmt(c.bound)}) ={' '}
-        <strong>{fmt(-c.loss)}</strong>
+        Raw · {fmt(c.ratio)} × ({a}) = {fmt(c.raw)}
         <br />
-        {c.flat ? 'On the plateau' : 'On the slope'} · loss gradient{' '}
-        {fmt(c.grad)}
+        Clipped · {fmt(c.capped)} × ({a}) = {fmt(c.bound)}
+        <br />
+        Keep the lower objective · <strong>{fmt(-c.loss)}</strong>
+        <br />
+        {c.flat ? 'On the plateau' : 'On the slope'} · loss slope on z{' '}
+        {Number(c.grad.toFixed(5))}
         <br />
         One step takes P(4) to {fmt(sigmoid(z - c.grad))}.
       </Result>
+      <details className="sys-investigate">
+        <summary>From the ratio curve to the next probability</summary>
+        <p>
+          The graph measures credit against the ratio. To update the model,
+          first find how fast that ratio changes with the actor’s score z. For p
+          = P(4) the sigmoid slope is p(1 − p).{' '}
+          {four
+            ? 'The saved reply is 4, so its probability rises with z.'
+            : 'The saved reply is 5. Its probability is 1 − p, so flip the sign.'}
+          Divide by the old probability of 0.5.
+        </p>
+        <Equation>{String.raw`\frac{dr}{dz}=${four ? '' : '-'}\frac{${p}\times ${fmt(1 - p)}}{0.5}\approx ${Number((((four ? 1 : -1) * p * (1 - p)) / 0.5).toFixed(5))}`}</Equation>
+        {c.flat ? (
+          <p>
+            The chosen objective is flat. Moving the ratio slightly buys no
+            credit here, so this sample’s loss slope is zero.
+          </p>
+        ) : (
+          <p>
+            We minimise negative credit. Multiply the ratio slope by minus the
+            advantage.
+            <Equation>{String.raw`\frac{dL}{dz}=-(${a})\frac{dr}{dz}\approx ${Number(c.grad.toFixed(5))}`}</Equation>
+          </p>
+        )}
+        <ActorStep z={z} slope={c.grad} />
+      </details>
     </Lab>
   );
 }
@@ -183,10 +228,26 @@ function Group() {
         onChange={choose}
       />
       <p>
-        Mean reward {fmt(g.avg)} · standard deviation {fmt(g.sd)}
+        Mean reward = {count} ÷ 4 = {fmt(g.avg)}. Spread (standard deviation) ={' '}
+        {fmt(g.sd)}.
+        {g.sd > 0 && (
+          <>
+            <br />
+            For a 4, take 1 − {fmt(g.avg)}
+            {mode === 'Standardise' ? ' and divide by ' + fmt(g.sd) : ''}. For a
+            5, start from 0 instead.
+          </>
+        )}
       </p>
       <Bars
-        names={g.entries.map((e) => 'Reply ' + e.answer)}
+        names={g.entries.map(
+          (e, i) =>
+            String.fromCharCode(65 + i) +
+            ' · ' +
+            e.answer +
+            ' → ' +
+            Number(e.answer === 4),
+        )}
         values={g.entries.map((e) => e.advantage)}
         limit={1.75}
         symmetric
@@ -225,7 +286,7 @@ function Group() {
         )}
         Policy loss {fmt(g.policy)} + {beta} × {fmt(g.penalty)} penalty
         <br />
-        Gradient {fmt(g.pg)} + ({fmt(g.reg)}) = {fmt(g.grad)}
+        Slope on z · {fmt(g.pg)} + ({fmt(g.reg)}) ≈ {fmt(g.grad)}
         <br />
         P(4) after one step · <strong>{fmt(sigmoid(z - g.grad))}</strong>
       </Result>
@@ -249,6 +310,28 @@ function Group() {
           ¹ Negative clipped objective, before the reference penalty. Average
           each column over all four samples.
         </p>
+        <p>
+          For each reply, use the same clipped loss slope as before. For the
+          reference term let t be reference probability divided by current
+          probability. The slope of the penalty on z is (1 − t) times the slope
+          of log probability, which is 1 − P(4) for 4 and −P(4) for 5.
+        </p>
+        <div className="rl-samples">
+          <b>Token</b>
+          <b>Loss slope</b>
+          <b>Penalty slope</b>
+          <b>With β</b>
+          {g.entries.map((entry, i) => (
+            <div key={i}>
+              <span>{entry.answer}</span>
+              <span>{fmt(entry.grad)}</span>
+              <span>{fmt(entry.kg)}</span>
+              <span>{fmt(entry.grad + beta * entry.kg)}</span>
+            </div>
+          ))}
+        </div>
+        <p>Average the last column to get the combined slope, {fmt(g.grad)}.</p>
+        <ActorStep z={z} slope={g.grad} />
       </details>
     </Lab>
   );
@@ -289,28 +372,30 @@ export default lesson(
       label: 'PPO clipping',
       title: (
         <>
-          When is a reply <em>too familiar?</em>
+          When should we <em>stop pushing?</em>
         </>
       ),
       intro:
-        'The old policy gave each answer probability 0.5. Change only the current policy and score the saved reply again. Divide its new probability by its old one. Proximal Policy Optimization (PPO) multiplies this ratio by advantage A twice, once as is and once with the ratio clipped. Keep the smaller product. The loss is its negative.',
+        'A saved reply was useful once. If we keep training on it, how much extra credit should it earn? In Proximal Policy Optimisation (PPO) compare its probability now to its probability when sampled. A ratio of 1 means no change. Watch the curve flatten when the change is already favourable.',
       tryThis:
         'Move P(4) above 0.6. Switch the saved answer to 5. Why does the flat part move to the other side? Then try P(4) = 0.2.',
       Lab: Clip,
       caption:
-        'Higher is better. Green traces the clipped objective. The dashed line extends the raw objective. Gold spans 1 ± ε. The critic gave V = 0.5.',
+        'Higher is better. The dashed line gives unlimited credit. The solid curve takes the lower of two products. For the second, hold the ratio inside the gold band from 1 − ε to 1 + ε. Both use a critic prediction of 0.5.',
       takeaway:
         'A good reply stops earning extra credit when it is already much more likely. A bad reply stops earning credit for getting rarer. Clipping leaves the corrective slope in the other direction.',
       explain: 'Why take the smaller value?',
       deeper: (
         <p>
-          Maximise min(rA, clamp(r, 1 − ε, 1 + ε)A). For negative A, multiplying
-          reverses the ordering. The plateau is then below the lower ratio
-          threshold. We minimise the negative of this objective and choose the
-          sloped derivative exactly at the bend. Clipping does not constrain the
-          final probabilities. Other replies and shared weights can still move
-          them. The old policy is a sampling snapshot. A frozen reference used
-          for KL can be much older.
+          Call the probability ratio r, its clipped version c and the advantage
+          A. We train by minimising the negative of the lower objective.
+          <Equation>{String.raw`L=-\min(rA,cA)`}</Equation>
+          For negative A, multiplying reverses the ordering. The plateau is then
+          below the lower ratio threshold. We choose the sloped derivative
+          exactly at the bend. Clipping does not constrain the final
+          probabilities. Other replies and shared weights can still move them.
+          The old policy is a sampling snapshot. A frozen reference used for KL
+          can be much older.
         </p>
       ),
     },
@@ -328,7 +413,7 @@ export default lesson(
         'Try one correct reply, then two, then four. With four correct, set P(4) to 0.7 and increase β. What can still move the policy?',
       Lab: Group,
       caption:
-        'Four saved one-token replies. Old and reference P(4) stay at 0.5. Clip width 0.2. A tied group gets zero advantages.',
+        'Each row shows a reply ID, its token → reward, then its advantage. The old and reference models both give 4 a probability of 0.5. We reuse the PPO clip width of 0.2.',
       takeaway:
         'When all scores match, there is no contrast to learn from. A separate reference penalty can still move the policy. Even a strong contrast is only as useful as the reward behind it.',
       explain: 'How do these numbers relate to DeepSeekMath?',
@@ -339,14 +424,19 @@ export default lesson(
             times the sampled penalty t − ln(t) − 1, where t = reference
             probability / current probability for that reply. Then average.
             Gradients treat the saved tokens, advantages, old and reference
-            policies as constants. This sample penalty estimates forward KL
-            under current-policy draws. A reused batch can differ from exact KL.
+            policies as constants. Under current-policy draws this term
+            estimates policy-first KL. A reused batch from the old policy may
+            give a different expectation. Differentiating with the samples held
+            fixed need not give the exact KL gradient.
           </p>
           <p>
-            Here the standard deviation divides by group size before taking the
-            square root. Implementations vary. Centre only isolates the removal
-            of this division studied in Dr. GRPO. All replies have length one,
-            so this experiment cannot show its length correction.
+            Call the four rewards R and their mean μ. We use population spread.
+            Some implementations use a different divisor. If all four tie, we
+            set the advantages to zero.
+            <Equation>{String.raw`s=\sqrt{\tfrac14\sum_{i=1}^4 (R_i-\mu)^2}`}</Equation>{' '}
+            Centre only isolates the removal of this division studied in Dr.
+            GRPO. All replies have length one, so this experiment cannot show
+            its length correction.
           </p>
         </>
       ),

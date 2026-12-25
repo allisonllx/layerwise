@@ -22,7 +22,8 @@ export const modern = [
     concepts: [
       ['Position Interpolation', 'stretch'],
       ['NTK-aware scaling', 'base'],
-      ['YaRN and LongRoPE', 'bands'],
+      ['YaRN', 'bands'],
+      ['LongRoPE', 'longrope'],
     ],
   },
   {
@@ -36,6 +37,8 @@ export const modern = [
     concepts: [
       ['MHA, MQA and GQA', 'groups'],
       ['Latent attention · MLA', 'latent'],
+      ['Matrix absorption', 'absorption'],
+      ['The MLA cache', 'packing'],
     ],
   },
   {
@@ -72,9 +75,11 @@ export const modern = [
     question: 'What happens between attention layers?',
     description:
       'Change the scale of a hidden vector, then trace two branches of a gated feed-forward network.',
-    keywords: 'layernorm pre norm normalization Llama MLP activation',
+    keywords: 'layernorm pre norm normalization Llama MLP activation ReLU GELU SiLU GEGLU residual stream',
     concepts: [
+      ['Residual stream', 'branches'],
       ['RMSNorm', 'norm'],
+      ['Activations and gates', 'activation'],
       ['SwiGLU', 'gate'],
     ],
   },
@@ -102,7 +107,8 @@ export const modern = [
     keywords:
       'attention residuals Block AttnRes skip connections manifold constrained hyper connections mHC Sinkhorn Kimi K3 DeepSeek V4',
     concepts: [
-      ['Residuals and AttnRes', 'residual'],
+      ['Residual addition', 'sum'],
+      ['Attention Residuals', 'residual'],
       ['Block AttnRes', 'blocks'],
       ['Hyper-Connections and mHC', 'streams'],
     ],
