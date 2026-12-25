@@ -4,7 +4,7 @@
 
 How does a model decide which word comes next? And when a hundred people ask it a question at once, who gets an answer first?
 
-Layerwise is a collection of 39 interactive lessons about neural networks and the systems that run them. Change an input, step through a calculation or replay a queue of requests. Everything runs in your browser.
+Layerwise has eight interactive tracks covering neural networks, training, inference, search, safety and robotics. Change an input, step through a calculation or replay a queue of requests. Everything runs in your browser.
 
 **[Open Layerwise](https://learn-layerwise.vercel.app/)** · [Chapter overview](#chapter-overview) · [Run locally](#run-locally) · [Technical notes](#technical-notes)
 
@@ -65,7 +65,7 @@ Trace a tensor from a PyTorch expression to a GPU kernel. The experiments run lo
 | [02 · From threads to memory](https://learn-layerwise.vercel.app/compute/execution) | Why do neighbouring threads matter? | Trace coalesced accesses, then pad a tile to avoid bank conflicts. |
 | [03 · Matrix multiplication](https://learn-layerwise.vercel.app/compute/gemm) | How often do you need to fetch a row? | Build a dot product, reuse inputs and count padded work. |
 | [04 · Mixed precision](https://learn-layerwise.vercel.app/compute/precision) | Where does rounding enter a product? | Fill a warp’s matrix fragments and change the accumulation order. |
-| [05 · Quantization](https://learn-layerwise.vercel.app/compute/quantization) | What fits in four bits? | Compare INT4, INT8 and FP8 on the same row of weights. |
+| [05 · Quantization](https://learn-layerwise.vercel.app/compute/quantization) | What fits in four bits? | Change a weight and see when its neighbours disappear in INT4, FP8 and microscaled blocks. |
 | [06 · Parallel cooperation](https://learn-layerwise.vercel.app/compute/cooperation) | How do threads agree on where to write? | Reduce counts, scan offsets and fuse two kernels. |
 | [07 · Asynchronous execution](https://learn-layerwise.vercel.app/compute/overlap) | Can a transfer start before the current kernel finishes? | Test a missing dependency and compare one buffer with two. |
 | [08 · Kernel laboratory](https://learn-layerwise.vercel.app/compute/tuning) | Which tile would you measure first? | Compare nine configurations, inspect resource limits and find tied estimates. |
@@ -80,13 +80,25 @@ Follow two possible answers from cross-entropy through fine-tuning and alignment
 | [02 · Choosing an update](https://learn-layerwise.vercel.app/training/optimizers) | Why can a smaller step learn faster? | Combine examples, keep a history of gradients and compare update rules. |
 | [03 · Training memory](https://learn-layerwise.vercel.app/training/memory) | Which values can we afford to forget? | Trade extra forward passes for memory, then preserve a contrastive loss across small chunks. |
 | [04 · Distributed training](https://learn-layerwise.vercel.app/training/sharding) | How can several devices make one update? | Average gradients across replicas and divide training state between workers. |
-| [05 · Fine-tuning](https://learn-layerwise.vercel.app/training/finetuning) | Which tokens and weights should change the model? | Mark the response, train an adapter and inspect the error introduced by a compressed base. |
+| [05 · Fine-tuning](https://learn-layerwise.vercel.app/training/finetuning) | Which tokens and weights should change the model? | Trace a LoRA update, train a query to retrieve the right page and compare the effects of a compressed base. |
 | [06 · Learning preferences](https://learn-layerwise.vercel.app/training/preferences) | What can we learn from a pair of replies? | Fit a reward from comparisons, then use the same pair to change a policy directly. |
 | [07 · From reward to gradient](https://learn-layerwise.vercel.app/training/policy) | How does a sampled answer teach the model? | Trace one answer from a random draw to an update. Try a different baseline and a reference policy. |
 | [08 · Reusing replies](https://learn-layerwise.vercel.app/training/relative) | When should training stop reinforcing a good answer? | Fit a critic, inspect a clipped update and replace the critic with a group of replies. |
 | [09 · Testing the reward](https://learn-layerwise.vercel.app/training/evaluation) | Did the model learn the task or the shortcut? | Train against an imperfect score, test a change of prompt and audit the reward on unseen examples. |
 
-**Follow one idea across all five tracks.** Start with [self-attention](https://learn-layerwise.vercel.app/transformer#attention). See how [head sharing](https://learn-layerwise.vercel.app/modern/cache) reduces stored keys and values, how [FlashAttention](https://learn-layerwise.vercel.app/systems/flash) avoids writing scores and how a [matrix tile](https://learn-layerwise.vercel.app/compute/gemm#tiles) reuses inputs. Finally, [trace a training step](https://learn-layerwise.vercel.app/training/policy#rollout) to see how a token prediction can change the weights.
+### 06 · Robotics and embodied AI
+
+Follow a library robot from its first reach to a complete delivery. The [robotics guide](docs/robotics/README.md) follows the book through motion, perception, learning, planning and evaluation. In the sandbox, vary the load and sensor noise to test when to stop.
+
+### 07 · AI safety and interpretability
+
+Start with a reward that can be gamed. Trace a prediction to its internal features, change one component and measure what happens. The [chapter overview](lib/safety-catalog.ts) continues through model evaluation, oversight and agent permissions.
+
+### 08 · Search and retrieval
+
+A passenger wants to take a bicycle on the ferry. The [retrieval guide](docs/retrieval/README.md) follows the search from words and vectors through approximate indexes, ranking, evidence selection and evaluation.
+
+**Follow one idea across tracks.** Start with [self-attention](https://learn-layerwise.vercel.app/transformer#attention). See how [head sharing](https://learn-layerwise.vercel.app/modern/cache) reduces stored keys and values, how [FlashAttention](https://learn-layerwise.vercel.app/systems/flash) avoids writing scores and how a [matrix tile](https://learn-layerwise.vercel.app/compute/gemm#tiles) reuses inputs. Finally, [trace a training step](https://learn-layerwise.vercel.app/training/policy#rollout) to see how a token prediction can change the weights.
 
 ## Visual preview
 
@@ -98,6 +110,7 @@ Follow two possible answers from cross-entropy through fine-tuning and alignment
 
 The lessons use small examples so you can inspect individual calculations. Systems timings and speedups come from illustrative models. They are not hardware benchmarks.
 
+- [Worked examples and teaching review](docs/teaching/README.md) walks through the revised figures, mathematical checks and optional questions across all eight tracks.
 - [Model notes](docs/MODEL-NOTES.md) cover training examples, recorded data, assumptions and validation scripts.
 - [Training and alignment guide](docs/training/README.md) follows each loss, gradient and update.
 - [GPU programming guide](docs/compute/README.md) explains the kernel lab’s cost model and limitations.
@@ -117,7 +130,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). The app uses Next.js, React and TypeScript. The lesson indexes live in [lesson-catalog.ts](lib/lesson-catalog.ts), [modern-catalog.ts](lib/modern-catalog.ts), [systems-catalog.ts](lib/systems-catalog.ts), [compute-catalog.ts](lib/compute-catalog.ts) and [training-catalog.ts](lib/training-catalog.ts).
+Open [localhost:3000](http://localhost:3000). The app uses Next.js, React and TypeScript. The lesson indexes live in [lesson-catalog.ts](lib/lesson-catalog.ts), [modern-catalog.ts](lib/modern-catalog.ts), [systems-catalog.ts](lib/systems-catalog.ts), [compute-catalog.ts](lib/compute-catalog.ts), [training-catalog.ts](lib/training-catalog.ts), [robotics-catalog.ts](lib/robotics-catalog.ts), [safety-catalog.ts](lib/safety-catalog.ts) and [retrieval-catalog.ts](lib/retrieval-catalog.ts).
 
 | Command | Purpose |
 | --- | --- |
