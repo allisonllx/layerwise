@@ -54,6 +54,10 @@ function Lesson({ restart }: { restart: () => void }) {
   const e = useExperiment();
   return (
     <LessonReader
+      continueWith={{
+        href: '/modern/state#delta',
+        label: 'Compare another way to update a memory',
+      }}
       title="Inside Mamba"
       stepIds={mambaChapterIds}
       pages={pages}

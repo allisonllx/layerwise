@@ -14,6 +14,14 @@ function Trace({
   scale: number;
 }) {
   const { calls, duration, ttft, gap } = result;
+  const [chosen, choose] = useState(1);
+  const number = Math.min(calls.length, chosen);
+  const call = calls[number - 1];
+  const previous =
+    calls
+      .slice(0, number - 1)
+      .filter((c) => c.decode)
+      .at(-1)?.end ?? 0;
   return (
     <div>
       <div className="chunking-key">
@@ -23,10 +31,11 @@ function Trace({
         </span>
       </div>
       <div className="chunking-time">
-        {calls.map((c) => (
+        {calls.map((c, i) => (
           <div
             key={c.start}
             className="chunking-call"
+            data-inspect={number === i + 1}
             style={{ width: ((c.end - c.start) / scale) * 100 + '%' }}
             title={c.start + '–' + c.end + ' ms'}
           >
@@ -41,6 +50,46 @@ function Trace({
         Your longest wait <strong>{gap} ms</strong> · ◆ Their first token{' '}
         <strong>{ttft} ms</strong>
       </div>
+      <details className="chunking-inspector">
+        <summary>Trace the calls · {name}</summary>
+        <label>
+          Inspect call{' '}
+          <select
+            aria-label={'Call in ' + name}
+            value={number}
+            onChange={(e) => choose(Number(e.target.value))}
+          >
+            {calls.map((c, i) => (
+              <option value={i + 1} key={i}>
+                {i + 1} · {c.start}–{c.end} ms
+              </option>
+            ))}
+          </select>
+        </label>
+        <p>
+          From {call.start} ms, add 2 ms of setup + {call.decode} decode +{' '}
+          {call.prompt} prompt at 1 ms each. This call ends at{' '}
+          <b>{call.end} ms</b>.
+        </p>
+        <p>
+          {call.decode ? (
+            <>
+              Your reply advances. Since your previous token at {previous} ms
+              you waited {call.end} − {previous} = {call.end - previous} ms.
+            </>
+          ) : previous && !calls.slice(number).some((c) => c.decode) ? (
+            'Your reply is complete.'
+          ) : (
+            <>Your reply waits. Its last token arrived at {previous} ms.</>
+          )}{' '}
+          {call.first && (
+            <>
+              The final chunk delivers the other user’s first token at{' '}
+              {call.end} ms.
+            </>
+          )}
+        </p>
+      </details>
     </div>
   );
 }

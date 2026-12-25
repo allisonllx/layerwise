@@ -1,3 +1,4 @@
+import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import { Choice, Playback, Range } from '../controls';
 import type { SystemLesson } from '../types';
@@ -78,9 +79,23 @@ function Round({ draft }: { draft: string[] }) {
         delay={1400}
       />
       <p className="sys-caption">
-        Scripted greedy choices · one word per token. Strikes mark the mismatch
-        and any unusable predictions after it. The outlined word comes from the
-        target.
+        {checked ? (
+          discarded ? (
+            <>
+              After “The {draft.slice(0, kept + 1).join(' ')}”, the target
+              predicts “{target[kept + 1]}”. Correcting “{draft[kept]}” to “
+              {target[kept]}” changes that input. Everything to its right needs
+              a fresh check.
+            </>
+          ) : (
+            <>
+              The fifth column sees “The {draft.join(' ')}”. Since every guess
+              matches, that input stays valid.
+            </>
+          )
+        ) : (
+          'Each target column sees “The” plus just the draft words to its left. After verification, strikes mark discarded words and an outline marks the target’s contribution.'
+        )}
       </p>
     </div>
   );
@@ -110,6 +125,10 @@ function Cost() {
     estimate(i, percent / 100, draft / 100, extra / 100),
   );
   const current = rows[k];
+  const chances = Array.from(
+    { length: k },
+    (_, i) => (percent / 100) ** (i + 1),
+  );
   const max = Math.max(...rows.map((r) => r.speed));
   return (
     <div className="sys-stack">
@@ -148,6 +167,39 @@ function Cost() {
         One ordinary target step costs 1 unit. Each guess adds draft time and
         widens the verification pass. Values rounded after calculation.
       </p>
+      <details>
+        <summary>Why {current.tokens.toFixed(2)} expected tokens?</summary>
+        <p>
+          We always get one correction or bonus. Add the chance of keeping each
+          draft word. Keeping word {k} requires{' '}
+          {k === 1
+            ? 'a match at the first position'
+            : 'all ' + k + ' guesses to match'}
+          .
+        </p>
+        <div className="speculation-chain">
+          {chances.map((chance, i) => (
+            <div key={i}>
+              <span>Keep {i + 1}</span>
+              <div>
+                <i style={{ width: 100 * chance + '%' }} />
+              </div>
+              <b>
+                {chance && chance < 0.001 ? '<0.1' : (100 * chance).toFixed(1)}%
+              </b>
+            </div>
+          ))}
+        </div>
+        <p>
+          Expected progress = 1 + {chances.map((c) => c.toFixed(3)).join(' + ')}{' '}
+          ≈ {current.tokens.toFixed(2)} tokens.
+        </p>
+        <p>
+          Time = 1 target step + {k} × {extra / 100} to widen the check + {k} ×{' '}
+          {draft / 100} to draft = {current.cost.toFixed(2)} units. A longer
+          draft pays that extra cost even when the very first guess fails.
+        </p>
+      </details>
       <Range
         label="Draft time per guess"
         min={0}
@@ -203,7 +255,7 @@ const lesson: SystemLesson = {
         'Play the late disagreement. Both models say “the” after the mistake. Can we keep it?',
       Lab: Verify,
       takeaway:
-        'The target predicted “the” after “by”. Once it corrects “by” to “on”, it needs to make that prediction again using the corrected sentence.',
+        'After any correction, the later checks used the wrong prefix. In the late disagreement, the target predicted “the” after “by”. It has to check again after “on”, even if it picks “the” again.',
       caption:
         'Both models follow fixed predictions so the comparison is repeatable.',
       explain: 'What changes if the models sample words?',
@@ -220,11 +272,18 @@ const lesson: SystemLesson = {
           <p>
             Random sampling needs a different correction. For a draft token with
             probability q and target probability p at the same prefix, accept
-            with probability min(1, p/q). After rejection, sample across the
-            vocabulary in proportion to the positive part of target minus draft
-            probabilities. This preserves the target distribution. Comparing two
-            independently sampled words for equality would waste opportunities
-            to accept.
+            with probability{' '}
+            <Equation inline>{String.raw`\min(1,p/q)`}</Equation>. If rejected,
+            sample from the words where the target assigns more probability, in
+            proportion to their positive differences. This restores the target
+            distribution.
+          </p>
+          <p>
+            Imagine “cat” and “dog” are the only options. The draft gives “cat”
+            80%, the target gives it 60%. Accept 60 ÷ 80 = 75% of proposed cats.
+            Now 0.8 × 0.75 = 0.6 of all draws are cats. Accept every proposed
+            dog and replace every rejected cat with a dog. Dogs get the
+            remaining 0.2 + 0.2 = 0.4.
           </p>
         </>
       ),

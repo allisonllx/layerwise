@@ -1,3 +1,4 @@
+import { Equation } from '../../components/equation';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
@@ -1281,6 +1282,16 @@ export function MathNote({ chapter, e }: { chapter: number; e: Experiment }) {
       <div>
         {note[1]}
         {note[2] && <pre>{note[2]}</pre>}
+        {cnnChapterIds[chapter] === 'softmax' && (
+          <>
+            {' '}
+            For the T bar in this picture, use T’s score on top and include both
+            scores below.
+            <Equation>{String.raw`P(\mathrm{T})=\frac{e^{${e.model.logits[0].toFixed(2)}}}{e^{${e.model.logits[0].toFixed(2)}}+e^{${e.model.logits[1].toFixed(2)}}}\approx ${(e.model.probabilities[0] * 100).toFixed(1)}\%`}</Equation>
+            Giving both scores the same boost multiplies top and bottom by the
+            same factor. Only their gap matters.
+          </>
+        )}
       </div>
     </details>
   ) : null;

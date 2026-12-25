@@ -88,3 +88,19 @@
   margin-right: 5px;
   background: currentColor;
 }
+
+.tiering-ledger {
+  width: 100%;
+  text-align: left;
+  font-size: clamp(12px, 3.5vw, 14px);
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+.tiering-ledger :is(td, th) {
+  text-align: left;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.tiering-ledger :is(td, th):last-child {
+  text-align: right;
+}

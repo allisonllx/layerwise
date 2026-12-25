@@ -1,3 +1,4 @@
+import { Equation } from '../../components/equation';
 import { useState, useEffect, type ReactNode } from 'react';
 import {
   ArrowRight,
@@ -377,7 +378,7 @@ export function Figure({
           </div>
           <p className="note">
             {p === base.rows[0][0]
-              ? 'The model gave “cat” 25.6%. That works out to a loss of 1.363. What happens if you double its share?'
+              ? `The model gave “cat” ${pct(p)}. That works out to a loss of ${(-Math.log(p)).toFixed(3)}. What happens if you double its share?`
               : 'You’re trying out a different share for “cat”. The model keeps the same weights.'}
           </p>
         </LossLab>
@@ -497,16 +498,15 @@ export function MathNote({
             </>,
             <>
               For the cat image we multiply {vec(base.scores[0])} by 5, then
-              apply softmax. That means exponentiating each scaled score and
-              dividing by their sum. The shares are{' '}
+              apply softmax. We chose 5 to make small score gaps easier to see
+              in the percentages. Softmax raises e to each scaled score, then
+              divides each result by the sum of all three. The shares are{' '}
               {base.rows[0].map(pct).join(', ')}. Cross-entropy uses the correct
-              share.
-              <code>
-                −ln({experiment.probability.toFixed(3)}) ={' '}
-                {(-Math.log(experiment.probability)).toFixed(3)}
-              </code>
-              We average all six penalties, three in each direction. The initial
-              average is 1.580.
+              share. Move the dot on the curve to see the penalty for one pair.
+              <Equation>{String.raw`-\ln(${experiment.probability.toFixed(3)})\approx ${(-Math.log(experiment.probability)).toFixed(3)}`}</Equation>
+              The slider leaves the model’s scores alone. Training uses the six
+              actual penalties, three in each direction. Their initial average
+              is {base.loss.toFixed(3)}.
             </>,
             <>
               At update {t + 1}, backpropagation calculates how sensitive the
@@ -676,7 +676,7 @@ function Train({
       <div className="row loss">
         <span>Average loss</span>
         <span>
-          1.580 &nbsp;→&nbsp; <b>{f.loss.toFixed(3)}</b>
+          {base.loss.toFixed(3)} &nbsp;→&nbsp; <b>{f.loss.toFixed(3)}</b>
         </span>
       </div>
       <input

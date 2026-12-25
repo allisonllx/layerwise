@@ -1,3 +1,4 @@
+import { Equation } from '../../components/equation';
 import { useState, useEffect, useMemo } from 'react';
 import {
   ArrowRight,
@@ -16,7 +17,14 @@ import {
   recallVector,
   type RecallToken,
 } from './recall';
-import { run, projectOutput, survivingWrites, inputWeights, D } from './model';
+import {
+  run,
+  projectOutput,
+  survivingWrites,
+  inputWeights,
+  A,
+  D,
+} from './model';
 import type { ChapterId } from './chapters';
 
 const fmt = (n: number) =>
@@ -590,15 +598,18 @@ function Update({ e }: Props) {
       <Pair label="Add · Δ × B × u" value={fmt(r.written[d][n])} />
       <Pair label="After" value={fmt(r.state[d][n])} />
       <details className="mb-why">
-        <summary>Where did the new amount come from?</summary>
+        <summary>How much do we keep and write?</summary>
         <p>
-          Use the three numbers from the comparison. Multiply the step size Δ by
-          this cell’s write weight B and the processed input u.
+          This cell has a fixed decay rate A = {A[d][n]}. The card sets the step
+          size Δ. A larger step makes the exponent more negative, leaving a
+          smaller fraction of the old value.
         </p>
+        <Equation>{String.raw`e^{\Delta A}=e^{${r.delta[d].toFixed(4)}\times(${A[d][n]})}\approx ${r.retain[d][n].toFixed(4)}`}</Equation>
         <p>
-          {fmt(r.delta[d])} × {fmt(r.B[n])} × {fmt(r.u[d])} ≈{' '}
-          {fmt(r.written[d][n])}
+          The same step size also scales the new write. Multiply it by the write
+          weight B and the processed input u.
         </p>
+        <Equation>{String.raw`${r.delta[d].toFixed(3)}\times (${r.B[n].toFixed(3)})\times (${r.u[d].toFixed(3)})\approx ${r.written[d][n].toFixed(4)}`}</Equation>
       </details>
     </>
   );

@@ -2334,3 +2334,21 @@
     cursor: pointer;
   }
 }
+
+.lesson-reader .under .related-lesson {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+  margin-top: 8px;
+  border-top: 1px solid var(--edge);
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lesson-reader .related-lesson svg {
+  flex-shrink: 0;
+}

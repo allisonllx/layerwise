@@ -1,3 +1,4 @@
+import { Equation } from '../../components/equation';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
@@ -15,6 +16,7 @@ import {
   data,
   errors,
   noisyImage,
+  pixelLabel,
   previewChannels,
   reverseTerms,
   timeOptions,
@@ -22,8 +24,7 @@ import {
 } from './model';
 import Grid from './pixel-grid';
 
-const fmt = (n: number) =>
-  (Math.abs(n) < 0.005 ? 0 : n).toFixed(2).replace('-', '−');
+const fmt = (n: number) => pixelLabel(n).replace('-', '−');
 const count = (n: number) => n.toLocaleString('en-US');
 const where = (p: number) =>
   'Row ' + (1 + Math.floor(p / 8)) + ' · Column ' + (1 + (p % 8));
@@ -717,9 +718,11 @@ function Recovery({ e }: Props) {
       <div className="df-callout" aria-live="polite">
         <strong>{where(p)}</strong>
         <p>
-          ({fmt(e.noisy[p])} − {fmt(b)} × ({fmt(noise[p])})) ÷ {fmt(a)} ≈{' '}
-          {fmt((e.noisy[p] - b * noise[p]) / a)}
+          Start with the noisy pixel {fmt(e.noisy[p])}. Subtract the noise
+          weight {fmt(b)} times the {source ? 'network’s guess' : 'saved noise'}{' '}
+          {fmt(noise[p])}. Divide by the picture weight {fmt(a)}.
         </p>
+        <Equation>{String.raw`\frac{${pixelLabel(e.noisy[p])}-${pixelLabel(b)}\times(${pixelLabel(noise[p])})}{${pixelLabel(a)}}\approx ${pixelLabel((e.noisy[p] - b * noise[p]) / a)}`}</Equation>
         <div className="row df-sum">
           Recovered <b>{fmt(recovered[p])}</b> Original{' '}
           <b>{fmt(e.digit.clean[p])}</b>
@@ -730,6 +733,15 @@ function Recovery({ e }: Props) {
           ? 'The estimate uses only the noisy picture, the level and the network’s guess. We keep the result between −1 and +1.'
           : 'With the exact noise we added, every square comes back to its original brightness.'}
       </p>
+      <details className="math">
+        <summary>Why does a small miss matter?</summary>
+        <div>
+          Suppose the guess is 0.1 too high. We subtract {fmt(0.1 * b)} too
+          much. Dividing by {fmt(a)} puts the raw answer about{' '}
+          {fmt((0.1 * b) / a)} below the original, before limiting brightness to
+          the display range. Try a different noise level.
+        </div>
+      </details>
     </>
   );
 }

@@ -141,3 +141,23 @@
     font-size: 13px;
   }
 }
+
+.flash-sums {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(12px, 3.5vw, 14px);
+}
+.flash-sums :is(th, td) {
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.flash-sums th:first-child {
+  text-align: left;
+}
+.flash-sums td:last-child {
+  color: var(--teal);
+  font-weight: bold;
+}

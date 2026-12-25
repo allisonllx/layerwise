@@ -1,3 +1,4 @@
+import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Choice, Playback, Range } from '../controls';
@@ -66,6 +67,9 @@ function Online() {
     values = [2, 4, 1, 3, 8, 9];
   const steps = stream(scores, values, Number(tile));
   const step = steps[frame];
+  const previous = steps[frame - 1];
+  const carriedMass = (previous?.mass ?? 0) * step.scale;
+  const carriedSum = (previous?.sum ?? 0) * step.scale;
   const dense = reference(scores, values);
   return (
     <div className="sys-stack">
@@ -133,6 +137,30 @@ function Online() {
               : 'Keep both old totals unchanged.'}{' '}
           Add this tile’s contributions.
         </p>
+        <table className="flash-sums">
+          <thead>
+            <tr>
+              <th>Totals</th>
+              <th>Carried</th>
+              <th>+ Tile</th>
+              <th>= Now</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>Weights</th>
+              <td>{carriedMass.toFixed(3)}</td>
+              <td>{(step.mass - carriedMass).toFixed(3)}</td>
+              <td>{step.mass.toFixed(3)}</td>
+            </tr>
+            <tr>
+              <th>Weighted values</th>
+              <td>{carriedSum.toFixed(3)}</td>
+              <td>{(step.sum - carriedSum).toFixed(3)}</td>
+              <td>{step.sum.toFixed(3)}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
       <div className="sys-result">
         <div>Weighted sum ÷ weight sum</div>
@@ -144,12 +172,31 @@ function Online() {
       </div>
       <details>
         <summary>Inspect this tile</summary>
+        {frame > 0 && (
+          <p>
+            Carry over the previous weight total {previous.mass.toFixed(3)} and
+            weighted sum {previous.sum.toFixed(3)}. Multiply each by{' '}
+            <Equation
+              inline
+            >{String.raw`e^{${step.oldMax}-${step.max}} \approx ${step.scale.toPrecision(3)}`}</Equation>
+            .
+          </p>
+        )}
+        <p>
+          For each new column, subtract the running maximum from its score and
+          exponentiate. Multiply that weight by the value underneath it.
+        </p>
         {scores.slice(step.start, step.end).map((s, j) => {
           const weight = Math.exp(s - step.max);
           return (
             <div key={j}>
-              e^({s} − {step.max}) ≈ {weight.toPrecision(3)}
-              <br /> × value {values[step.start + j]} ≈{' '}
+              <b>Column {step.start + j + 1}</b> ·{' '}
+              <Equation
+                inline
+              >{String.raw`e^{${s}-${step.max}} \approx ${weight.toPrecision(3)}`}</Equation>
+              <br />
+              Weighted value ≈ {weight.toPrecision(3)} ×{' '}
+              {values[step.start + j]} ≈{' '}
               {(weight * values[step.start + j]).toPrecision(3)}
             </div>
           );
@@ -367,7 +414,8 @@ function Traffic() {
         from global memory in this model.
       </p>
       <div className="sys-caption">
-        Estimated reads and writes for one full head. Cache hits can reduce
+        Estimated reads and writes for one full head. {tokens} queries ÷ {tile}{' '}
+        rows = {groups} passes over the keys and values. Cache hits can reduce
         off-chip traffic. No timings are measured.
       </div>
       <TilePlanner tokens={Number(tokens)} tile={tile} setTile={setTile} />
@@ -445,9 +493,16 @@ const lesson: SystemLesson = {
             haven’t seen the whole row.
           </p>
           <p>
-            Instead, keep two totals as we go. Add up the raw weights, then add
-            up the values multiplied by those weights. Divide the weighted sum
-            by the weight total to get the mixture so far.
+            Start with scores 1 and 0. Subtract the maximum of 1, then raise the
+            number <i>e</i> to each result. The raw weights are{' '}
+            <Equation inline>{String.raw`e^0=1`}</Equation> and{' '}
+            <Equation inline>{String.raw`e^{-1}\approx0.368`}</Equation>. The
+            higher score gets more say.
+          </p>
+          <p>
+            Their values are 2 and 4. To mix them, keep the weighted sum on top
+            and the total weight below. Dividing makes the shares add to one.
+            <Equation>{String.raw`\frac{1\cdot2 + e^{-1}\cdot4}{1+e^{-1}}\approx 2.538`}</Equation>
           </p>
           <p>
             For numerical stability we measure scores relative to the largest
@@ -468,11 +523,12 @@ const lesson: SystemLesson = {
       deeper: (
         <>
           <p>
-            For a score s and maximum m, the unnormalized weight is exp(s − m),
-            where exp(x) means e to the power x. Changing the maximum from m to
-            M turns each old weight exp(s − m) into exp(s − M). The ratio is
-            exp(m − M). With a jump from 2 to 4, both old totals shrink to about
-            13.5% before the new additions.
+            Let the maximum rise from <i>m</i> to <i>M</i>. Divide the new raw
+            weight for an old score <i>s</i> by its original weight.
+            <Equation>{String.raw`\frac{e^{s-M}}{e^{s-m}}=e^{m-M}`}</Equation>
+            The score cancels. Every old term gets the same multiplier. With a
+            jump from 2 to 4, both old totals shrink to about 13.5% before the
+            new additions.
           </p>
           <p>
             The demo shows one value channel and rounds only the display. A real

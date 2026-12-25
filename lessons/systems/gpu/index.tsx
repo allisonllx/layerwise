@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { useState } from 'react';
 import { Choice, Range } from '../controls';
 import type { SystemLesson } from '../types';
@@ -69,14 +70,31 @@ function Occupancy() {
       </div>
       <details>
         <summary>How many blocks fit?</summary>
-        {limits.map((l) => (
+        <p>
+          One block needs {threads} × {registers} ={' '}
+          {(Number(threads) * registers).toLocaleString('en-US')} registers.
+          Divide each budget by the demand per block. Round down because a block
+          must fit together.
+        </p>
+        {limits.map((l, i) => (
           <div key={l.label}>
-            {l.label} · room for {l.count} blocks
+            {l.label} ·{' '}
+            {
+              [
+                '16 ÷ 1',
+                '64 ÷ ' + warps,
+                '65,536 ÷ ' +
+                  (Number(threads) * registers).toLocaleString('en-US'),
+                '64 KiB ÷ ' + shared + ' KiB',
+              ][i]
+            }{' '}
+            → <b>{l.count}</b>
           </div>
         ))}
         <p>
-          This teaching SM has 16 block slots, 64 warp slots, 65,536 registers
-          and 64 KiB of shared memory.
+          The smallest limit wins. {blocks} × {warps} = {blocks * warps} warps
+          can be resident. That tells us how many are available to schedule,
+          even if some are waiting on memory.
         </p>
       </details>
     </div>
@@ -134,8 +152,20 @@ function Coalescing() {
         </div>
       </div>
       <div className="sys-caption">
-        Threads 0, 1, 2, …, 31 read words {offset}, {offset + stride},{' '}
-        {offset + 2 * stride}, …, {offset + 31 * stride}.
+        Thread 0 reads word {offset}. Thread 31 reads {offset} + 31 × {stride} ={' '}
+        {offset + 31 * stride}. That last word falls in sector{' '}
+        {Math.floor((offset + 31 * stride) / 8)} (counting from 0).{' '}
+        {stride === 1 && offset !== 0 && (
+          <>
+            Only {offset} of its eight words are requested, but that still adds
+            a fifth sector.
+          </>
+        )}{' '}
+        See{' '}
+        <Link prefetch={false} href="/compute/execution#mapping">
+          how threads map to a matrix
+        </Link>
+        .
       </div>
     </div>
   );
@@ -227,7 +257,9 @@ function Roof() {
       </div>
       <div className="sys-caption">
         Hypothetical hardware · one TFLOP/s means a trillion floating-point
-        operations per second.
+        operations per second. The bend occurs at {peak} ÷ {bandwidth} ≈{' '}
+        {ridge.toFixed(1)} operations per byte. Above it, saving more bytes
+        alone cannot raise this ceiling.
       </div>
     </div>
   );

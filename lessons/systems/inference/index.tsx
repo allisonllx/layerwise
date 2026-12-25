@@ -61,6 +61,9 @@ function Cache() {
   const cached = mode === 'Reuse KV';
   const pass = generation(frame, cached);
   const other = generation(frame, !cached);
+  const built = Array.from({ length: frame + 1 }, (_, i) =>
+    i && cached ? 1 : opening.length + i,
+  );
   return (
     <div className="sys-stack">
       <Choice
@@ -100,7 +103,13 @@ function Cache() {
         delay={1700}
       />
       <p className="sys-caption">
-        “Build” computes new keys and values. “Read” uses stored ones.
+        Each “build” computes a key and value. Count only those positions across
+        passes.{' '}
+        <b>
+          {built.join(' + ')} = {pass.processed}
+        </b>
+        . “{pass.emitted}” is still a prediction. It gets its own key and value
+        only if we feed it back in.
       </p>
     </div>
   );
@@ -268,6 +277,31 @@ function Latency() {
           tokens/s
         </p>
       </div>
+      <details>
+        <summary>Reconstruct the clock</summary>
+        <p>
+          One pass reads 2 billion weights at two bytes each. Reading 4 GB at 1
+          TB/s takes {run.transferMs} ms. Each input uses roughly 4 billion
+          operations, counting a multiply and an add per weight.
+        </p>
+        <p>
+          At {speed} trillion operations per second, the arithmetic takes{' '}
+          {prompt} × 4 ÷ {speed} = {run.computeMs} ms. We assume perfect
+          overlap. The slower job sets the prefill time.
+        </p>
+        <p>
+          First token at {queue} + {run.prefillMs} = {run.ttft} ms.{' '}
+          {outputs === 1 ? (
+            'With a one-token response we’re done.'
+          ) : (
+            <>
+              Each later pass handles just one new input. Reading the weights
+              again dominates, so we add {outputs - 1} × {run.gap} ms to reach{' '}
+              {run.duration} ms.
+            </>
+          )}
+        </p>
+      </details>
     </div>
   );
 }
@@ -362,11 +396,9 @@ const lesson: SystemLesson = {
             full attention reads a longer history on each pass.
           </p>
           <p>
-            On pass 2, recomputing means processing the first six positions
-            again along with “bank”. That’s 6 + 7 = 13 positions across both
-            passes. With caching, it’s 6 + 1 = 7. The prediction “and” only
-            enters the cache on the next pass. We assume causal attention over
-            the whole history.
+            Why can’t we cache the attention weights too? The next word has a
+            new query. Even when the old keys stay fixed, the query’s scores
+            against them can change.
           </p>
         </>
       ),
@@ -413,7 +445,8 @@ const lesson: SystemLesson = {
             Here 1 KiB is 1,024 bytes, 1 MiB is 1,024 KiB and 1 GiB is 1,024
             MiB. At eight heads each position costs 128 KiB, so 8,192 positions
             exactly fill the budget. One KV head shared by all queries is called
-            multi-query attention.
+            multi-query attention. See{' '}
+            <a href="/modern/cache#groups">which queries share each pair</a>.
           </p>
           <p>
             The counter measures the live payload of one sequence with 16-bit

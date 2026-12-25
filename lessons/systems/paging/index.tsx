@@ -151,6 +151,13 @@ function Table() {
               {address.physical}, slot {address.offset}
             </strong>
             <p>
+              {tokens - 1} = {address.logical} × {width} + {address.offset}.
+              Skip {address.logical} complete{' '}
+              {address.logical === 1 ? 'block' : 'blocks'}, then use the
+              remainder as the slot. The table maps logical block{' '}
+              {address.logical} to P{address.physical}.
+            </p>
+            <p>
               {address.offset === 0
                 ? 'Take the first free block. Its second slot is reserved for F.'
                 : 'Fill the second slot in the same block. No allocation needed.'}
@@ -245,11 +252,12 @@ function Sharing() {
           {used} blocks in use · {saved * block} slots saved
         </strong>
         <p>
-          {common} identical leading {common === 1 ? 'token' : 'tokens'}. B
-          reused {shared * block} {shared * block === 1 ? 'token' : 'tokens'} of
-          work.{' '}
+          {common} matching {common === 1 ? 'token fills' : 'tokens fill'}{' '}
+          {shared} whole {shared === 1 ? 'block' : 'blocks'} of size {block},
+          with {common % block} left over. B reused {shared} × {block} ={' '}
+          {shared * block} {shared * block === 1 ? 'token' : 'tokens'} of work.{' '}
           {ended
-            ? 'Only B remains. Its blocks stay live, including any it inherited from A.'
+            ? 'Only B remains. It keeps its blocks, but we no longer save space compared with storing one request.'
             : common % block
               ? 'A partially matching block stays private.'
               : 'Every matching prefix token belongs to a full block.'}
@@ -343,8 +351,10 @@ const lesson: SystemLesson = {
         <>
           <p>
             Divide the zero-based token index by two. The whole part is the
-            logical block number and the remainder is the slot. For token 5, the
-            table maps logical block 2 to P5, so the address is P5, slot 1.
+            logical block number and the remainder is the slot. The fifth token
+            has index 4 and the sixth has index 5. Both use logical block 2,
+            which the table maps to P5. The fifth uses slot 0 and the sixth uses
+            slot 1.
           </p>
           <p>
             Here one slot represents a token’s KV across all layers. We track

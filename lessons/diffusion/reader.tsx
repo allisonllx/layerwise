@@ -52,6 +52,10 @@ function Lesson({ restart }: { restart: () => void }) {
   const e = useExperiment();
   return (
     <LessonReader
+      continueWith={{
+        href: '/robotics/generation#sampling',
+        label: 'See how a robot denoises a route',
+      }}
       title="Inside Diffusion"
       stepIds={diffusionChapterIds}
       pages={pages}

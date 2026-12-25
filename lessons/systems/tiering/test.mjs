@@ -69,3 +69,38 @@ test('a retained backing copy avoids paying twice for the same eviction', () => 
     assert.equal(price(trace('AAAA', 1), policy, 2).total, 20);
   }
 });
+
+test('per-request offload costs reconcile with the policy total', () => {
+  const events = trace(traces.Returning, 2);
+  const { ledger } = price(events, 'Host', 16);
+  assert.deepEqual(
+    ledger.map((e) => e.action),
+    [
+      'Build',
+      'Build',
+      'GPU hit',
+      'Build',
+      'GPU hit',
+      'Read',
+      'Build',
+      'Read',
+      'Read',
+    ],
+  );
+  assert.deepEqual(
+    ledger.filter((e) => e.write).map((e) => e.evicted),
+    ['B', 'C', 'A', 'D'],
+  );
+  assert.equal(ledger[7].evicted, 'B');
+  assert.equal(ledger[7].cost, 4.10625);
+  for (const path of paths)
+    for (const sequence of [traces.Returning, traces.Unique, 'AA', ''])
+      for (const bandwidth of [2, 16, 32]) {
+        const run = price(trace(sequence, 2), path, bandwidth);
+        assert.ok(
+          Math.abs(
+            run.ledger.reduce((total, e) => total + e.cost, 0) - run.total,
+          ) < 1e-10,
+        );
+      }
+});

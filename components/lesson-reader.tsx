@@ -14,7 +14,6 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  Check,
   ChevronRight,
   Gamepad2,
   Layers,
@@ -26,9 +25,12 @@ import {
 } from 'lucide-react';
 import { useLessonLink, replaceLessonStep } from '../lib/use-lesson-link';
 
-type Question = readonly [string, readonly string[], number, string];
+import Link from 'next/link';
+import { Prediction, type Question } from './prediction';
+
 type ReaderProps = {
   title: string;
+  continueWith: { href: string; label: string };
   stepIds: readonly string[];
   pages: readonly (readonly [
     string,
@@ -57,60 +59,6 @@ type ReaderProps = {
 const preferenceKey = 'layerwise.reading-theme';
 type Theme = 'journal' | 'playbook';
 const pad = (n: number) => String(n).padStart(2, '0');
-
-function Prediction({
-  chapter,
-  predictions,
-}: {
-  chapter: number;
-  predictions: ReaderProps['predictions'];
-}) {
-  const [answer, choose] = useState<number | null>(null);
-  const question = predictions[chapter];
-  if (!question) return null;
-  const [title, choices, correct, why] = question;
-  return (
-    <aside className="predict">
-      <div className="over">
-        <Sparkles /> Predict first <small>Optional</small>
-      </div>
-      <strong>{title}</strong>
-      <div className="answers">
-        {choices.map((choice, index) => (
-          <button
-            key={choice}
-            aria-pressed={answer === index}
-            className={
-              answer !== null && correct === index
-                ? 'good'
-                : answer === index
-                  ? 'wrong'
-                  : ''
-            }
-            onClick={() => choose(index)}
-          >
-            <span>
-              {answer !== null && correct === index ? (
-                <Check />
-              ) : (
-                String.fromCharCode(65 + index)
-              )}
-            </span>
-            {choice}
-          </button>
-        ))}
-      </div>
-      {answer !== null && (
-        <div className="explain" aria-live="polite">
-          <b>
-            {answer === correct ? 'That’s right. ' : 'Here’s what happens. '}
-          </b>
-          {why}
-        </div>
-      )}
-    </aside>
-  );
-}
 
 const defaultTheme = (): Theme => 'journal';
 function readTheme(): Theme {
@@ -208,6 +156,7 @@ export function ThemePicker({
 
 export default function LessonReader({
   title,
+  continueWith,
   stepIds,
   pages,
   playbookTitles,
@@ -429,7 +378,9 @@ export default function LessonReader({
                         </h2>
                         <p className="lead">{lead}</p>
                         <p>{body}</p>
-                        <Prediction predictions={predictions} chapter={i} />
+                        {predictions[i] && (
+                          <Prediction question={predictions[i]} />
+                        )}
                         <div className="tip">
                           <MoveRight />
                           {prompt}
@@ -478,6 +429,15 @@ export default function LessonReader({
                           </button>
                         </div>
                         {note(i)}
+                        {i === pages.length - 1 && (
+                          <Link
+                            className="related-lesson"
+                            href={continueWith.href}
+                            prefetch={false}
+                          >
+                            {continueWith.label} <ArrowRight size={17} />
+                          </Link>
+                        )}
                         {inspectorAt[i] != null && (
                           <button
                             className="inspect"

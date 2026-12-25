@@ -1,3 +1,4 @@
+import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import { Choice, Range, Playback } from '../controls';
 import type { SystemLesson } from '../types';
@@ -75,6 +76,20 @@ function Placement() {
         </b>{' '}
         than two halves in this model.
       </div>
+      <details>
+        <summary>Read the striped part of each job</summary>
+        <p>
+          Both devices send 8 MB at once. At {link} GB/s each direction moves{' '}
+          {link} MB per millisecond. Add startup to get 0.1 + 8 ÷ {link} ≈{' '}
+          {exchange.toFixed(2)} ms for the exchange.
+        </p>
+        <p>
+          Two halves handle one job at a time. We pay for {jobs} × (4 +{' '}
+          {exchange.toFixed(2)}) ≈ {shards.toFixed(2)} ms. Two copies handle up
+          to two jobs at once. They take {Math.ceil(jobs / 2)} × 8 = {replicas}{' '}
+          ms.
+        </p>
+      </details>
     </div>
   );
 }
@@ -293,6 +308,11 @@ function Pipeline() {
           {((100 * empty) / (rows.length * ticks)).toFixed(1)}%)
         </div>
       </div>
+      <div className="sys-caption">
+        The first microbatch takes {stages} ticks to cross the pipeline. Each
+        later one adds one tick. Each GPU works on {batches} of {ticks} ticks,
+        leaving {stages} × ({ticks} − {batches}) = {empty} dots.
+      </div>
       <Partition />
     </div>
   );
@@ -337,8 +357,10 @@ function Experts() {
         {remote} results return.
       </div>
       <div className="sys-result">
-        The busier expert sets the pace at <b>{ticks} compute ticks</b>.
-        Together the GPUs leave {idle} token slots idle before the barrier.
+        The busier expert sets the pace at <b>{ticks} compute ticks</b>. The
+        GPUs wait for each other at the end. Across both devices, 2 × {ticks} −
+        16 = {idle} token slots go unused. The outlined transfers are counted
+        separately from compute time.
       </div>
     </div>
   );
@@ -404,6 +426,19 @@ function Handoff() {
         <b>{Math.abs(split - local).toFixed(2)} ms</b> until token two.
         Break-even wait ≈ {transfer.toFixed(2)} ms.
       </div>
+      <details>
+        <summary>Turn KV bytes into a wait</summary>
+        <p>
+          {prompt} tokens × 128 KiB each ÷ 1,024 = {bytes / 1048576} MiB.
+          Convert to decimal MB by dividing the byte count by one million.
+        </p>
+        <p>
+          At {link} GB/s the link moves {link} MB per millisecond. Including 0.2
+          ms startup gives 0.2 + {(bytes / 1e6).toFixed(3)} ÷ {link} ≈{' '}
+          {transfer.toFixed(2)} ms. Both options spend the same 3 ms decoding,
+          so compare the transfer directly to the {wait} ms queue.
+        </p>
+      </details>
     </div>
   );
 }
@@ -448,9 +483,17 @@ const lesson: SystemLesson = {
       deeper: (
         <>
           <p>
-            Split the input vector x in half to match rows of W. Then xW = x₁W₁
-            + x₂W₂. An all-reduce is a collective operation that combines
-            contributions and returns the result to every participant.
+            Give GPU 0 the first input number and first weight row, and GPU 1
+            the second input number and second row.
+            <Equation>{String.raw`[2,3]\begin{bmatrix}1&4\\2&1\end{bmatrix}`}</Equation>
+            GPU 0 contributes 2 × [1, 4] = [2, 8]. GPU 1 contributes 3 × [2, 1]
+            = [6, 3]. Neither has a complete output coordinate. Both need the
+            sum [8, 11] if the next layer expects the full input on each device.
+          </p>
+          <p>
+            An <b>all-reduce</b> combines contributions and returns the result
+            to every participant. For this row split, the operation is addition.
+            <Equation>{String.raw`xW=x_1 W_1+x_2 W_2`}</Equation>
           </p>
           <p>
             Here a two-way exchange sends 8 MB per direction simultaneously.

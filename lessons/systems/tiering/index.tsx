@@ -182,6 +182,25 @@ function Transfer() {
             ? 'Fetch from host memory if available. With a copy only on storage, rebuilding is at least as fast.'
             : 'Either copy saves time. The host copy avoids the slower storage hop.'}
       </div>
+      <details>
+        <summary>Compare startup and time in transit</summary>
+        <p>
+          {length} × 128 KiB = {mib} MiB. Divide by 1,024 to get GiB. Divide
+          again by the link’s GiB per second, then multiply by 1,000 for
+          milliseconds.
+        </p>
+        <p>
+          <b>Host</b> · 0.2 + 1,000 × {mib} ÷ 1,024 ÷ {bandwidth} ≈ {ms(host)}.
+        </p>
+        <p>
+          <b>Storage</b> adds 1 + 1,000 × {mib} ÷ 1,024 ÷ 4 ≈ {ms(storage)}{' '}
+          before the host transfer.
+        </p>
+        <p>
+          <b>Recompute</b> · 20 × {length} ÷ 512 ≈ {ms(rebuild)}. This assumes
+          prefill time grows in proportion to prefix length.
+        </p>
+      </details>
     </div>
   );
 }
@@ -240,6 +259,43 @@ function Offload() {
               : 'Read and write costs together consume the benefit of reuse.'}
         </p>
       </div>
+      <details>
+        <summary>Which questions paid for a transfer?</summary>
+        <p>
+          Follow the Host policy in order. Each read or write takes{' '}
+          {ms(host.transfer)}. Building a missing prefix takes 20 ms. A GPU hit
+          adds no prefix work.
+        </p>
+        <table className="tiering-ledger">
+          <thead>
+            <tr>
+              <th>Ask</th>
+              <th>Save</th>
+              <th>Serve</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {host.ledger.map(({ prefix, evicted, write, action, cost }, i) => (
+              <tr key={i}>
+                <th>
+                  {i + 1} · {prefix}
+                </th>
+                <td>{write ? evicted : evicted ? evicted + '*' : '—'}</td>
+                <td>{action}</td>
+                <td>{ms(cost)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p>
+          {host.ledger.some((e) => e.evicted && !e.write) &&
+            'An asterisk marks an eviction with a copy already saved. No second write is needed. '}{' '}
+          {host.writes} writes + {host.reads} reads cost{' '}
+          {ms(host.write + host.read)}. Add {ms(host.compute)} for builds to
+          reach {ms(host.total)}. Times are rounded after summing.
+        </p>
+      </details>
     </div>
   );
 }
@@ -329,7 +385,7 @@ const lesson: SystemLesson = {
         'Set the link to 4 GiB/s. Compare fetching from the host with rebuilding, first for 16 tokens and then for 512.',
       Lab: Transfer,
       takeaway:
-        'For a short document, we can sometimes rebuild the cache before a transfer gets going. For a long one, bandwidth matters more. We’ve also assumed someone already paid to save the copy.',
+        'For a short document, we can sometimes rebuild the cache before the transfer finishes. For a long one, bandwidth matters more. We’ve also assumed someone already paid to save the copy.',
       caption:
         'This estimate assumes the copy is already available outside the GPU.',
       explain: 'How do I turn a token count into transfer time?',
@@ -387,7 +443,7 @@ const lesson: SystemLesson = {
         'Fast transfers help only when someone uses the copy. To decide what to keep, compare the work you actually avoid with the time you spend writing and reading those entries.',
       caption:
         'These totals include the simulated cost of writing each saved copy.',
-      explain: 'Which questions paid for the transfers?',
+      explain: 'When does offloading pay for itself?',
       deeper: (
         <>
           <p>

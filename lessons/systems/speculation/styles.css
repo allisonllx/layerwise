@@ -72,3 +72,22 @@
 .speculation-sweep > div[data-selected='true'] > div > div {
   background: var(--accent);
 }
+
+.speculation-chain > div {
+  display: grid;
+  grid-template-columns: 4em 1fr 4em;
+  gap: 0.5rem;
+  font-size: 14px;
+  align-items: center;
+}
+.speculation-chain > div > div {
+  background: var(--wash);
+}
+.speculation-chain i {
+  display: block;
+  height: 10px;
+  background: var(--teal);
+}
+.speculation-chain b {
+  text-align: right;
+}

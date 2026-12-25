@@ -1,5 +1,10 @@
 import recording from './recording.json';
 export const data = recording;
+// Undo arithmetic roundoff at ties like -0.875 before rounding for display only.
+export function pixelLabel(value: number) {
+  const pixel = Number(value.toFixed(10));
+  return (Math.abs(pixel) < 0.005 ? 0 : pixel).toFixed(2);
+}
 export const timeOptions = [10, 40, 80] as const;
 // Representative channels with visible detail across all recorded examples.
 // Shrink and Enlarge keep their input channel. Joined channel 40 is skip channel 8.

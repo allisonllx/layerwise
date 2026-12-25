@@ -64,3 +64,17 @@
   height: 7px;
   transform: translate(0, 50%) rotate(45deg);
 }
+
+.chunking-inspector select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 5px;
+  border-radius: 6px;
+}
+.chunking-time:has(~ .chunking-inspector[open]) [data-inspect='true'] {
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+  z-index: 1;
+}

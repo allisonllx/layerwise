@@ -121,6 +121,10 @@ function Lesson({ restart }: { restart: () => void }) {
   const [run, setRun] = useState<'hand' | 'trained' | null>(null);
   return (
     <LessonReader
+      continueWith={{
+        href: '/training/gradients#backward',
+        label: 'See how an error changes a weight',
+      }}
       title="Inside a CNN"
       pages={pagesFor(edges)}
       stepIds={cnnChapterIds}

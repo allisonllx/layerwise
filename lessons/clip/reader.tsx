@@ -55,6 +55,10 @@ function Lesson({ restart }: { restart: () => void }) {
   const experiment = useExperiment();
   return (
     <LessonReader
+      continueWith={{
+        href: '/retrieval/contrastive#pairs',
+        label: 'Train a search engine with matched pairs',
+      }}
       title="Inside CLIP"
       stepIds={clipStepIds}
       pages={pages}

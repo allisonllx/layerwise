@@ -165,6 +165,10 @@ function Lesson({ restart }: { restart: () => void }) {
   );
   return (
     <LessonReader
+      continueWith={{
+        href: '/systems/inference#generation',
+        label: 'Follow the next token through an inference server',
+      }}
       title="Inside a Transformer"
       stepIds={transformerChapterIds}
       pages={pages}
@@ -202,7 +206,9 @@ function Lesson({ restart }: { restart: () => void }) {
           />
         )
       }
-      note={(chapter) => <MathNote chapter={chapter} />}
+      note={(chapter) => (
+        <MathNote chapter={chapter} model={model} position={position} />
+      )}
       inspectorAt={inspectorAt}
       calculations={inspector}
       calculationLinks={calculationLinks}

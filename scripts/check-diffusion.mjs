@@ -13,13 +13,15 @@ model._compile(
   }).outputText,
   filename,
 );
-const { noisyImage, errors, cleanEstimate, previewChannels, reverseTerms } =
+const { noisyImage, errors, cleanEstimate, previewChannels, reverseTerms, pixelLabel } =
   model.exports;
 let checks = 0;
 function near(a, b, eps = 1e-4) {
   assert.ok(Number.isFinite(a) && Math.abs(a - b) < eps, `${a} != ${b}`);
   checks++;
 }
+assert.equal(pixelLabel(-0.8749999999999998), '-0.88');
+assert.equal(pixelLabel(-0.004), '0.00');
 assert.equal(d.alphaBar[0], 1);
 assert.equal(d.examples[1].label, 3);
 assert.equal(d.samples[2].seed, 43);
@@ -33,6 +35,7 @@ for (const [i, e] of d.examples.entries()) {
     const squared = errors(i, t);
     for (let p = 0; p < 64; p++) {
       near(recovered[p], e.clean[p], 1e-9);
+      assert.equal(pixelLabel(recovered[p]), pixelLabel(e.clean[p]));
       near(squared[p], (e.noise[p] - e.predictions[t - 1][p]) ** 2, 1e-9);
       assert.ok(guesses[p] >= -1 && guesses[p] <= 1);
     }

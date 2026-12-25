@@ -41,26 +41,28 @@ export function price(
   bandwidth: number,
 ) {
   const backing = new Set<string>();
-  let reads = 0,
-    writes = 0,
-    builds = 0;
-  for (const { hit, prefix, evicted } of events) {
-    if (hit) continue;
-    if (evicted && policy !== 'Discard' && !backing.has(evicted)) {
-      backing.add(evicted);
-      writes++;
-    }
-    if (backing.has(prefix)) reads++;
-    else builds++;
-  }
   const { host, storage, rebuild } = costs(512, bandwidth);
   const transfer = host + (policy === 'Storage' ? storage : 0);
+  const ledger = events.map(({ hit, prefix, evicted }) => {
+    const write = !!evicted && policy !== 'Discard' && !backing.has(evicted);
+    if (write) backing.add(evicted);
+    const action = hit ? 'GPU hit' : backing.has(prefix) ? 'Read' : 'Build';
+    const cost =
+      (write ? transfer : 0) +
+      (hit ? 0 : action === 'Read' ? transfer : rebuild);
+    return { prefix, evicted, write, action, cost };
+  });
+  const reads = ledger.filter((e) => e.action === 'Read').length;
+  const writes = ledger.filter((e) => e.write).length;
+  const builds = ledger.filter((e) => e.action === 'Build').length;
   const read = reads * transfer,
     write = writes * transfer,
     compute = builds * rebuild;
   return {
     reads,
     writes,
+    transfer,
+    ledger,
     builds,
     read,
     write,

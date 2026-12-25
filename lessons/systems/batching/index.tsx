@@ -9,6 +9,7 @@ function Race({ jobs, bypass = false }: { jobs: Job[]; bypass?: boolean }) {
     ? ['Continuous', 'Backfill']
     : ['Static', 'Continuous'];
   const runs = modes.map((mode) => schedule(jobs, mode));
+  const demand = jobs.reduce((total, j) => total + j.tokens, 0);
   const width = Math.max(...runs.map((r) => r.steps.length));
   return (
     <div className="sys-stack">
@@ -23,6 +24,9 @@ function Race({ jobs, bypass = false }: { jobs: Job[]; bypass?: boolean }) {
       </p>
       {runs.map(({ steps, start, idle }, r) => {
         const step = steps[frame];
+        const nextJob = jobs.find((j) => j.id === step?.queue[0]);
+        const hole = step?.lanes.includes(null);
+        const blocked = hole && nextJob;
         return (
           <div className="batching-run" key={modes[r]}>
             <div className="batching-summary">
@@ -67,6 +71,26 @@ function Race({ jobs, bypass = false }: { jobs: Job[]; bypass?: boolean }) {
                   Waiting {step.queue.join(', ') || '—'} ·{' '}
                   {bypass ? step.free + ' KV free · ' : ''}Finishing{' '}
                   {step.ending.join(', ') || '—'}
+                  {blocked ? (
+                    <div>
+                      {bypass ? (
+                        <>
+                          {blocked.id} needs {blocked.memory} KV units. Only{' '}
+                          {step.free} remain.
+                          {!r &&
+                            step.queue.length > 1 &&
+                            ' C would fit, but B is ahead of it.'}
+                        </>
+                      ) : (
+                        <>
+                          The static batch is still running. {blocked.id} must
+                          wait for the other slot to finish.
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    hole && <div>No request is waiting to fill the gap.</div>
+                  )}
                 </>
               ) : (
                 'All done'
@@ -96,8 +120,25 @@ function Race({ jobs, bypass = false }: { jobs: Job[]; bypass?: boolean }) {
       </div>
       <p className="sys-caption">
         Full simulated runs. Each column is one tick, starting at 0. A letter
-        emits one token at tick end. A dot marks an unused slot.
+        emits one token at tick end. A dot marks an unused slot. Blank space is
+        time after a run ends.
       </p>
+      <details>
+        <summary>Count the idle slots and C’s wait</summary>
+        <p>
+          Each run emits {jobs.map((j) => j.tokens).join(' + ')} = {demand}{' '}
+          tokens. Each tick has two places to emit one. Subtract the letters
+          from the available places to count the dots.
+        </p>
+        {runs.map(({ steps, idle, start }, i) => (
+          <p key={i}>
+            <b>{bypass ? (i ? 'Allow bypass' : 'Strict order') : modes[i]}</b> ·
+            2 × {steps.length} − {demand} = {idle} idle. C starts at {start.C}{' '}
+            and arrived at {jobs[2].arrival}, so its wait is{' '}
+            {start.C - jobs[2].arrival} ticks.
+          </p>
+        ))}
+      </details>
     </div>
   );
 }
@@ -173,8 +214,9 @@ function Width() {
         tokens/s overall. Each stream sees {Math.round(1000 / gap)} tokens/s.
       </div>
       <p className="sys-caption">
-        Illustrative model · aggregate rate and per-stream token gap. Rates
-        rounded to whole tokens/s.
+        One stream receives one token per step, so it gets 1,000 ÷ {gap} ≈{' '}
+        {Math.round(1000 / gap)} tokens/s. The whole batch delivers {n} per
+        step. These are rounded estimates for steady traffic.
       </p>
     </div>
   );

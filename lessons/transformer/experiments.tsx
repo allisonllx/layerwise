@@ -1,3 +1,4 @@
+import { Equation } from '../../components/equation';
 import { useState } from 'react';
 import { ArrowDown, LockKeyhole } from 'lucide-react';
 import { type Model, vocabulary } from './lib/transformer';
@@ -469,13 +470,38 @@ const notes = [
     'A text generator can pick the most likely token or sample one according to these probabilities. It adds that token to the sentence and repeats the process. Our small model stops after one prediction.',
   ],
 ];
-export function MathNote({ chapter }: { chapter: number }) {
+export function MathNote({
+  chapter,
+  model,
+  position,
+}: Pick<Props, 'chapter' | 'model' | 'position'>) {
   const note = notes[chapter];
   return (
     note && (
       <details className="math">
         <summary>{note[0]}</summary>
-        <div>{note[1]}</div>
+        <div>
+          {note[1]}
+          {chapter === 5 && (
+            <>
+              {' '}
+              For “We”, divide its exponential by the sum for the {position +
+                1}{' '}
+              visible {position === 0 ? 'word' : 'words'}.
+              <Equation>{String.raw`\frac{e^{${model.scores[0][position][0].toFixed(3)}}}{${model.scores[0][
+                position
+              ]
+                .slice(0, position + 1)
+                .reduce((sum, score) => sum + Math.exp(score), 0)
+                .toFixed(
+                  3,
+                )}}\approx ${(100 * model.attention[0][position][0]).toFixed(1)}\%`}</Equation>
+              {position === 0
+                ? 'With one word, the top and bottom are identical.'
+                : 'Selecting another word changes the query too. Watch both the score and the sum.'}
+            </>
+          )}
+        </div>
       </details>
     )
   );
