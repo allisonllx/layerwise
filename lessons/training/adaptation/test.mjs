@@ -192,3 +192,21 @@ test('normalized retrieval InfoNCE agrees with hand logits and differentiating a
       assert.ok(r.loss > retrieve(i + 1, t).loss);
     }
 });
+
+test('NF4 score trace starts a fresh unit-gain tutor and adds only columns one and three', () => {
+  const { weights } = pack(8);
+  const run = train(weights, 0);
+  const four = 0.75 * (0.44070983 + 0.1609302);
+  const five = 0.75 * (1 - 0.28444138);
+  near(run.logits[0], four);
+  near(run.logits[1], five);
+  near(run.p, Math.exp(four) / (Math.exp(four) + Math.exp(five)));
+  for (const [size, chance] of [
+    [8, 84.6],
+    [4, 84.4],
+    [2, 84.3],
+  ]) {
+    const r = train(pack(size).weights, 3);
+    near(Math.round(r.p * 1000) / 10, chance);
+  }
+});

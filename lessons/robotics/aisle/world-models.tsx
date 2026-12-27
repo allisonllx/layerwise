@@ -2,6 +2,7 @@
 import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import type { SystemLesson } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
 import { Choice, Playback, Range } from '../../systems/controls';
 import { Pair } from '../ui';
 import { camera, compareImages, forecast } from './experiments';
@@ -121,6 +122,8 @@ function Dynamics() {
   const a = forward ? cm / 100 : inverse(cm / 100, d);
   const y = move(start, a, d).y;
   const clipped = !forward && Math.abs(y - cm / 100) > 0.0001;
+  const driftCm = Math.round(d.drift * 100);
+  const requestedCm = Number(((cm - driftCm) / d.gain).toFixed(2));
   const sy = (v: number) => 99 - 140 * v;
   const sx = (v: number) => 200 + 285 * v;
   return (
@@ -215,25 +218,42 @@ function Dynamics() {
       </Pair>
       <div className="sys-result">
         <p>
-          Gain is the slope. Drift is where the line crosses the vertical axis,
-          even when you ask for no sideways motion.
+          An extra 10 cm of command gives {Math.round(d.gain * 10)} cm of
+          movement. That ratio is the gain. The drift is the shift at command
+          zero.
         </p>
         <b>
           Δy = {fixed(d.gain)}a {d.drift >= 0 ? ' + ' : ' − '}
           {fixed(Math.abs(d.drift))} m
         </b>
-        <p>
-          At a = {fixed(a)} m, steering contributes {fixed(d.gain * a)} m. With
-          drift, the predicted shift is {fixed(y)} m.{' '}
-          {clipped
-            ? 'The ±0.50 m limit prevents this move.'
-            : forward
-              ? 'The ring follows the fitted line.'
-              : 'This command reaches the requested shift in the model.'}
-        </p>
+        {forward ? (
+          <p>
+            At a = {fixed(a)} m, steering contributes {fixed(d.gain * a)} m.
+            With drift, the predicted shift is {fixed(y)} m. The ring follows
+            the fitted line.
+          </p>
+        ) : (
+          <p>
+            Required command · ({cm} − ({driftCm})) ÷ {fixed(d.gain)} ={' '}
+            {requestedCm} cm.
+            <br />
+            {clipped ? 'The motor caps it at ' : 'Send '}
+            {Number((a * 100).toFixed(2))} cm. The model predicts a shift of{' '}
+            {Math.round(y * 100)} cm.
+          </p>
+        )}
       </div>
       <details className="sys-investigate">
         <summary>Inspect the five training pairs</summary>
+        <p className="sys-caption">
+          The commands average to zero, so the average measured shift gives the
+          drift. In centimetres, (
+          {data
+            .map((r) => Math.round(r.dy * 100))
+            .join(' + ')
+            .replaceAll('+ -', '− ')}
+          ) ÷ 5 = {Math.round(d.drift * 100)}.
+        </p>
         {data.map((r) => (
           <div className="aisle-row" key={r.a}>
             <span>a {fixed(r.a)}</span>
@@ -293,7 +313,8 @@ function Errors() {
       <Playback frame={i} max={16} onChange={setI} delay={500} />
       <div className="sys-result">
         <b>
-          {i} moves · {fixed(Math.abs(predicted[i].y - actual[i].y))} m error
+          {i} {i === 1 ? 'move' : 'moves'} ·{' '}
+          {fixed(Math.abs(predicted[i].y - actual[i].y))} m error
         </b>
         <p>
           Predicted y {fixed(predicted[i].y)} m · observed here in the simulator{' '}
@@ -307,6 +328,13 @@ function Errors() {
     </div>
   );
 }
+
+export const transfer: Question = [
+  'With no kicks, another floor drifts 3 cm per tick. A model predicts only 1 cm. After ten ticks from the same starting point, where is the prediction relative to the robot?',
+  ['20 cm above', '20 cm below', '30 cm below'],
+  1,
+  'The forecast adds 10 × 1 = 10 cm while the robot moves 10 × 3 = 30 cm. Prediction minus actual is −20 cm. A small consistent underestimate compounds.',
+];
 
 const lesson: SystemLesson = {
   chapters: [
@@ -322,19 +350,18 @@ const lesson: SystemLesson = {
         <>
           Rewind to the start of the delivery. Our{' '}
           <a href="/robotics/vla">vision-language-action policy</a> has proposed
-          a move. Before committing, the robot wants to know whether the trolley
-          will still block the aisle. A world model predicts something about the
-          environment. Which part of the next image would help answer that
-          question?
+          a move. A world model predicts what might happen next. Here it expects
+          the trolley to stay put. The camera then sees a brighter floor. Is
+          that a bad prediction for a robot trying to avoid the trolley?
         </>
       ),
       tryThis:
         'Set brightness to zero, then move the trolley. Which feature ignores both changes?',
       Lab: Targets,
       caption:
-        'Synthetic overhead image. Each grey level runs from 0 to 255. Pixel error is the mean absolute difference over 96 cells.',
+        'Each overhead image has 12 columns × 8 rows = 96 pixels. Brightness ranges from 0 to 255. Pixel error averages the size of the brightness change across those 96 squares.',
       takeaway:
-        'A useful representation can discard lighting and preserve position. Discard position too and the robot loses the very signal it needs to plan.',
+        'Counting four dark cells ignores the lighting but also misses a moving trolley. The centre row ignores the lighting and keeps the position. Now we need to predict how our own position changes when we steer.',
       explain: 'How do JEPA models choose a target?',
       deeper: (
         <>
@@ -368,21 +395,15 @@ const lesson: SystemLesson = {
           What changes if I <em>steer left?</em>
         </>
       ),
-      intro: (
-        <>
-          Hold the aisle fixed and try two commands. Our base moves 0.50 m
-          forward each tick. The command a requests a sideways shift, positive
-          towards the upper shelf. Fit a line to five logged moves. It estimates
-          how much sideways motion Δy actually follows the command.
-        </>
-      ),
+      intro:
+        'The base travels 0.50 m forward each tick. It also requests a sideways move called a, positive towards the top of the map. A dot pairs one command with the measured change in position, Δy. Fit a line to the five records to predict how the drive responds.',
       tryThis:
         'Try a zero command. Switch to Inverse and ask for +50 cm. Can this drive do it in one tick?',
       Lab: Dynamics,
       caption:
-        'Least squares on synthetic records. A log offset changes the measured shifts in all five records. The drive itself stays fixed.',
+        'The fitted line minimises the sum of the squared vertical misses at all five dots. Log offset adds the same error to every measured shift. It leaves the drive unchanged.',
       takeaway:
-        'Forward dynamics predicts what an action will do. Inverse dynamics asks which action could explain a transition. There may be several answers or none.',
+        'At zero offset a +50 cm command moves the robot 0.8 × 50 + 4 = 44 cm. That’s a forward prediction. Working backwards, a desired 50 cm shift needs a command above the limit. What happens when we chain predictions together?',
       explain: 'From a fitted line to V-JEPA 2-AC',
       deeper: (
         <>
@@ -423,14 +444,14 @@ const lesson: SystemLesson = {
         </>
       ),
       intro:
-        'Remove the trolley for a calibration run. With zero sideways command, the base still drifts 4 cm per tick. The model feeds each predicted position into its next prediction. This sequence is a rollout. A biased log shifts every step in the same direction.',
+        'Remove the trolley and set steering to zero. The drive drifts 4 cm per tick. With a +6 cm recording error, the model predicts 10 cm. Feed each predicted position into the next step and you get a rollout. How far apart will the paths be after eight ticks?',
       tryThis:
         'Read the gap at eight moves and at sixteen. Set the offset to zero and add random kicks. Change the seed.',
       Lab: Errors,
       caption:
-        'The dashed line predicts the mean. Independent kicks of +2 or −2 cm are equally likely. The simulator reveals the true path for comparison.',
+        'The dashed line is the forecast. The solid line shows this run. Each random kick is equally likely to add or subtract 2 cm. A seed chooses a repeatable sequence of kicks.',
       takeaway:
-        'Persistent bias adds up. Random errors can cancel. A planner needs to know whether an error is large enough to change which route it would choose.',
+        'A 6 cm bias adds up to 48 cm in eight moves and 96 cm in sixteen. Independent kicks can cancel. A planner needs a forecast long enough to see the trolley, but will the predicted route still be accurate when it gets there?',
       explain: 'Why do the two errors grow differently?',
       deeper: (
         <>

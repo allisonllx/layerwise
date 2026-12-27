@@ -2,11 +2,13 @@
 import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import { Choice, Playback, Range } from '../../systems/controls';
-import type { SystemLesson } from '../../systems/types';
+import type { Story, SystemLesson } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
 import { Pair, Robot } from '../ui';
 import {
   blocked,
   execute,
+  lower,
   moveMs,
   noise,
   refine,
@@ -217,7 +219,7 @@ function Sampling() {
           ' updates the current path ' +
           verdict +
           '. The middle waypoint is ' +
-          path[3].toFixed(2) +
+          path[3].toFixed(3) +
           ' m.'
         }
         solid="Current path"
@@ -236,18 +238,34 @@ function Sampling() {
           : frame === 0
             ? 'Starting path'
             : 'After ' + frame + ' of ' + steps + ' updates'}{' '}
-        · middle y = <strong>{path[3].toFixed(2)} m</strong>
+        · middle y = <strong>{path[3].toFixed(3)} m</strong>
         <br />
-        {done ? 'Last estimate' : 'From this path'} · upper probability{' '}
+        {done ? 'Last estimate' : 'From all seven targets'} · upper probability{' '}
         {(estimate.probability * 100).toFixed(1)}%
         <p>
-          Blend +0.42 m and −0.42 m with those odds. The dashed middle target is{' '}
+          Dashed middle target · {(estimate.probability * 100).toFixed(1)}% ×
+          0.42 + {((1 - estimate.probability) * 100).toFixed(1)}% × (−0.42) ≈{' '}
           {estimate.clean[3].toFixed(2)} m.{' '}
           {done
             ? ''
-            : `After one update the solid point will move to ${paths[frame + 1][3].toFixed(2)} m.`}
+            : `Next update · solid middle target ${paths[frame + 1][3].toFixed(3)} m.`}
         </p>
       </div>
+      <details className="sys-investigate">
+        <summary>Inspect all seven targets</summary>
+        <p className="sys-caption">
+          Read left to right in metres. Positive values are above the centre
+          line. The robot stays still until the last update.
+        </p>
+        <p className="sys-caption">
+          Current · {path.map((v) => v.toFixed(3)).join(' · ')}
+        </p>
+        {!done && (
+          <p className="sys-caption">
+            Next · {paths[frame + 1].map((v) => v.toFixed(3)).join(' · ')}
+          </p>
+        )}
+      </details>
     </div>
   );
 }
@@ -319,6 +337,10 @@ function Horizon() {
         </p>
       </div>
       <div className="sys-result">
+        Move 3 · {moves[2].observe ? 'new reading' : 'old plan'} ·{' '}
+        {Math.round(moves[1].y * 100)} cm + {Math.round(moves[2].delta * 100)}{' '}
+        cm = {Math.round(moves[2].y * 100)} cm. The trolley reaches 20 cm.
+        <br />
         <strong>{hit ? 'Would hit the trolley' : 'Clear path'}</strong> · final
         offset {Math.round(moves[7].y * 100)} cm
         <br />
@@ -331,6 +353,40 @@ function Horizon() {
   );
 }
 
+export const story: Story = {
+  title: (
+    <>
+      Which trip would <em>you copy?</em>
+    </>
+  ),
+  setup:
+    'Two librarians returned the same book. One drove above the trolley, the other below it. Both reached the shelf. The robot can imitate either route perfectly. Which instruction keeps it clear of the trolley?',
+  options: ['Pick one whole route', 'Split the difference at each step'],
+  responses: [
+    'Picking a side once keeps all eight moves consistent. The surprising part is that the other instruction can get a better score on a common training test.',
+    'At the halfway mark one route is 42 cm up and the other 42 cm down. Their average lands at zero, exactly where the trolley sits. How could training reward that choice?',
+  ],
+  Visual: ({ choice }) => (
+    <Aisle
+      line={waypoints(choice === 1 ? routes(0.5, 0).mean : upper)}
+      comparison={waypoints(lower)}
+      label={
+        choice === 1
+          ? 'The average path crosses the trolley. The lower route clears it.'
+          : 'Upper and lower routes around a trolley.'
+      }
+      solid={choice === 1 ? 'Average' : choice === 0 ? 'Chosen route' : 'Upper'}
+      dashed="Lower"
+    />
+  ),
+};
+export const transfer: Question = [
+  'A new aisle takes 12 moves. The robot plans four moves at a time and waits 100 ms before each group. How much waiting does the trip include?',
+  ['100 ms', '300 ms', '400 ms'],
+  1,
+  'The robot asks for a plan before moves 1, 5 and 9. Three separate waits add 300 ms. Checking after every two moves would double that wait.',
+];
+
 const generation: SystemLesson = {
   chapters: [
     {
@@ -341,22 +397,15 @@ const generation: SystemLesson = {
           Why is the average path <em>blocked?</em>
         </>
       ),
-      intro: (
-        <>
-          Zoom in from route choices to individual moves. The robot takes eight
-          steps towards the shelf, each 15 cm to the right. Demonstrators pass a
-          trolley on either side and end at the same spot. Only the seven
-          intermediate y positions vary. For the same view, a policy minimising
-          squared error predicts the mean y at each waypoint.
-        </>
-      ),
+      intro:
+        'The robot takes eight steps of 15 cm towards the shelf. At each of the seven points in between, called waypoints, it must choose how far up or down to go. One training score, or loss, squares each miss from a demonstration and averages the results. Predicting the mean at every waypoint gives the lowest loss.',
       tryThis:
         'At a 50–50 split, raise the draw above 50%. Which path changes? Then raise the share of upper examples until the mean clears.',
       Lab: TwoRoutes,
       caption:
-        'Top view. The rectangle includes the robot’s clearance. Touching its edge counts as a hit. Both routes have the same start and finish.',
+        'The upper path rises to +0.42 m and the lower path dips to −0.42 m. The shaded trolley includes clearance for the robot. Touching its edge counts as a hit.',
       takeaway:
-        'Lower loss can mean a worse trip. Sampling one side for the entire path keeps the moves consistent. How could a policy do this without naming the two routes?',
+        'A 50–50 mix puts the middle target at zero. The loss rewards that compromise because it only measures distance to examples. Sampling one whole path keeps the moves consistent. Can we do this without labelling routes by hand?',
       explain: 'Why does the mean win on squared error?',
       deeper: (
         <>
@@ -386,21 +435,21 @@ const generation: SystemLesson = {
       ),
       intro: (
         <>
-          Replace the pixels in{' '}
-          <a href="/diffusion#clean-estimate">Inside Diffusion</a> with seven
-          lateral targets. In Diffusion Policy a denoiser uses the robot’s view
-          to refine a noisy path. Here it estimates a clean path and puts back
-          less noise. Flow follows a velocity field from noise to paths. Both
-          refine all seven targets together before the robot moves.
+          Scramble seven sideways targets into a noisy path. One solver step
+          revises all seven before the wheels turn. As in{' '}
+          <a href="/diffusion#clean-estimate">Inside Diffusion</a>, our
+          diffusion rule guesses a clean path and mixes back less noise. The
+          flow rule nudges each point in a predicted direction. Both use the
+          whole path to judge which demonstration fits better.
         </>
       ),
       tryThis:
-        'Step twice and switch update rules. Play to the end. Try B, then select one solver step and play. Why does the mean come back?',
+        'Keep noise A and eight solver steps. Step twice, then switch to Flow. Compare the upper probabilities. Can the whole path favour upper while the middle target is still below zero?',
       Lab: Sampling,
       caption:
-        'Exact two-route calculation for one fixed view with equal odds. A and B are mirrored inputs. Tie is a deliberately balanced input. The dashed estimate uses the current path, then freezes at the final update.',
+        'The solid line is the current proposal. The dashed line averages the two routes using the latest probabilities. A and B are opposite noise samples. Tie balances both sides. No robot moves during these calculations.',
       takeaway:
-        'At pure noise the best clean estimate is the mean. Smaller updates carry the initial differences forward, so later estimates can commit to a side. Refinement takes time.',
+        'All seven targets help choose a side. After two updates with noise A, both rules favour upper even though the middle point is still below zero. Try just one update and the 50–50 starting estimate sends the path through the trolley.',
       explain: 'Compare the two updates by hand',
       deeper: (
         <>
@@ -412,9 +461,11 @@ const generation: SystemLesson = {
           </p>
           <p>
             Which clean path is likelier to have produced this noisy one? The
-            dot product measures how closely the seven positions line up with
-            the upper route. With equal starting odds and Gaussian noise the
-            chance of upper is
+            dot product multiplies each noisy position by its matching upper
+            target and adds the seven products. A positive sum favours upper
+            once a is positive. The sigmoid below turns that score into a
+            probability, giving 0.5 at zero. With equal starting odds and
+            Gaussian noise the chance of upper is
             <Equation>{String.raw`p=\operatorname{sigmoid}\!\left(\frac{2a(z\cdot T)}{b^2}\right)`}</Equation>
             At the start a = 0 so both routes get half the weight. Mix them to
             get the clean estimate M, then solve for the remaining noise E.
@@ -449,21 +500,15 @@ const generation: SystemLesson = {
           When should the robot <em>look again?</em>
         </>
       ),
-      intro: (
-        <>
-          Keep the upper path. The robot turns waypoints into relative moves. A
-          nudge after move two shifts every remaining move until the next query.
-          At each query the robot observes its position, plans to the end and
-          executes only a prefix. That prefix is the execution horizon.
-        </>
-      ),
+      intro:
+        'Take the upper path. The robot turns targets into instructions like “move up 6 cm”. A nudge after move two throws it off course. A fresh query checks the actual position and calculates new moves. The number of moves it carries out before asking again is the execution horizon.',
       tryThis:
         'Shorten the horizon from four to two moves. Then try one. Raise the delay and compare the total time for each clear route.',
       Lab: Horizon,
       caption:
         'Serial timing model. The base waits during inference. No speed limits or sensor error. The full proposed path and schedule ignore contact, even for a blocked route.',
       takeaway:
-        'A shorter commitment can catch a disturbance sooner. More queries can also slow the trip. At the shelf the robot still needs to decide where the book belongs.',
+        'With a 24 cm nudge the old plan reaches only 40 − 24 = 16 cm on move three. Looking again restores 40 cm but adds a wait. Once the robot reaches the shelf, how does it know where the book belongs?',
       explain: 'What can overlap with motion?',
       deeper: (
         <>

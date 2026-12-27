@@ -137,3 +137,42 @@
 .sr-table tr[data-inspect='true'] {
   background: var(--pale);
 }
+.guide-picker {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.guide-picker legend {
+  padding: 0 0 8px;
+}
+.guide-picker > div {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+.systems .sys-lab .guide-picker button {
+  padding: 7px 3px;
+  min-height: 36px;
+}
+.guide-picker button[aria-pressed='true'] {
+  background: var(--teal);
+  color: white;
+}
+.guide-choice {
+  display: grid;
+  gap: 16px;
+}
+.guide-choice > div {
+  border-left: 3px solid var(--edge);
+  padding: 12px 16px;
+}
+.guide-choice > div[data-selected='true'] {
+  border-color: var(--accent);
+  background: var(--pale);
+}
+.guide-choice b {
+  color: var(--teal);
+}
+.guide-choice p {
+  margin: 5px 0 0;
+}

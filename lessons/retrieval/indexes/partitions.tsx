@@ -1,3 +1,4 @@
+import type { Question } from '../../../components/prediction';
 import { useState } from 'react';
 import {
   Choice,
@@ -10,7 +11,7 @@ import {
   lesson,
 } from '../../modern/ui';
 import { docs, queries, distance, exact } from '../corpus';
-import { QueryPicker } from '../ui';
+import { EntryPicker, QueryPicker } from '../ui';
 import { ivfSearch, overlap, rounds, quantize } from './model';
 
 function Members({ ids, moved = [] }: { ids: string[]; moved?: string[] }) {
@@ -174,13 +175,7 @@ function Compression() {
         value={size}
         onChange={pick}
       />
-      <Range
-        label={'Inspect entry ' + row.id}
-        min={1}
-        max={docs.length}
-        value={item}
-        onChange={set}
-      />
+      <EntryPicker index={item} onChange={set} />
       <div>
         <p>
           {row.id} · {vec(row.vector)}
@@ -246,6 +241,12 @@ function Compression() {
   );
 }
 
+export const transfer: Question = [
+  'Two documents get identical compression codes. Can a distance calculated only from the codes tell them apart if we open every list?',
+  ['Yes', 'No'],
+  1,
+  'Opening every list fixes a search omission. The same codes still reconstruct the same numbers. To break that tie by distance we’d need finer codes or the original vectors.',
+];
 export default lesson(
   [
     {
@@ -257,7 +258,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Following links is one way to avoid a full scan. Here’s another. Put each harbour entry on a list with similar entries and represent the list by a single vector, its centre. To build four lists, k-means starts with four provisional centres and assigns each vector to the closest one.',
+        'Following links is one way to avoid a full scan. Here’s another. Put each harbour entry on a list with similar entries and represent the list by a single vector, its centre. To build four lists, k-means starts with four provisional centres and assigns each vector to the closest one. For each list, average the boat numbers, then the bike numbers, and so on. Those four averages become its new centre. Which entries now have a closer home?',
       tryThis:
         'Look at G, the evening coach. Which centre is closest? Step once and check again. Step a second time. Do any entries still need to move?',
       Lab: Clusters,
@@ -314,7 +315,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Split each vector in half. Run k-means separately on each half and keep only the two winning centre numbers per entry. These short codes refer to two shared tables, or codebooks. This is product quantisation (PQ). Search all entries again to isolate the cost of rounding.',
+        'Take the first two numbers (boat, bike) and the last two (night, price). Cluster these halves separately. For each entry keep just the ID of its nearest centre in each half. These short codes refer to two shared tables, or codebooks. This is product quantisation (PQ). Search all entries again to isolate the cost of rounding.',
       tryThis:
         'For “ferry fare”, inspect D and then A. They get the same code with two centres. Increase the codebook size. Which neighbours return?',
       Lab: Compression,

@@ -96,19 +96,17 @@ function Batch() {
   );
   return (
     <Lab>
-      <Range
+      <Choice
         label="Examples of 2 + 2 · out of four"
-        min={0}
-        max={4}
-        value={count}
-        onChange={reweight}
+        options={['0', '1', '2', '3', '4']}
+        value={String(count)}
+        onChange={(v) => reweight(+v)}
       />
-      <Range
+      <Choice
         label="Examples per piece"
-        min={1}
-        max={4}
-        value={chunk}
-        onChange={size}
+        options={['1', '2', '3', '4']}
+        value={String(chunk)}
+        onChange={(v) => size(+v)}
       />
       <Choice
         label="When to change b"
@@ -117,15 +115,16 @@ function Batch() {
         onChange={pick}
       />
       <p className="sys-caption">
-        At b = −1, a 4 contributes a slope of −0.5. A 5 contributes about 0.119.
-        Recalculate whenever the bias changes.
+        Keep the weight at 1. At bias −1, P(4) is 0.5 on “2 + 2” and about 0.119
+        on “2 + 3”. Their slopes are 0.5 − 1 and 0.119 − 0. Recalculate when the
+        bias changes.
       </p>
       <table className="tg-table">
         <thead>
           <tr>
             <th>Targets</th>
             <th>Start b</th>
-            <th>Piece slope</th>
+            <th>Mean slope</th>
             <th>End b</th>
           </tr>
         </thead>
@@ -153,6 +152,13 @@ function Batch() {
           ? '1 update'
           : pieces.length + ' updates'}{' '}
         → b ≈ <strong>{fmt(b)}</strong>
+        {chunk === 3 && mode === 'Accumulate' && (
+          <p>
+            Three records, then one. The first slope gets three times the weight
+            of the second. Giving each piece half the vote would give a slope of{' '}
+            {fmt((pieces[0].mean + pieces[1].mean) / 2)}.
+          </p>
+        )}
       </Result>
     </Lab>
   );
@@ -258,6 +264,9 @@ function Run({ adaptive = false }: { adaptive?: boolean }) {
           <>
             Corrected mean {fmt(r.correctedMean)} · mean square{' '}
             {fmt(r.correctedSquare)}
+            <br />
+            Direction ≈ {fmt(r.correctedMean)} ÷ √{fmt(r.correctedSquare)} ≈{' '}
+            {fmt(r.direction)}
           </>
         ) : method === 'Lion' ? (
           <>
@@ -269,7 +278,10 @@ function Run({ adaptive = false }: { adaptive?: boolean }) {
             The sign uses 90% prior memory. The next memory keeps 99%.
           </>
         ) : method === 'Momentum' ? (
-          <>Velocity {fmt(r.m)}</>
+          <>
+            Velocity ≈ 0.8 × ({fmt(run[frame - 1]?.m ?? 0)}) + (
+            {fmt(r.gradient)}) ≈ {fmt(r.m)}
+          </>
         ) : (
           <>Use the gradient directly.</>
         )}
@@ -286,6 +298,18 @@ function Run({ adaptive = false }: { adaptive?: boolean }) {
         Bias {fmt(r.before)} → <strong>{fmt(r.b)}</strong>
         <br />
         Mean loss {r.loss.toFixed(4)} → {r.after.toFixed(4)}
+        {method === 'Momentum' && r.m * r.gradient < 0 && (
+          <p>
+            The fresh slope points against the stored velocity. Memory wins this
+            step and carries the bias further from zero.
+          </p>
+        )}
+        {method === 'SGD' && r.loss < r.after && (
+          <p>
+            The update crossed zero and landed further from the best bias. Try a
+            smaller rate at this step.
+          </p>
+        )}
       </Result>
     </Lab>
   );
@@ -339,7 +363,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Keep two copies of each question. The top curve shows the average loss we would get at each possible bias. The bottom curve records the loss after each update. Follow the coloured dot. Both graphs show exactly the same loss, but only one tells you where to move.',
+        'Reset to two copies of each question. The learning rate multiplies the slope before we subtract it. Would doubling that rate get us to the best bias sooner? The top curve shows the average loss we would get at each possible bias. The bottom curve records the loss after each update. Follow the coloured dot. Both graphs show exactly the same loss, but only one tells you where to move.',
       tryThis:
         'Play at rate 1. Switch to One record and replay. Why does the average loss rise on step 2? Try All four at rate 12.',
       Lab: History,
@@ -381,7 +405,7 @@ export default lesson(
         </>
       ),
       intro:
-        'A single batch can send a model in an unhelpful direction. What if we remember where the last few batches pointed? Momentum adds a fraction of the previous direction to the current gradient. Keep the same four examples on every step to see the effect of memory alone.',
+        'A single batch can send a model in an unhelpful direction. What if we remember where the last few batches pointed? Momentum keeps a running direction called velocity. Here we add 80% of the last velocity to the new gradient. Plain gradient descent (the SGD setting here) forgets each old direction. Keep the same four examples on every step to see the effect of memory alone.',
       tryThis:
         'Step to update 3. Compare the sign of the gradient with the velocity. Switch to SGD and try a learning rate of 12.',
       Lab: Run,
@@ -416,14 +440,14 @@ export default lesson(
         </>
       ),
       intro:
-        'Adam tracks two running averages for each trainable number. The first estimates the gradient’s direction and the second tracks its squared size. Dividing the first by the square root of the second adjusts the step. AdamW also shrinks the parameter separately, a technique called weight decay.',
+        'A single rate can be too large for one weight and too small for another. Adam tracks two running averages per weight. The first blends 90% of its old value with 10% of the latest gradient. The second tracks squared gradients. Dividing the first by the square root of the second adjusts the step. AdamW also shrinks the parameter separately, a technique called weight decay.',
       tryThis:
         'Compare updates 1 and 2. Turn up decay and inspect the two contributions. Switch to Lion, which uses only the sign of a smoothed gradient for its step.',
       Lab: () => <Run adaptive />,
       caption:
-        'Same balanced batch, deliberately large rates. Decay on a bias illustrates the arithmetic. Many training recipes exclude biases from decay.',
+        'The two corrected averages account for starting at zero. Both runs use the same four records and deliberately large rates. Many training recipes exclude biases from decay.',
       takeaway:
-        'Lion keeps one moving average per parameter and AdamW keeps two. Both need extra storage beyond the weights. Training also keeps intermediate results for the backward pass. Which of those can we afford to forget?',
+        'A quick first step can leave our tutor oscillating around zero. And every weight has a memory cost. Lion keeps one average per parameter and AdamW keeps two. Both need extra storage beyond the weights. Training also keeps intermediate results for the backward pass. Which of those can we afford to forget?',
       explain: 'How are the two rules computed?',
       deeper: (
         <>

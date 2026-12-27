@@ -11,6 +11,51 @@ import {
   titles,
   type Title,
 } from './model';
+import type { Story } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
+
+export const story: Story = {
+  title: (
+    <>
+      Which note <em>decided the answer?</em>
+    </>
+  ),
+  setup:
+    'Ari borrowed Oak and Bo borrowed Elm. Two assistants leave notes about who borrowed Oak. Both say Ari. You suspect the clerk relies entirely on the first note. How could you test that?',
+  options: ['Read both notes again', 'Cover the first note and ask again'],
+  responses: [
+    'Reading tells you both notes carry the correct name. The clerk could still have used either one.',
+    'Covering the first note leaves the clerk guessing despite a correct second note. We can try the same experiment with two signals inside a model.',
+  ],
+  Visual: ({ choice }) => (
+    <div className="sys-stack">
+      <Prompt title="Oak" />
+      <div className="mi-prompt">
+        <span>
+          Note 1 <b>{choice === 1 ? 'Hidden' : 'Ari'}</b>
+        </span>
+        <span>
+          Note 2 <b>Ari</b>
+        </span>
+      </div>
+      <p className="mi-sentence">
+        Clerk’s reply ·{' '}
+        <strong>{choice === 1 ? 'I’ll have to guess.' : 'Ari'}</strong>
+      </p>
+    </div>
+  ),
+};
+
+export const transfer: Question = [
+  'An image model’s internal numbers predict whether a photo was taken outdoors. A separate probe reads them perfectly. What would test whether they affect the model’s own answer?',
+  [
+    'Fit a bigger probe',
+    'Change the signal, rerun the model and compare its scores',
+    'Collect more examples for the probe',
+  ],
+  1,
+  'A probe shows what you can read. Changing the signal tests its effect on the model. Try several replacements and check that unrelated signals stay intact.',
+];
 
 const stages = ['Input', 'Attention', 'MLP'] as const;
 
@@ -20,6 +65,7 @@ function Lens() {
   const { initial, attended, final, copy, echo, mlp } = lookup(title);
   const rows = [initial, attended, final];
   const current = rows[stages.indexOf(stage)];
+  const boWeight = Math.exp(-current.gap);
   return (
     <Lab>
       <Choice
@@ -61,27 +107,27 @@ function Lens() {
       </table>
       <p className="sys-caption">
         {stage === 'Input' ? (
-          'Our invented code uses +1 for Oak and −1 for Elm in q. Empty slots x and y await two attention heads. A starting bias of −0.25 in z slightly favours Bo.'
+          'The title goes in q (+1 for Oak, −1 for Elm). We start z at −0.25 to give Bo a small head start. The two notes x and y are still blank.'
         ) : stage === 'Attention' ? (
           <>
-            Copy writes x. It gives Ari (+1) {pct(copy[0])} and Bo (−1){' '}
-            {pct(copy[1])} of the weight. Echo writes y with {pct(echo[0])} on
-            Ari. Of these two writes, only x affects the gap. The starting bias
-            in z still counts.
+            Each head takes a weighted average of Ari (+1) and Bo (−1). We give
+            the matching name 75% of Copy’s attention and 95% of Echo’s.
+            <br />
+            Copy · x = {fmt(copy[0])} × 1 + {fmt(copy[1])} × (−1) ={' '}
+            {fmt(current.x)}
+            <br />
+            Echo · y = {fmt(echo[0])} × 1 + {fmt(echo[1])} × (−1) ={' '}
+            {fmt(current.y)}
           </>
         ) : (
           <>
-            The feed-forward network (MLP) reads x and adds {fmt(mlp)} to z. It
-            doubles the part of |x| beyond 0.25 and restores the sign.
+            The next calculation, a small network called an MLP, doubles the
+            part of x beyond 0.25 in either direction. Here 2 × (0.5 − 0.25) =
+            0.5. Keep the sign of x and add that change to z.
+            <br />z = −0.25 + ({fmt(mlp)}) = {fmt(current.z)}
           </>
         )}
       </p>
-      <Bars
-        names={['Ari', 'Bo']}
-        values={[current.ari, 1 - current.ari]}
-        limit={1}
-        percent
-      />
       <Result>
         {stage} · gap = x + z = {fmt(current.x)} + ({fmt(current.z)}) ={' '}
         <strong>{fmt(current.gap)}</strong>
@@ -89,11 +135,27 @@ function Lens() {
         {stage === 'MLP' ? 'Final prediction' : 'Early readout'} favours{' '}
         <strong>{current.gap > 0 ? 'Ari' : 'Bo'}</strong>.
       </Result>
+      <p className="sys-caption">
+        A zero gap gives each name half the chance. To convert this gap into
+        shares, give Ari 1 unit and Bo exp({fmt(-current.gap)}) ≈{' '}
+        {boWeight.toFixed(4)} units. The exp function raises 2.718… to the power
+        shown.
+        <br />
+        Ari’s share · 1 ÷ (1 + {boWeight.toFixed(4)}) ≈{' '}
+        {(100 * current.ari).toFixed(1)}%
+      </p>
+      <Bars
+        names={['Ari', 'Bo']}
+        values={[current.ari, 1 - current.ari]}
+        limit={1}
+        percent
+      />
       <details className="sys-investigate">
-        <summary>From the highlighted row to Ari’s chance</summary>
+        <summary>Why reverse the sign of the gap?</summary>
         <p>
-          Ari and Bo share all the probability. The difference in their scores
-          is the log odds for Ari. Apply a sigmoid to the gap.
+          The gap is Ari’s score minus Bo’s. If we count Ari as one unit, Bo’s
+          relative weight depends on Bo’s score minus Ari’s. That’s the negative
+          of the gap. The resulting conversion is called a sigmoid.
         </p>
         <Equation>{String.raw`\frac{1}{1+e^{-(${fmt(current.gap)})}}\approx ${fmt(current.ari)}`}</Equation>
         <p>
@@ -128,9 +190,7 @@ function Attribution() {
         value={gain}
         onChange={setGain}
       />
-      <p className="sys-caption">
-        Each write projected onto the Ari − Bo logit gap
-      </p>
+      <p className="sys-caption">Points towards Ari (right) or Bo (left)</p>
       <Bars
         names={['Input', 'Copy', 'Echo', 'MLP', 'Total gap']}
         values={[r.initial.z, r.x, 0, r.mlp, r.final.gap]}
@@ -138,8 +198,18 @@ function Attribution() {
         symmetric
       />
       <p className="sys-caption">
-        Copy writes x = {fmt(r.x)}. Echo writes y = {fmt(r.y)}, with zero weight
-        in the readout.
+        Copy · {gain} × ({fmt(r.copy[0])} − {fmt(r.copy[1])}) = {fmt(r.x)}. Echo
+        writes {fmt(r.y)} to y, which the gap ignores.
+        <br />
+        MLP ·{' '}
+        {Math.abs(r.x) <= 0.25 ? (
+          'x is between −0.25 and 0.25, so it adds 0.'
+        ) : (
+          <>
+            Double the excess over 0.25 and keep the sign of x. This adds{' '}
+            {fmt(r.mlp)}.
+          </>
+        )}
       </p>
       <Result>
         Copy adds <strong>{fmt(r.x)}</strong> directly.
@@ -164,7 +234,9 @@ function Probe() {
         onChange={choose}
       />
       <p>
-        Predict Ari if {fmt(w)} × {axis} is positive. Otherwise predict Bo.
+        To turn the first training value into Ari’s +1, multiply by 1 ÷{' '}
+        {fmt(train[0].input)} ≈ {fmt(w)}. This also maps the second to Bo’s −1.
+        Use that same multiplier below. Positive means Ari, negative means Bo.
       </p>
       {[train, held].map((rows, i) => (
         <div key={i}>
@@ -263,6 +335,8 @@ function Ablation() {
         P(Ari) {(100 * base.final.ari).toFixed(1)}% →{' '}
         {(100 * test.final.ari).toFixed(1)}%.
         <br />
+        {base.final.gap > 0 ? 'Ari' : 'Bo'} →{' '}
+        {test.final.gap > 0 ? 'Ari' : 'Bo'}.{' '}
         {ablate === 'Neither'
           ? 'Both heads are active.'
           : ablate === 'Echo'
@@ -285,12 +359,13 @@ export default lesson(
       ),
       intro: (
         <>
-          A direction in a model can track a trait. Does the model use that
-          information? Start with a question we can check by hand. Ari borrowed{' '}
-          <em>Oak</em> and Bo borrowed <em>Elm</em>. Repeat a title and predict
-          its borrower. At the last token, each layer adds numbers to a{' '}
-          <a href="/transformer#residual">running vector</a> called the residual
-          stream. Read it early with the same rule used at the end.
+          Ari borrowed <em>Oak</em> and Bo borrowed <em>Elm</em>. A tiny model
+          predicts the borrower of a repeated title. It keeps four numbers in a{' '}
+          <a href="/transformer#residual">residual stream</a>. During attention,
+          two readers called Copy and Echo leave notes in x and y. A small
+          network called the MLP reads only Copy’s note to update z. Add x and z
+          to find the gap between the raw scores, or <b>logits</b>. A positive
+          gap favours Ari, a negative one Bo.
         </>
       ),
       tryThis:
@@ -299,7 +374,7 @@ export default lesson(
       caption:
         'Hand-built lookup model with two possible outputs. A positive logit gap favours Ari. Only the last row determines the final prediction.',
       takeaway:
-        'Applying the final readout to an earlier activation is called the logit lens. It shows how that vector scores now. Which update wrote the score, and which helped indirectly?',
+        'After attention on Oak, x + z = 0.5 − 0.25 = 0.25. Ari already leads. Applying the final scoring rule at an earlier step is the logit lens. How much did each step contribute?',
       explain: 'How does a vector become a probability?',
       deeper: (
         <>
@@ -335,7 +410,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Call the heads Copy and Echo. Copy writes x, Echo writes y, and the MLP reads x to update z. The gap uses x + z, so we can apply that rule to each write separately. This is direct logit attribution. It accounts for each term in one forward pass.',
+        'Copy writes x and Echo writes y. Then the MLP reads x and changes z. Since the gap is x + z, Copy can help twice. We can count the points each step adds directly, called direct logit attribution, then change Copy’s strength to see its effect through the MLP.',
       tryThis:
         'Start at scale 0, then raise it to 0.5 and 1. When does the gap change by more than Copy adds directly?',
       Lab: Attribution,
@@ -376,14 +451,14 @@ export default lesson(
         </>
       ),
       intro:
-        'Freeze the lookup model. Fit a separate predictor, a linear probe, to one coordinate of its activation. We have just two training examples, one per book. Now swap the borrowers in the prompt and test the same predictor. A probe that memorised the title association should fail.',
+        'Can you guess the borrower from just one number? A linear probe is a separate predictor that learns to multiply that number by a weight. Keep the model fixed and fit the weight using the original borrowers. Now swap the names. A probe relying on title alone should fail.',
       tryThis:
         'Compare Title q with Echo y on the swapped records. Which probe gets both right even though its coordinate has no direct logit contribution?',
       Lab: Probe,
       caption:
         'Two training cases and two counterexamples. The held-out pairings never enter the fit. The probe is separate from the model that predicts the next token.',
       takeaway:
-        'The borrower is decodable from both x and y on these cases. The test rules out a title shortcut here. It still leaves open which signal matters to the model itself.',
+        'Echo and Copy both track the borrower after the swap. We can read the answer from either one. Does taking away either signal change the model’s own answer?',
       explain: 'Fit the probe with a pencil',
       deeper: (
         <>
@@ -425,7 +500,7 @@ export default lesson(
       caption:
         'The strips show attention weights before zeroing. The table shows the writes that reach the stream. Both runs start with z = −0.25.',
       takeaway:
-        'The sharper head has no effect here. A head can carry a useful signal while the rest of the model ignores it. Follow the path upstream next. How did Copy find the right name?',
+        'Echo points more strongly at the right name, but removing it changes nothing. Removing Copy flips Oak’s answer and weakens Bo’s lead on Elm. How did Copy find the right name?',
       explain: 'What does a null effect rule out?',
       deeper: (
         <>

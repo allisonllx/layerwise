@@ -83,3 +83,21 @@ test('ideal ring sends and partitioned state budgets count only one rank', () =>
     assert.equal(shards('DDP', r).total, 16);
   }
 });
+test('a checkpoint replay displays the same inputs and incoming slopes as a full pass', () => {
+  const inputs = [1, 0.9, 0.805];
+  while (inputs.length < 9) inputs.push(inputs.at(-1) ** 2 / 2 + 0.4);
+  for (const span of [1, 2, 4, 8]) {
+    let slope = 1,
+      sum = 0;
+    for (const frame of checkpoints(span).frames) {
+      near(frame.input, inputs[frame.start]);
+      near(frame.output, inputs[frame.start + 1]);
+      if (frame.phase !== 'Backward') continue;
+      near(frame.incoming, slope);
+      sum += slope;
+      near(frame.gradient, sum);
+      slope *= inputs[frame.start];
+      near(frame.outgoing, slope);
+    }
+  }
+});

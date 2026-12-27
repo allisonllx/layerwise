@@ -1,15 +1,25 @@
 import { Equation } from '../../../components/equation';
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { useState } from 'react';
+import type { Question } from '../../../components/prediction';
 import { Choice, Lab, Range, Result, lesson } from '../../modern/ui';
 import { schedule } from './model';
+
+export const transfer: Question = [
+  'Three independent batches each take 5 ms to copy and 2 ms to count. With two alternating buffers and ideal overlap, when does the last count finish?',
+  ['15 ms', '17 ms', '21 ms'],
+  1,
+  'The first result takes 5 + 2 = 7 ms. Each later result takes another 5 ms because copying is slower. The last copy ends at 15 ms and its count ends at 17 ms.',
+];
 
 function Timeline({
   data,
   limit,
+  focus,
 }: {
   data: ReturnType<typeof schedule>;
   limit: number;
+  focus?: number;
 }) {
   return (
     <div className="coop-chart">
@@ -23,6 +33,7 @@ function Timeline({
               <b
                 key={i}
                 data-count={!!r}
+                data-focus={i === focus}
                 style={{
                   left: (100 * start) / limit + '%',
                   width: (100 * (end - start)) / limit + '%',
@@ -74,7 +85,7 @@ function Streams() {
   return (
     <Lab>
       <Choice
-        label="Submission order"
+        label="How should the count wait for the copy?"
         options={['One stream', 'Two, no wait', 'Two, with event']}
         value={order}
         onChange={select}
@@ -88,6 +99,13 @@ function Streams() {
         onChange={change}
       />
       <Timeline data={data} limit={copy + 3} />
+      <p className="sys-caption">
+        Input ready at {copy} ms · first possible read at{' '}
+        {data.kernels[0].start} ms.
+        {data.finish === null && (
+          <> Even a 1 ms copy can still be in progress at the first read.</>
+        )}
+      </p>
       <Result>
         {data.finish === null ? (
           <>
@@ -113,6 +131,9 @@ function Pipeline() {
   const [batches, setBatches] = useState(4);
   const [copy, setCopy] = useState(3);
   const [compute, setCompute] = useState(4);
+  const [picked, choose] = useState('2');
+  const i = Math.min(Number(picked), batches) - 1;
+  const bufferCount = buffers === 'One buffer' ? 1 : 2;
   const data = schedule(
     batches,
     copy,
@@ -129,39 +150,50 @@ function Pipeline() {
         value={buffers}
         onChange={select}
       />
-      <Range
+      <Choice
         label="Independent batches"
-        min={1}
-        max={4}
-        value={batches}
-        onChange={setBatches}
+        options={['1', '2', '3', '4']}
+        value={String(batches)}
+        onChange={(n) => setBatches(Number(n))}
       />
       <div className="ml-pair">
-        <Range
-          label="Copy"
-          min={2}
-          max={6}
-          unit=" ms"
-          value={copy}
-          onChange={setCopy}
+        <Choice
+          label="Copy time · ms"
+          options={['2', '3', '4', '5', '6']}
+          value={String(copy)}
+          onChange={(n) => setCopy(Number(n))}
         />
-        <Range
-          label="Count"
-          min={2}
-          max={6}
-          unit=" ms"
-          value={compute}
-          onChange={setCompute}
+        <Choice
+          label="Count time · ms"
+          options={['2', '3', '4', '5', '6']}
+          value={String(compute)}
+          onChange={(n) => setCompute(Number(n))}
         />
       </div>
-      <Timeline data={data} limit={baseline} />
       {batches > 1 && (
-        <p className="sys-caption">
-          Batch 2 can start copying at {data.moves[1].start} ms. Its kernel
-          waits for two things · its own data at {data.moves[1].end} ms and the
-          end of kernel 1 at {data.kernels[0].end} ms. The later time wins.
-        </p>
+        <Choice
+          label="Follow one batch"
+          options={Array.from({ length: batches }, (_, j) => String(j + 1))}
+          value={String(i + 1)}
+          onChange={choose}
+        />
       )}
+      <Timeline data={data} limit={baseline} focus={i} />
+      <p className="sys-caption">
+        Batch {i + 1} uses buffer {i % bufferCount ? 'B' : 'A'}.{' '}
+        {i >= bufferCount && (
+          <>
+            Batch {i - bufferCount + 1} releases it at{' '}
+            {data.kernels[i - bufferCount].end} ms.{' '}
+          </>
+        )}
+        The copy runs from {data.moves[i].start} to {data.moves[i].end} ms.{' '}
+        {i > 0 && (
+          <>The previous count ends at {data.kernels[i - 1].end} ms. </>
+        )}
+        Counting starts at {data.kernels[i].start} ms and ends at{' '}
+        {data.kernels[i].end} ms.
+      </p>
       <Result>
         {batches > 1 && buffers === 'Two buffers' && (
           <Equation>{String.raw`(${copy}+${compute})+${batches - 1}\cdot${Math.max(copy, compute)}=${data.finish}`}</Equation>
@@ -198,9 +230,9 @@ export default lesson(
         </>
       ),
       intro:
-        'Our score filter needs a batch from CPU memory. The CPU queues a copy to the GPU, then launches the counting kernel. Both calls can return before the GPU finishes. A CUDA stream runs its queued operations in order. What happens if we give each operation its own queue?',
+        'Our scores start in the main computer’s memory. Its processor (CPU) asks the GPU to copy a batch of scores, then run a function called a kernel to count the winners. The CPU can move on before either job finishes. In CUDA, NVIDIA’s programming system, a stream is a queue that runs jobs in order.',
       tryThis:
-        'Remove the wait. Try a short copy. Now add an event, a marker that signals when the copy finishes. Does the second stream save any time?',
+        'Try two streams with no wait. Is a 1 ms copy safe if the count takes 3 ms? Add an event, a signal that the copy has finished. Compare with one stream.',
       Lab: Streams,
       caption:
         'Numbers identify batches. Bars show one possible schedule with illustrative durations and immediate submission. Without a wait the operations may overlap, even if a particular run happens to finish in order.',
@@ -229,10 +261,10 @@ export default lesson(
       intro:
         'While the GPU counts batch 1, its copy engine could fetch batch 2. But writing into the same input buffer would destroy scores still being read. Give the copy a second buffer and alternate between them. Each copy waits for its buffer to be free, and each kernel waits for its own copy.',
       tryThis:
-        'Compare one buffer with two. Set both stages to 4 ms. Now shorten the count. When does a faster kernel stop improving the rate between batches?',
+        'Follow batch 3. Which earlier batch has to release its buffer? Compare one buffer with two. Set both stages to 4 ms, then shorten the count. Does the gap between results shrink?',
       Lab: Pipeline,
       caption:
-        'The axis ends at the serial completion time. This ideal model assumes pinned CPU memory, separate streams, one copy engine and one compute stage with no contention. Results stay on the GPU. Durations are illustrative.',
+        'The axis ends when the same jobs would finish one by one. Assume separate streams, CPU memory kept in place for copying (pinned), and one copier and one counter that can work independently. The times are illustrative. Results stay on the GPU.',
       takeaway:
         'Double buffering costs another batch of input memory. Once the pipeline fills, the slower stage sets the pace. Faster counting can still shorten the last batch. Keep that distinction in mind when tuning a kernel.',
       explain: 'Can communication between GPUs overlap too?',

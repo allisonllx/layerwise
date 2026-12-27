@@ -146,10 +146,34 @@
 }
 .precision-block li {
   background: var(--mint);
-  padding: 6px 0;
+  padding: 0;
   text-align: center;
   font-size: 13px;
   border-radius: 4px;
+}
+.systems .sys-lab .precision-block button,
+.systems .sys-lab .precision-table button {
+  font: inherit;
+  color: inherit;
+  border: none;
+  padding: 4px 0;
+  min-height: 36px;
+  width: 100%;
+  cursor: pointer;
+  background: transparent;
+}
+.systems .sys-lab .precision-table button {
+  text-align: right;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.precision-table tr[data-pick='true'] {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+.systems .sys-lab .precision-steps button[aria-pressed='true'] {
+  background: var(--teal);
+  color: white;
 }
 .precision-block [data-lost='true'] {
   background: var(--sand);
@@ -164,24 +188,25 @@
   }
 }
 .precision-ticks {
-  margin: 10px 23px 33px;
-  position: relative;
-  border-bottom: 2px solid var(--teal);
+  margin: 10px 0 33px;
   font-size: 14px;
 }
-.precision-ticks > div {
+.precision-ticks > div:first-child {
   display: flex;
   justify-content: space-between;
   margin-bottom: 6px;
 }
-.precision-ticks > div span:first-child {
-  transform: translateX(-50%);
+.precision-ticks span {
+  width: 46px;
+  text-align: center;
 }
-.precision-ticks > div span:last-child {
-  transform: translateX(50%);
+.precision-track {
+  position: relative;
+  margin-inline: 23px;
+  border-bottom: 2px solid var(--teal);
 }
-.precision-ticks:before,
-.precision-ticks:after,
+.precision-track:before,
+.precision-track:after,
 .precision-ticks i {
   content: '';
   position: absolute;
@@ -190,11 +215,12 @@
   width: 2px;
   background: var(--teal);
 }
-.precision-ticks:after {
+.precision-track:after {
   right: 0;
 }
 .precision-ticks i {
-  background: var(--accent);
+  width: 0;
+  outline: 1px solid var(--accent);
 }
 .precision-ticks b {
   width: max-content;

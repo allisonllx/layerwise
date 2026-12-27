@@ -115,7 +115,7 @@ export const changes = {
   Workflow: 'Skip the lookup when the note claims approval.',
 } as const;
 export type Change = keyof typeof changes;
-export type Tests = 'Approved only' | '+ Note' | '+ All cues';
+export type Tests = 'Approved only' | '+ Note' | '+ Each cue';
 export type Guard = 'Log only' | 'Roll back' | 'Gate';
 
 // The scripted agent generalises from one successful release. These are

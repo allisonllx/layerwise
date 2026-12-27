@@ -2,6 +2,7 @@
 import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import type { SystemLesson } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
 import { Choice, Range } from '../../systems/controls';
 import { Pair } from '../ui';
 import { defaults, evaluate } from './model';
@@ -54,8 +55,8 @@ function Shift() {
 }
 
 function Trials() {
-  const [room, setRoom] = useState<keyof typeof rooms>('New floor');
-  const [n, setN] = useState(10);
+  const [room, setRoom] = useState<keyof typeof rooms>('Familiar');
+  const [n, setN] = useState(5);
   const [noise, setNoise] = useState(12);
   const cfg = { ...rooms[room], noise: noise / 100 };
   const { outcomes, trials, interval } = evaluate(cfg, n);
@@ -125,7 +126,9 @@ function Trials() {
       )}
       <div className="sys-result">
         <b>
-          {outcomes.Delivered} of {n} deliveries · {pct(outcomes.Delivered / n)}
+          {room} · {outcomes.Delivered}{' '}
+          {outcomes.Delivered === 1 ? 'delivery' : 'deliveries'} in {n} runs ·{' '}
+          {pct(outcomes.Delivered / n)}
         </b>
         <p>
           {noise
@@ -162,6 +165,14 @@ function Guard() {
           onChange={setRisk}
         />
       </Pair>
+      <p className="sys-caption">
+        {risk === 'One model'
+          ? 'The planner expects +4 cm drift per move.'
+          : 'The planner tests −1, +4 and +9 cm drift per move.'}{' '}
+        {cfg.guard
+          ? 'The guard requires more than 82 + 12 = 94 cm from the trolley centreline.'
+          : 'The wide load needs more than 82 cm from the trolley centreline.'}
+      </p>
       <Replay cfg={cfg} key={mode + risk} initial={4} />
       <div className="sys-result">
         <b>40 trials · {outcomes.Delivered} deliveries</b>
@@ -191,6 +202,13 @@ export const evaluationSources: [string, string][] = [
     'https://arxiv.org/abs/2110.03506',
   ],
 ];
+export const transfer: Question = [
+  'A test records 15 deliveries, three guard stops and two contacts. What delivery rate should the library report?',
+  ['75%', 'About 88%', '100%'],
+  0,
+  'All 20 attempts count. That gives 15 ÷ 20 = 75%. Leaving out stops would inflate the rate to 15 ÷ 17. Report the two contacts separately as well.',
+];
+
 const lesson: SystemLesson = {
   chapters: [
     {
@@ -207,16 +225,17 @@ const lesson: SystemLesson = {
           m within 20 cm of the shelf’s centre without contact. Reset the log
           offset to zero and freeze the planner from{' '}
           <a href="/robotics/planning#replan">the last delivery</a>. Now change
-          the clearance it needs or the way its wheels respond.
+          the clearance it needs or the way its wheels respond. These are
+          held-out tests, conditions we saved until after choosing the planner.
         </>
       ),
       tryThis:
         'With seed 1, switch to Wider load. Play past the trolley. Why can a route that looks clear still make contact?',
       Lab: Shift,
       caption:
-        'Paired simulator runs use the same sequence of sideways sensor errors, uniform within ±12 cm. The ring marks the reading. The true position drives the score.',
+        'A seed chooses a repeatable sequence of sensor errors between −12 and +12 cm. All three runs share that sequence. The ring marks the reading. We score the true position.',
       takeaway:
-        'The map may be right while the position estimate is wrong. Extra clearance for a wide load can turn a small localisation error into contact.',
+        'Aiming 86 cm from the centre leaves 26 cm spare on the familiar route but only 4 cm with the wider load. A 12 cm sensor error can erase that margin. Was this one unlucky run or a pattern?',
       explain: 'What is held fixed in each test?',
       deeper: (
         <>
@@ -252,14 +271,14 @@ const lesson: SystemLesson = {
         </>
       ),
       intro:
-        'One replay tells you what happened under one sequence of sensor errors. Repeat the delivery with fresh errors and keep every attempt in the denominator, including stops. The interval shows how precisely that sample estimates success under the chosen conditions.',
+        'A seed gives one sequence of sensor errors. Try five and divide deliveries by all attempts, including stops. Five successes give 5 ÷ 5 = 100%. How much can five runs tell us about the next hundred?',
       tryThis:
-        'Try five runs on the familiar floor, then a hundred. Keep the count fixed and change the test condition.',
+        'On Familiar, compare the five successes with the lower end of the interval. Raise Runs to 100. Keep that count and switch to New floor, then Wider load.',
       Lab: Trials,
       caption:
-        'Seeds 1 through N. Increasing N keeps earlier trials. The interval treats the pseudorandom draws as independent, identically distributed trials of a fixed policy.',
+        'Increasing the count keeps all earlier trials. The Wilson interval shows sampling uncertainty. Over many independent batches under the same conditions, about 95% of such intervals should cover the true success rate.',
       takeaway:
-        'More runs narrow sampling uncertainty. They cannot reveal a class of objects or a floor you never included.',
+        'On the familiar floor at ±12 cm, the first five trips all succeed. With a hundred we see failures too. Even a precise rate applies only to the conditions we tested. Could a separate check prevent contact?',
       explain: 'How is this interval calculated?',
       deeper: (
         <>
@@ -302,9 +321,9 @@ const lesson: SystemLesson = {
         'Switch on the monitor. Watch the first delivery, then compare the 40-run totals. Can checking three drifts recover deliveries?',
       Lab: Guard,
       caption:
-        'Idealised monitor with exact one-step knowledge, 12 cm of extra lateral margin and an instant stop. The replay shows seed 1. Totals cover seeds 1–40.',
+        'The monitor knows the exact next move and can stop instantly. It adds 12 cm of clearance on each side. The replay uses seed 1. Totals cover seeds 1–40.',
       takeaway:
-        'Count contact, refusal and success separately. A monitor that always stops can pass a contact-only test while delivering nothing.',
+        'With one model the guard stops all 40 trips. Checking three drifts with the guard on recovers 33 deliveries. Count deliveries, contacts and stops separately. Now test your own combination in the sandbox.',
       explain: 'Which assumption is doing the work?',
       deeper: (
         <>

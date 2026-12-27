@@ -1,4 +1,5 @@
 /* eslint-disable nextjs/no-html-link-for-pages */
+import type { Story } from '../../systems/types';
 import { useState } from 'react';
 import {
   Lab,
@@ -46,6 +47,10 @@ function Mask() {
           <small key={i}>{Math.round(100 * p)}%</small>
         ))}
       </div>
+      <p className="sys-caption">
+        Each column adds one symbol to the question so far. At “=” the tutor has
+        read all of “2 + 2 =” and predicts 4.
+      </p>
       <Range
         label="Answer score gap z · 4 over 5"
         min={-3}
@@ -55,7 +60,9 @@ function Mask() {
         onChange={set}
       />
       <p className="sys-caption">
-        Each bar is one share of the mean loss. For 4, take −ln(
+        The higher the chance of the recorded token, the smaller its penalty.
+        Each bar shows that penalty divided by the number of graded tokens. For
+        4, take −ln(
         {fmt(probabilities[4])}) and divide by {count}.
       </p>
       <Bars
@@ -71,6 +78,77 @@ function Mask() {
         <br />
         Slope on the answer score ≈ ({fmt(probabilities[4])} − 1) ÷ {count} ≈{' '}
         <strong>{fmt(gradient)}</strong>
+      </Result>
+    </Lab>
+  );
+}
+
+function Correction() {
+  const [step, seek] = useState(0);
+  const [mode, choose] = useState('Connected');
+  const base = train(W, 0);
+  const trained = train(W, step);
+  const active = mode === 'Connected';
+  const current = active ? trained : base;
+  return (
+    <Lab>
+      <div className="tg-record">
+        <span>2 + 2 =</span>
+        <strong>4</strong>
+        <small>Answer to learn</small>
+      </div>
+      <Choice
+        label="Adapter"
+        options={['Connected', 'Bypassed']}
+        value={mode}
+        onChange={choose}
+      />
+      <table className="tg-table">
+        <thead>
+          <tr>
+            <th>Answer</th>
+            <th>Frozen score</th>
+            <th>Added</th>
+            <th>Final score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {base.logits.map((score, i) => (
+            <tr key={i}>
+              <th scope="row">{4 + i}</th>
+              <td>{score}</td>
+              <td>{fmt(current.logits[i] - score)}</td>
+              <td>{fmt(current.logits[i])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <Bars
+        names={['Chance of 4', 'Chance of 5']}
+        values={[current.p, 1 - current.p]}
+        limit={1}
+        percent
+      />
+      <Playback frame={step} max={6} onChange={seek} delay={2400} />
+      <Result>
+        {step} adapter {step === 1 ? 'update' : 'updates'} ·{' '}
+        <strong>loss {fmt(current.loss)}</strong>
+        <br />
+        {!active ? (
+          <>
+            We still have the adapter’s corrections{' '}
+            {vec(trained.b.map((v) => v * trained.h))}. Bypassing it adds zero
+            to both scores.
+          </>
+        ) : !step ? (
+          'The scores tie. Both answers get half the probability. Step forward to train only the adapter.'
+        ) : (
+          <>
+            The gap in favour of 4 is now {fmt(current.logits[0])} − (
+            {fmt(current.logits[1])}) ≈ {fmt(current.z)}. The original scores
+            still tie.
+          </>
+        )}
       </Result>
     </Lab>
   );
@@ -98,6 +176,11 @@ function Factors() {
         value={gain}
         onChange={scale}
       />
+      <p className="sys-caption">
+        A and B are the two factors. The multiplier scales their output during
+        both training and prediction. Changing either setting replays from step
+        zero.
+      </p>
       <div className="ad-path">
         <b>Prompt features x = [1, 0, 1, 0]</b>
         <div>
@@ -108,7 +191,7 @@ function Factors() {
         <div>
           <b>Adapter</b>
           <br />
-          Ax = {fmt(h)}
+          Ax ≈ {fmt(a[0])} + {fmt(a[2])} ≈ {fmt(h)}
           <br />
           {gain} × B(Ax) ≈ {vec(b.map((v) => gain * v * h))}
         </div>
@@ -128,10 +211,16 @@ function Factors() {
       <Result>
         P(4) = <strong>{(p * 100).toFixed(1)}%</strong> · loss {fmt(loss)}
         <br />
-        {init === 'Both zero' || !gain ? (
-          'No change. Both gradients are zero.'
+        {!gain ? (
+          'A zero multiplier blocks the correction and both gradients.'
+        ) : init === 'Both zero' ? (
+          'Changing A alone still multiplies by zero B. Changing B alone still multiplies by zero Ax. Both gradients vanish, so neither factor gets started.'
         ) : (
           <>
+            {step === 0
+              ? 'B receives 1 from A. Its gradients are the multiplier times the two score slopes, −0.5 and +0.5. Changing A alone still multiplies by zero B.'
+              : 'With B now nonzero, changing A can affect the scores too.'}
+            <br />
             Next B ≈ {vec(b)} − 0.5 × {vec(db)} ≈ {vec(state.nextB)}
           </>
         )}
@@ -181,6 +270,7 @@ function Quantized() {
     [steps, set] = useState(0);
   const { weights, samples, bytes } = pack(+size);
   const q = samples[index];
+  const base = train(weights, 0);
   const exact = train(W, steps),
     packed = train(weights, steps);
   return (
@@ -200,6 +290,7 @@ function Quantized() {
             <button
               key={i}
               aria-pressed={index === i}
+              data-used={!!x[i % x.length]}
               aria-label={`Score for ${i < 4 ? 4 : 5}, column ${1 + (i % 4)}, weight ${v}, code ${samples[i].id.toString(2).padStart(4, '0')}`}
               onClick={() => inspect(i)}
             >
@@ -210,9 +301,26 @@ function Quantized() {
         </div>
       </div>
       <p>
-        Weight {W[index]} → code {q.id} → {fmt(q.code)} × scale {q.scale} ={' '}
+        Weight {W[index]} → code {q.id} → {fmt(q.code)} × scale {q.scale} ≈{' '}
         <b>{fmt(q.decoded)}</b>
       </p>
+      <div className="sys-caption">
+        For x = {vec(x)}, only the underlined columns 1 and 3 count.{' '}
+        {x[index % x.length]
+          ? 'The chosen weight enters the sum for ' +
+            (index < 4 ? '4' : '5') +
+            '.'
+          : 'The chosen weight multiplies zero.'}
+        {base.logits.map((v, i) => (
+          <p key={i}>
+            Score for {4 + i} ≈ {weights[4 * i].toFixed(5)}{' '}
+            {weights[4 * i + 2] < 0 ? '−' : '+'}{' '}
+            {Math.abs(weights[4 * i + 2]).toFixed(5)} ≈ <b>{v.toFixed(5)}</b>
+          </p>
+        ))}
+        Before training, the gap of {base.z.toFixed(5)} gives 4 a{' '}
+        {(100 * base.p).toFixed(1)}% chance.
+      </div>
       <Range
         label="Adapter updates"
         min={0}
@@ -230,10 +338,9 @@ function Quantized() {
         Chance of 4 after {steps} {steps === 1 ? 'update' : 'updates'} above.
         {weights.every((v, i) => x[i % x.length] === 0 || v === W[i]) && (
           <p>
-            Why a tie? The input [{x.join(', ')}] uses only columns 1 and 3.
-            With two weights per scale, all four weights in those columns decode
-            exactly. Both adapters get the same gradients even though other
-            weights changed.
+            Why a tie? With two weights per scale, all four active weights
+            decode exactly. Both adapters get the same gradients even though
+            other weights changed.
           </p>
         )}
         <br />
@@ -244,6 +351,44 @@ function Quantized() {
     </Lab>
   );
 }
+
+export const story: Story = {
+  title: (
+    <>
+      Who writes the <em>question?</em>
+    </>
+  ),
+  setup:
+    'You have a notebook full of solved sums. In the app, a child types everything up to “=”. The tutor writes one number. Which parts of each line would you grade to practise just that job?',
+  options: ['Grade the whole line', 'Grade the answer'],
+  responses: [
+    'That also rewards guessing how the child will phrase the question. The tutor could lower its average error just by getting better at predicting “+”.',
+    'Exactly. The tutor needs to read every symbol to work out the answer. But we can save all the feedback for the number it writes.',
+  ],
+  Visual: ({ choice }) => (
+    <div className="ad-notebook">
+      <div>Child types</div>
+      <div>Tutor writes</div>
+      <div>
+        {['2', '+', '2', '='].map((v, i) => (
+          <b key={i} data-grade={choice === 0}>
+            {v}
+          </b>
+        ))}
+      </div>
+      <div>
+        <b data-grade={choice !== null}>4</b>
+      </div>
+      <small>
+        {choice === null
+          ? 'One line from the notebook'
+          : choice === 0
+            ? 'Five predictions graded'
+            : 'One prediction graded · the question stays visible'}
+      </small>
+    </div>
+  ),
+};
 
 export default lesson(
   [
@@ -256,14 +401,14 @@ export default lesson(
         </>
       ),
       intro:
-        'Suppose a tutor gives us “2 + 2 = 4”. At inference we’ll supply the question ourselves. Supervised fine-tuning (SFT) can train a model on the whole exchange or just on predicting the tutor’s answer. Either way it reads the prompt.',
+        'When a child uses the tutor, they supply “2 + 2 =”. This is inference. The tutor only has to write “4”. Supervised fine-tuning (SFT) can train a model on the whole exchange or just on predicting the tutor’s answer. Either way it reads the prompt.',
       tryThis:
-        'Switch to Answer only. Which bars vanish? Move z to raise the chance of 4. What happens to its gradient?',
+        'Switch to Answer only. What disappears from the grade but stays in the input? Then raise z, the score of 4 minus the score of 5.',
       Lab: Mask,
       caption:
         'Read each column down. Bars show contributions to mean cross-entropy. Prompt probabilities are fixed examples. Only 4 and 5 compete at the answer position.',
       takeaway:
-        'Masking removes the loss for predicting prompt tokens. They still shape the answer, so gradients can flow back through their representations. Which parameters should those gradients change?',
+        'Masking removes the loss for predicting prompt tokens. They still shape the answer, so gradients can flow back through their representations. At the starting tie, grading one target gives the answer five times the weight it had among five targets. Which parameters should those gradients change?',
       explain: 'Why does the equals sign predict 4?',
       deeper: (
         <>
@@ -288,22 +433,83 @@ export default lesson(
       ),
     },
     {
+      id: 'correction',
+      label: 'A frozen model',
+      title: (
+        <>
+          Can a frozen tutor <em>change its answer?</em>
+        </>
+      ),
+      intro: (
+        <>
+          Grade just the answer. Our tiny tutor gives 4 and 5 the same score,
+          0.5 each. Those are raw scores. Softmax turns the tie into equal
+          chances.
+          <br />
+          <br />
+          Changing every weight would mean keeping gradients for all of them.
+          Instead, freeze the tutor’s weights and train a small extra path
+          called an adapter. It reads the same question and suggests how much to
+          add to each score.
+        </>
+      ),
+      tryThis:
+        'Take one step. Bypass the adapter, then reconnect it. Which two numbers never moved?',
+      Lab: Correction,
+      caption:
+        'Each step trains on the same answer, 4. The switch lets you test each saved step with or without the adapter. Scores are rounded for display.',
+      takeaway:
+        'One step adds 0.25 to the score for 4 and subtracts 0.25 from the score for 5. The chance of 4 rises from 50% to 62.2%. We improved one prediction. We still need to see how those two corrections were learned.',
+      explain: 'Where did the tied scores come from?',
+      deeper: (
+        <>
+          <p>
+            Use four invented numbers x = [1, 0, 1, 0] to stand in for how
+            earlier layers represent this prompt. Our frozen matrix W has two
+            rows of four weights. Multiply the weights in each row by the
+            matching entries of x and add. Only columns one and three survive.
+          </p>
+          <p>
+            For 4, {vec(W.slice(0, 4))} gives 0.375 + 0.125 = 0.5. For 5,{' '}
+            {vec(W.slice(4))} gives 0.75 − 0.25 = 0.5.
+          </p>
+          <p>
+            After the first correction the scores are 0.75 and 0.25. Divide each
+            exponential by their sum to see the new chance of 4.
+          </p>
+          <Equation>{String.raw`\frac{e^{0.75}}{e^{0.75}+e^{0.25}}\approx0.622`}</Equation>
+        </>
+      ),
+    },
+    {
       id: 'lora',
       label: 'LoRA',
       title: (
         <>
-          Can we train a <em>correction?</em>
+          Which half learns <em>first?</em>
         </>
       ),
-      intro:
-        'Full fine-tuning can require gradients and optimizer memory for every weight. Freeze the existing matrix W instead. Low-rank adaptation (LoRA) adds a trainable path beside it. A reduces four inputs to one number. B turns that number into two corrections, one for each answer.',
+      intro: (
+        <>
+          Open the adapter. The question arrives as four invented features x.
+          The frozen matrix W still gives each answer 0.5. Low-rank adaptation
+          (LoRA) computes the correction in two stages.
+          <br />
+          <br />
+          A is a row of four weights. Multiply each by its feature and add. With
+          the default weights, only the first and third features contribute.
+          That gives 0.5 + 0.5 = 1. B is a column of two weights. Multiply both
+          by that one number to get the corrections for 4 and 5. Starting B at
+          zero keeps the tutor’s first prediction intact.
+        </>
+      ),
       tryThis:
-        'Step forward once. Why does B move first? Start both factors at zero and try again. What happens if you keep the multiplier at zero?',
+        'Take one step. Look for the two corrections you saw earlier. Switch to Both zero at that same step. Can more steps break the tie?',
       Lab: Factors,
       caption:
-        'Train on the answer 4. Each step subtracts half the displayed gradient from both factors, using unrounded values. Changing the controls reruns training from the start.',
+        'Each gradient tells how loss would change if one weight rose a little. To train on 4, subtract half of each slope from its weight. All updates use unrounded values.',
       takeaway:
-        'With B zero, the model initially behaves just like the frozen base. A nonzero output from A lets B learn. Once B moves, the gradient can reach A too. How much training memory does a path this narrow save?',
+        'A turns each prompt into one number. It can only stretch, shrink or reverse the pair of corrections in B. This single direction is what rank one means here. What if the task needs more directions?',
       explain: 'Where do the two gradients come from?',
       deeper: (
         <>
@@ -344,12 +550,12 @@ export default lesson(
         </>
       ),
       intro:
-        'Our toy adapter learns six numbers for eight frozen weights. Savings grow with wider layers. Try the same idea in twelve attention layers. Each selected matrix reads 768 numbers and writes 768. Its adapter passes through r intermediate numbers. This limits the rank of its correction to at most r.',
+        'Our adapter learns six numbers for eight frozen weights. Try a wider layer with 768 inputs and 768 outputs. Give A a row for each of r intermediate numbers. Each gets its own column in B, so we can mix up to r independent directions. A setting called α controls the multiplier, or gain, through α divided by r.',
       tryThis:
         'Double r from 8 to 16. Compare the parameter count and the gain. Set α to twice the rank and repeat. Then adapt fewer projections.',
       Lab: Budget,
       caption:
-        'Each mark is one intermediate coordinate. The projections are query (Q), key (K), value (V) and output (O). These illustrative square matrices omit biases and other parts of the model.',
+        'Each mark is one intermediate coordinate. Each selected matrix gets its own adapter in each of 12 layers. The projections are query (Q), key (K), value (V) and output (O). These illustrative square matrices omit biases and other parts of the model.',
       takeaway:
         'A wider adapter can learn more independent directions. More target modules give it more places to intervene. The multiplier sets the strength of each correction. None of these choices tells us which answer to reward.',
       explain: 'How do rank, gain and dropout interact?',
@@ -393,12 +599,12 @@ export default lesson(
         </>
       ),
       intro:
-        'A rider asks about bringing a bike aboard. Our search model prefers a page about parking. Label the boarding policy as the match, freeze both document vectors and train a rank-one adapter on the query. The two pages now compete for probability just as 4 and 5 did.',
+        'A rider asks about bringing a bike aboard. The search model prefers the parking page. Picture the boarding page as an arrow pointing right and parking as one pointing up. Keep both fixed. Train a fresh adapter of the same two-stage design to turn the question arrow towards boarding.',
       tryThis:
         'Step once at temperature 0.5. Did the right page move ahead? Raise the temperature to 2 and find the step when the ranking changes.',
       Lab: Retriever,
       caption:
-        'Two invented unit document vectors. The query’s rightward and upward coordinates give its cosine similarities. The diagonal is a tie. Replaying at a new temperature changes the training gradients. No real encoder or search index is running.',
+        'The diagonal is a tie. Dividing both scores by a smaller temperature exaggerates the gap before softmax, changing how the adapter learns. We use invented vectors.',
       takeaway:
         'LoRA chooses which weights to train. The task supplies the loss. A generator scores tokens, a classifier might score labels and this retriever scores documents. Correcting one query says little about unfamiliar searches. Even after adapting it, we still store the frozen model.',
       explain: 'What makes this a contrastive loss?',
@@ -446,14 +652,14 @@ export default lesson(
         </>
       ),
       intro:
-        'Return to the tutor’s 4 and 5 scores. Keep A and B trainable. QLoRA stores the frozen weights in fewer bits and reconstructs them for arithmetic. Here every four-bit NormalFloat (NF4) code selects one of 16 unevenly spaced numbers. A group of weights shares a scale.',
+        'Return to the tutor. Both runs reset A to four 0.5s, B to zeros and the multiplier to 1. QLoRA stores the frozen weights in fewer bits and reconstructs them for arithmetic. Here every four-bit NormalFloat (NF4) code selects one of 16 unevenly spaced numbers. Multiply that number by a scale, the largest absolute weight in its group. Smaller groups need more scales.',
       tryThis:
         'Change from eight weights per scale to two. Does storage still shrink? Train both adapters for three updates and compare their predictions.',
       Lab: Quantized,
       caption:
-        'Both runs start from identical factors and train independently. Byte counts cover the frozen matrix and four-byte scales. All arithmetic after decoding uses browser numbers.',
+        'Both runs start from identical factors and train independently. Byte counts cover the frozen matrix and four-byte scales. We add unrounded weights and round the display.',
       takeaway:
-        'Scales can eat up the savings in tiny groups. More importantly, both training runs still need a target answer. What if our tutor can only say which reply is better?',
+        'The original tutor needed 16 bytes for its frozen weights. At two weights per scale, four bytes of codes and four separate scales cost 20 bytes. An adapter can save training memory even when this tiny compression scheme costs extra. So far we had an answer key. What if the tutor can only compare replies?',
       explain: 'What does this leave out of QLoRA?',
       deeper: (
         <p>

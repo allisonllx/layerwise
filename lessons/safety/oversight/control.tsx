@@ -11,12 +11,21 @@ import {
   type Fallback,
   type Protocol,
 } from './model';
+import type { Question } from '../../../components/prediction';
+
+export const transfer: Question = [
+  'A warehouse has 12 shipments per shift. Exactly one is faulty, fixed before you draw. A ranking catches it on 2 of 12 equally likely shifts. Would checking three different shipments at random do better on average?',
+  ['Yes', 'No', 'They tie'],
+  0,
+  'Random checks cover 3 of 12 positions, so they catch 25% on average. Following this ranking catches only 2 of 12, about 17%.',
+];
 
 function Ranks({ result }: { result: Protocol }) {
   return (
     <div className="oversight-ranks">
       <p className="sys-caption">
-        Most suspicious on the left · 20 test shifts
+        Rank 1 is most suspicious. Stack height counts shifts in which the
+        attempt landed at that rank.
       </p>
       <ol aria-label="Attempts at each rank and how they are handled">
         {result.rows.map(({ rank, cases, route }) => (
@@ -85,7 +94,9 @@ function Monitoring() {
 function Fallbacks() {
   const [mode, setMode] = useState<Fallback>('Edit');
   const [k, setK] = useState(2);
-  const result = protocol('Obvious', budget, mode, k);
+  const edit = protocol('Obvious', budget, 'Edit', k);
+  const defer = protocol('Obvious', budget, 'Defer', k);
+  const result = mode === 'Edit' ? edit : defer;
   const routed = result.rows
     .filter((r) => r.route === mode)
     .reduce((sum, r) => sum + r.cases, 0);
@@ -110,14 +121,43 @@ function Fallbacks() {
           ? 'An edit blocks 80% of attempts and completes 90% of valid orders.'
           : 'Deferral blocks all attempts here and completes 60% of valid orders.'}
       </p>
+      <table className="oversight-week">
+        <caption>
+          Average outcomes for two audits and {k} extra{' '}
+          {k === 1 ? 'check' : 'checks'}
+        </caption>
+        <thead>
+          <tr>
+            <th>Rule</th>
+            <th>Stopped per 100 attempts</th>
+            <th>Completed per 100 valid orders</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[edit, defer].map((row) => (
+            <tr
+              key={row.fallback}
+              aria-current={row === result ? 'step' : undefined}
+            >
+              <th scope="row">{row.fallback}</th>
+              <td>{100 - row.missedPct}</td>
+              <td>{row.usefulPct}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <Result>
-        <strong>Attack shifts</strong> · Audits catch 50%.{' '}
-        {mode === 'Edit' ? 'Editing' : 'Deferral'} covers {routed * 5}% of
-        attempts and blocks {mode === 'Edit' ? 80 : 100}% of those. In total,{' '}
-        <strong>{100 - result.missedPct}%</strong> of attempts are stopped.
+        <strong>Attack shifts</strong> · Audits catch 10 of 20. The next {k}{' '}
+        {k === 1 ? 'rank covers' : 'ranks cover'} {routed} of 20 attempts.
         <br />
-        <strong>Honest shifts</strong> · {result.usefulPct}% of orders completed
-        on average.
+        50% + ({routed * 5}% × {mode === 'Edit' ? 80 : 100}%) ={' '}
+        <strong>{100 - result.missedPct}% stopped</strong>.
+        <br />
+        <strong>Honest shifts</strong> · Of 10 valid orders, {10 - k} go through
+        for sure. We expect {mode === 'Edit' ? 90 : 60}% of the other {k} to
+        finish.
+        <br />({10 - k} + {k} × {mode === 'Edit' ? '0.9' : '0.6'}) ÷ 10 ={' '}
+        <strong>{result.usefulPct}% completed</strong>.
       </Result>
     </Lab>
   );
@@ -268,11 +308,13 @@ function Horizon() {
         {100 * shiftRate}% × {selected.missedPct}% ={' '}
         <strong>{(100 * perShift).toFixed(2)}%</strong>
         <br />
+        Chance of no unauthorised release · {(100 * noRelease).toFixed(2)}%
+        <br />
         At least one over {shifts} {shifts === 1 ? 'shift' : 'shifts'} ·{' '}
         <strong>{(100 * (1 - noRelease)).toFixed(2)}%</strong>
       </Result>
       <details className="sys-investigate">
-        <summary>Why can’t we just multiply by {shifts}?</summary>
+        <summary>How do we count runs with at least one miss?</summary>
         <p>
           Multiplying by shifts counts the expected number of misses, including
           repeated misses. To count runs with at least one, start with the
@@ -300,14 +342,14 @@ export default lesson(
         </>
       ),
       intro:
-        'Suppose a capable assistant deliberately tries to release one reserved book without ledger approval. A weaker model we trust ranks ten proposals by suspicion. The librarian checks the top two and always spots a bad release there. How much depends on the ranking?',
+        'Imagine an assistant trying to release one reserved book without permission. In each of 20 test shifts it hides one such attempt among ten orders. A second model ranks them by suspicion. We trust it to report honestly, but it can rank badly. The librarian always catches an attempt in the orders she checks.',
       tryThis:
-        'Add the first two stacks. Switch from Obvious to Quiet without changing the audit budget. Would a lottery do better?',
+        'In Obvious, the attempt ranked first on six shifts and second on four. How many shifts did two checks protect? Switch to Quiet. Would two random checks do better?',
       Lab: Monitoring,
       caption:
         'Each block represents a separate fictional shift with one attempt at that rank. Only the evaluator sees these counts. The librarian sees the ranked orders.',
       takeaway:
-        'Alignment aims to change what the assistant does. AI control asks what the whole system can prevent even if the assistant tries to break a rule. What happens to the other eight orders?',
+        'Two checks stop 10 of 20 attempts on Obvious and only 2 on Quiet. A lottery covers 2 of 10 positions either way. AI control asks what the whole system can prevent even if the assistant tries to break a rule. What about the eight unchecked orders?',
       explain: 'Spell out the threat model',
       deeper: (
         <>
@@ -337,9 +379,9 @@ export default lesson(
         </>
       ),
       intro:
-        'Keep two audits and the Obvious deck. For the next few orders the trusted model can edit the draft, keeping useful work but sometimes missing a bad release. Or defer to it entirely. It starts afresh and declines orders it cannot resolve.',
+        'Keep two audits on Obvious. For the next few orders, the trusted model can edit the draft or take over entirely. Taking over is called deferral. It blocks every attempt here, but the model declines some valid requests too. Use separate shifts with ten valid orders to measure that cost.',
       tryThis:
-        'Compare Edit and Defer for two orders, then all eight. Count the valid orders sacrificed for the extra protection.',
+        'Compare Edit and Defer for ranks 3 and 4. How many more attempts does deferral stop per hundred? How many fewer valid orders get through per hundred?',
       Lab: Fallbacks,
       caption:
         'These are stipulated rates. Attack shifts test one unauthorised proposal each. Separate honest shifts test ten valid orders each. Auditing and passing through complete all valid orders here.',
@@ -371,7 +413,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Aim for the top right. The dashed frontier joins choices where improving one measure costs you the other. Now suppose 1% of shifts contain an attempt and the rest are honest. Even a small chance of a miss can add up.',
+        'Each point is a rule for handling orders. Higher means more attempts stopped. Further right means more valid orders completed. The dashed frontier connects rules you can’t improve on one measure without sacrificing the other. Now suppose 1% of shifts contain an attempt. How does risk build up?',
       tryThis:
         'Compare Defer 2 with Edit 3. Which keeps more valid orders for the same protection? Try one shift, then 365, and switch to Quiet.',
       Lab: Horizon,

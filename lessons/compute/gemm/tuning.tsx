@@ -1,14 +1,23 @@
 import { Equation } from '../../../components/equation';
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { useState } from 'react';
+import type { Question } from '../../../components/prediction';
 import { Lab, Choice, Bars, Result, fmt, lesson } from '../../modern/ui';
 import { resources, shapes, compare } from './model';
+
+export const transfer: Question = [
+  'Two tiles fit. A needs 10 µs of arithmetic and 6 µs of traffic. B needs 7 µs of arithmetic and 12 µs of traffic. If bandwidth doubles, which would you time first?',
+  ['A', 'B', 'They tie'],
+  1,
+  'Only traffic times halve. A still needs at least 10 µs. B now needs the larger of 7 and 6 µs, so try B first. Measure both to find the actual winner.',
+];
 
 function Budget() {
   const [side, setSide] = useState('64'),
     [depth, setDepth] = useState('128'),
     [copies, setCopies] = useState('1');
   const r = resources({ h: +side, w: +side, depth: +depth }, +copies);
+  const memoryLimit = Math.floor(64 / r.shared);
   return (
     <Lab>
       <Choice
@@ -29,9 +38,17 @@ function Budget() {
         value={copies}
         onChange={setCopies}
       />
+      <p className="sys-caption">
+        Our example SM has room for 16 blocks, 64 warps, 65,536 registers and 64
+        KiB of shared memory. Each block uses 128 threads in four warps. Each
+        thread needs {r.registers - 24} registers for sums and 24 for other
+        work.
+      </p>
       <p>
-        Each block needs {r.shared} KiB of shared memory and {r.registers}{' '}
-        registers per thread. How many blocks fit under each limit?
+        Each block needs {r.shared} KiB of the 64 KiB available. 64 ÷ {r.shared}{' '}
+        leaves room for {memoryLimit} whole{' '}
+        {memoryLimit === 1 ? 'block' : 'blocks'}.
+        {memoryLimit > 0 && ' Can the other resources support that many?'}
       </p>
       <Bars
         names={r.limits.map((x) => x.label)}
@@ -46,9 +63,10 @@ function Budget() {
         </p>
         <Equation>{String.raw`\frac{2\cdot${side}\cdot${depth}\cdot${copies}\cdot2}{1024}=${r.shared}`}</Equation>
         <p>
-          Distribute {+side * +side} sums across 128 threads. Each thread needs{' '}
-          {r.registers - 24} registers for its sums and an assumed 24 for other
-          work. Only whole blocks count.
+          Distribute {+side * +side} sums across 128 threads. A block uses 128 ×{' '}
+          {r.registers} = {128 * r.registers} registers. Divide 65,536 by{' '}
+          {128 * r.registers} and round down to get the register limit of{' '}
+          {Math.floor(65536 / (128 * r.registers))} blocks.
         </p>
       </details>
       <Result>
@@ -58,11 +76,19 @@ function Budget() {
               {r.blocks} resident {r.blocks === 1 ? 'block' : 'blocks'}
             </strong>{' '}
             per SM · {fmt(r.occupancy * 100)}% warp occupancy
+            <br />
+            {r.blocks} × 4 warps fill {r.blocks * 4} of 64 slots. The tightest
+            limit is{' '}
+            {r.limits
+              .filter((x) => x.count === r.blocks)
+              .map((x) => x.label.toLowerCase())
+              .join(' and ')}
+            .
           </>
         ) : (
           <>
-            No block fits. Reduce the tile, K step or buffer count to stay
-            within 64 KiB.
+            No block fits. The block needs {r.shared - 64} KiB more than the SM
+            has. Try loading fewer terms at a time.
           </>
         )}
       </Result>
@@ -79,6 +105,8 @@ function Search() {
   const [peak, bw] = profile.split(' / ').map(Number);
   const all = compare(shape, +depth, 2, peak, bw);
   const best = Math.min(...all.map((r) => r.time ?? Infinity));
+  const winners = all.filter((r) => r.time === best);
+  const [first] = winners;
   const r = all[chosen];
   return (
     <Lab>
@@ -108,7 +136,7 @@ function Search() {
         onChange={step}
       />
       <Choice
-        label="Peak TFLOP/s / bandwidth in TB/s"
+        label="Millions per microsecond · operations / bytes"
         options={['64 / 1', '64 / 4', '128 / 1']}
         value={profile}
         onChange={machine}
@@ -133,15 +161,23 @@ function Search() {
             </button>
           ))}
         </div>
+        <p className="sys-caption">
+          <b>Best estimate · {best.toFixed(2)} µs</b>
+          {winners.length === 1
+            ? ' for ' + first.h + ' × ' + first.w + '.'
+            : ' · ' + winners.length + ' tiles tie.'}
+        </p>
       </div>
       <Result>
         <b>
-          {r.h} × {r.w}
+          Your selection · {r.h} × {r.w}
         </b>{' '}
         · {r.shared} KiB/block · {r.registers} registers/thread
         <br />
         {r.time === null ? (
-          'Over the shared memory limit. Try a smaller K step.'
+          'Over the shared memory limit. Two buffers need ' +
+          r.shared +
+          ' KiB, but only 64 KiB are available.'
         ) : (
           <>
             {r.blocks} {r.blocks === 1 ? 'block' : 'blocks'}/SM ·{' '}
@@ -157,6 +193,12 @@ function Search() {
                 ? 'compute'
                 : 'memory'}{' '}
             limit
+            <br />
+            {r.math > r.memory
+              ? 'Moving fewer bytes alone won’t help while arithmetic takes longer.'
+              : r.math < r.memory
+                ? 'Doing fewer calculations alone won’t help while moving data takes longer.'
+                : 'Both stages take the same time. Speed up both to lower the estimate.'}
           </>
         )}
       </Result>
@@ -173,6 +215,12 @@ function Search() {
             <p>
               {r.issued.toLocaleString('en-US')} operations ÷ {peak} million per
               µs ≈ {fmt(r.math)} µs.
+            </p>
+            <p>
+              Each of {r.cols} block columns reads all of A. Each of {r.rows}{' '}
+              block rows reads all of B. The {r.reads.toLocaleString('en-US')}{' '}
+              reads take two bytes each. Add one four-byte write for each of the{' '}
+              {(shape.m * shape.n).toLocaleString('en-US')} outputs.
             </p>
             <p>
               {r.bytes.toLocaleString('en-US')} bytes ÷ {bw} million per µs ≈{' '}
@@ -201,18 +249,19 @@ export default lesson(
       ),
       intro: (
         <>
-          A <a href="/compute/gemm#tiles">matrix tile</a> saves reads by keeping
-          inputs nearby. Each thread holds sums in its own registers. Blocks
-          split the shared memory on a streaming multiprocessor (SM) between
-          them. Could we fit a second buffer to load the next inputs while
-          computing on this set?
+          A block of threads computes one{' '}
+          <a href="/compute/gemm#tiles">matrix tile</a>. It loads a few terms of
+          each sum at a time, called a K step. Each thread holds sums in private
+          storage called registers. The block keeps its inputs in shared memory.
+          Both have to fit on one part of the GPU, a streaming multiprocessor
+          (SM).
         </>
       ),
       tryThis:
-        'Pick side 128 and add a second buffer. How far must you shrink the K step to get one block back?',
+        'Pick side 128. Can you fit a second buffer to load the next inputs? Try it, then halve the K step. Which resource sets the limit?',
       Lab: Budget,
       caption:
-        'Illustrative SM. The shortest bar limits resident blocks. Occupancy counts resident warps as a fraction of 64 slots.',
+        'One KiB is 1,024 bytes. Each block has four groups of 32 threads called warps. The shortest bar limits how many whole blocks can stay on this example SM at once.',
       takeaway:
         'A tile that fits leaves a second question. Is the arithmetic or the traffic more expensive? Compare feasible tiles on the same workload before choosing.',
       explain: 'How are these budgets calculated?',
@@ -239,12 +288,12 @@ export default lesson(
         </>
       ),
       intro:
-        'Try nine tile shapes on one product. For each, we estimate the time for padded arithmetic and the time for moving data. Even if they overlap perfectly, the slower one sets a lower bound under these assumptions.',
+        'Try nine tile shapes on one matrix product. The first rate says how fast the GPU does arithmetic, including extra work at the edges. The second says how fast it moves bytes. Even with perfect overlap, a kernel must wait for the slower job. We measure time in microseconds (µs), millionths of a second.',
       tryThis:
-        'Compare the starred tiles on Square and Narrow. Then quadruple bandwidth. Why do several tiles tie?',
+        'Select 128 × 128 on Square. Switch from 64 / 1 to 64 / 4. Only bandwidth changes. Which bar shrinks? Now try Narrow. Do all the same tiles still tie?',
       Lab: Search,
       caption:
-        'Analytical estimates on fictional hardware. The same 128 threads, two buffers and peak rates apply across each grid. Stars use unrounded values.',
+        'Estimates for fictional hardware. Each block has 128 threads and two buffers. A million operations per µs equals one trillion per second (1 TFLOP/s). A million bytes per µs equals 1 TB/s. Stars use unrounded values.',
       takeaway:
         'When arithmetic dominates, saving more bytes can leave the bound unchanged. A real autotuner times the candidates. Even a tile with a worse bound can win if it keeps more warps busy or reuses cache lines better.',
       explain: 'Reproduce one estimate and read its limits',

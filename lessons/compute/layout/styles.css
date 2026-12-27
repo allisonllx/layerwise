@@ -21,7 +21,14 @@
   display: grid;
   gap: 3px;
 }
-.cl-cells span {
+.cl-log {
+  grid-template-columns: repeat(6, 1fr);
+  align-items: center;
+}
+.cl-log[data-reveal='true'] {
+  grid-template-columns: repeat(5, 1fr);
+}
+.cl-cells > :is(span, button) {
   display: grid;
   text-align: center;
   background: var(--wash);
@@ -30,15 +37,25 @@
   padding: 6px 0;
   line-height: 1.35;
 }
-.cl-cells span[data-row='true'] {
+.cl-cells > :is(span, button)[data-row='true'] {
   background: var(--mint);
   color: var(--teal);
 }
-.cl-cells span[data-pick='true'] {
+.cl-cells > :is(span, button)[data-pick='true'] {
   color: var(--accent);
   background: var(--pale);
   box-shadow: inset 0 0 0 2px;
   font-weight: bold;
+}
+.cl-cells button {
+  cursor: pointer;
+  min-height: 44px;
+  border: none;
+  color: inherit;
+  align-content: center;
+}
+.cl-cells button:hover {
+  outline: 1px solid var(--teal);
 }
 .cl-slots small {
   font-size: 0.72rem;

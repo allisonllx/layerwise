@@ -49,7 +49,7 @@ function Delivery({ challenge }: { challenge: Challenge }) {
           label="Plan ahead"
           min={1}
           max={16}
-          unit=" moves"
+          unit={horizon === 1 ? ' move' : ' moves'}
           value={horizon}
           onChange={setH}
         />
@@ -65,7 +65,26 @@ function Delivery({ challenge }: { challenge: Challenge }) {
         {execution === 'Replan'
           ? 'Take the first move, then look again.'
           : 'Follow the entire plan before looking again.'}{' '}
-        Changing a setting restarts the replay.
+        {challenge === 'Blind corner' ? (
+          <>
+            From the start you can see {fixed(horizon * 0.5)} m ahead.{' '}
+            {horizon < 6
+              ? 'At x = 2 m the trolley is two moves away. How much time will the robot have to turn?'
+              : 'The first forecast already reaches the trolley.'}
+          </>
+        ) : challenge === 'Drift' ? (
+          <>
+            Over {horizon} {horizon === 1 ? 'move' : 'moves'} without
+            correction, the model’s sideways error would be{' '}
+            {fixed(horizon * (cfg.model.drift - cfg.actual.drift))} m at zero
+            steering.
+          </>
+        ) : (
+          <>
+            Compare all 40 attempts below. Changing the seed changes only the
+            replay.
+          </>
+        )}
       </p>
       <Replay key={JSON.stringify(cfg)} cfg={cfg} />
       <Pair>
@@ -86,7 +105,8 @@ function Delivery({ challenge }: { challenge: Challenge }) {
           />
         ) : (
           <p className="sys-caption">
-            Ideal assumes unit gain and no drift, regardless of the floor.
+            Ideal assumes each 10 cm command moves the robot 10 cm, with no
+            drift.
           </p>
         )}
       </Pair>
@@ -160,10 +180,17 @@ function Delivery({ challenge }: { challenge: Challenge }) {
           cfg={{ ...cfg, model: type === 'Ideal' ? learned : ideal }}
         />
         <p className="sys-caption">
-          The third run keeps {execution} and swaps only the predictor. With
-          zero steering, your selected predictor expects{' '}
-          {fixed(cfg.model.drift)} m of sideways drift per tick. The floor gives{' '}
-          {fixed(cfg.actual.drift)} m.
+          The third run keeps {execution} and swaps only the predictor. Ideal
+          assumes a gain of 1 and zero drift. Fitted expects{' '}
+          {fixed(learned.gain)} times the command plus{' '}
+          {Math.round(learned.drift * 100)} cm per move. The {surface} drive
+          gives {fixed(cfg.actual.gain)} times the command plus{' '}
+          {Math.round(cfg.actual.drift * 100)} cm.
+        </p>
+        <p className="sys-caption">
+          The planner ranks clear routes by predicted shelf gap plus steering
+          cost. A delivery counts only if the actual gap at 8 m is at most 20
+          cm.
         </p>
       </div>
       {noise > 0 && (
@@ -201,7 +228,7 @@ function Sandbox() {
           ? 'Try four moves, then eight. Which execution rule recovers from a biased prediction?'
           : challenge === 'Blind corner'
             ? 'Can you see the trolley early enough to steer around it? Raise the horizon one move at a time.'
-            : 'Open the safeguards. Compare the monitor alone with checking three drifts. Count deliveries as well as contacts.'}
+            : 'Open Aisle, sensors and safeguards. Enable the 12 cm stop first, then stress-test drift too. How many deliveries return?'}
       </p>
       <Delivery key={reset} challenge={challenge} />
       <button onClick={() => setReset((n) => n + 1)}>Reset challenge</button>
@@ -222,12 +249,12 @@ const lesson: SystemLesson = {
       intro:
         'Get the book to the green shelf at 8 m. Finish within 20 cm of its centre without touching a wall or the trolley. Commit executes the whole forecast before looking again. Replan takes one step and measures again. Both choose among the same five routes.',
       tryThis:
-        'Play the Drift challenge. Keep the biased model and change only how often the robot looks. Then try the other two challenges.',
+        'In Drift, keep eight moves and change Commit to Replan. In Blind corner, find the shortest forecast that works. In Wide load, aim for zero contacts while still delivering books.',
       Lab: Sandbox,
       caption:
         'Local simulation. Each change resets the replay. Solid line for travel, dashes for the chosen forecast and dots for other proposals. The centre of the icon determines contact.',
       takeaway:
-        'Choose a horizon that reveals the obstacle while the predictions still help rank paths. Test that choice on a new floor, under sensor error and against a simpler model.',
+        'In the starting challenges, one more move of foresight solves Blind corner, fresh readings rescue Drift, and a wider turn helps Wide load. Try changing the floor or shelf. Which assumption behind your best plan breaks first?',
       explain: 'What runs behind the controls?',
       deeper: (
         <>
@@ -246,6 +273,14 @@ const lesson: SystemLesson = {
             steering. With stress testing we take the worst of three drift
             cases. If every proposal fails, the base stops. See{' '}
             <a href="/robotics/planning#paths">candidate paths</a>.
+          </p>
+          <p>
+            In the starting Drift challenge, “Try ideal” still drives on the
+            library floor. After eight moves the robot is 100.8 cm above the
+            centre. Ideal plans to steer back by 100.8 cm over the last eight
+            moves. The actual final offset is 100.8 − 0.8 × 100.8 + 8 × 4 =
+            52.16 cm, outside the 20 cm target. Select Ideal for both predictor
+            and drive to test the same trip with matching assumptions.
           </p>
           <p>
             The trolley spans x = 3 to 4 m with a lateral half-width of 0.60 m

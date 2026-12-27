@@ -187,8 +187,9 @@ export function Retriever() {
       <div>
         <b>“Can I bring my bike aboard?”</b>
         <p className="sys-caption">
-          Frozen query features {vec(pooled)}. The adapter moves the query along
-          the arc after normalisation.
+          Start at {vec(pooled)}. After each correction, resize the arrow to
+          length 1. Its rightward and upward coordinates give the two match
+          scores.
         </p>
       </div>
       <QueryRay q={q} />

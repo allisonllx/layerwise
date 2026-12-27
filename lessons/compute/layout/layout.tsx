@@ -1,6 +1,65 @@
 import { useState } from 'react';
-import { Choice, Lab, Range, Result, lesson } from '../../modern/ui';
+import type { Story } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
+import { Choice, Lab, Result, lesson } from '../../modern/ui';
 import { tensor, type View } from './model';
+
+export const story: Story = {
+  title: (
+    <>
+      Which reading starts <em>Tuesday?</em>
+    </>
+  ),
+  setup:
+    'A sensor records four temperatures a day. Here are twelve readings in time order, starting Monday morning. Which is Tuesday’s first reading?',
+  options: ['13°', '16°'],
+  responses: [
+    '13° is the second reading on Monday. Skip all four Monday readings to land on Tuesday morning.',
+    'Yes. Skipping four readings takes you from Monday morning to Tuesday morning. That jump is called a stride.',
+  ],
+  Visual: ({ choice }) => (
+    <div className="cl-display">
+      <b>
+        {choice === null
+          ? 'Sensor log · oldest first'
+          : 'Four readings per day'}
+      </b>
+      {(choice === null ? ['a', 'b'] : ['Mon', 'Tue', 'Wed']).map((day, i) => (
+        <div
+          className="cl-cells cl-log"
+          key={day}
+          data-reveal={choice !== null}
+        >
+          {choice !== null && <b>{day}</b>}
+          {Array.from({ length: choice === null ? 6 : 4 }, (_, j) => {
+            const value = 12 + (choice === null ? 6 : 4) * i + j;
+            return (
+              <span
+                key={j}
+                data-pick={choice === 0 && value === 13}
+                data-row={choice !== null && value === 16}
+              >
+                {value}°
+              </span>
+            );
+          })}
+        </div>
+      ))}
+      <small>
+        {choice === null
+          ? 'Read left to right, then continue on the next line.'
+          : 'Morning readings go 12° → 16° → 20°.'}
+      </small>
+    </div>
+  ),
+};
+
+export const transfer: Question = [
+  'A new sensor stores six readings per day starting at slot 3. You transpose the table to compare mornings, without copying. Which slots hold the first three mornings?',
+  ['0, 6, 12', '3, 4, 5', '3, 9, 15'],
+  2,
+  'The first slot stays 3. One day still spans six readings in storage, so add six twice. A transposed view changes the way we look up each reading.',
+];
 
 function Inspector({ views = false }: { views?: boolean }) {
   const widths = { '3 × 4': 4, '2 × 6': 6, '4 × 3': 3 };
@@ -20,7 +79,17 @@ function Inspector({ views = false }: { views?: boolean }) {
           label="Read the same twelve values"
           options={['Original', 'Transpose', 'Packed copy']}
           value={view}
-          onChange={setView}
+          onChange={(next) => {
+            // Follow the same reading when row and column swap.
+            const originalRow = view === 'Original' ? row : col;
+            const originalCol = view === 'Original' ? col : row;
+            setIndex(
+              next === 'Original'
+                ? originalRow * widths[shape] + originalCol
+                : originalCol * (12 / widths[shape]) + originalRow,
+            );
+            setView(next);
+          }}
         />
       ) : (
         <>
@@ -30,25 +99,17 @@ function Inspector({ views = false }: { views?: boolean }) {
             value={shape}
             onChange={setShape}
           />
-          <Range
-            label="Storage offset"
-            min={0}
-            max={4}
-            value={offset}
-            onChange={setOffset}
+          <Choice
+            label="Storage offset · first slot"
+            options={['0', '1', '2', '3', '4']}
+            value={String(offset)}
+            onChange={(n) => setOffset(Number(n))}
           />
         </>
       )}
-      <Range
-        label="Element in reading order"
-        min={0}
-        max={11}
-        value={index}
-        onChange={setIndex}
-      />
       <p className="sys-caption">
-        Read {t.width} values per row, starting at row 0. Element {index} skips{' '}
-        {row} full {row === 1 ? 'row' : 'rows'} and moves {col} places right.
+        Pick a value in the table. Count rows, columns and storage slots from
+        zero.
       </p>
       <div className="cl-display">
         <div className="cl-label">
@@ -56,26 +117,31 @@ function Inspector({ views = false }: { views?: boolean }) {
             {t.height} × {t.width} tensor
           </b>
           <span>
-            Strides ({t.rowStride}, {t.colStride})
+            Strides · down {t.rowStride}, right {t.colStride}
           </span>
         </div>
         <div
           className="cl-cells"
           style={{ gridTemplateColumns: 'repeat(' + t.width + ', 1fr)' }}
         >
-          {t.cells.map((cell) => (
-            <span
-              key={cell.slot}
+          {t.cells.map((cell, i) => (
+            <button
+              key={i}
+              aria-label={
+                cell.value + ' at row ' + cell.row + ', column ' + cell.col
+              }
+              aria-pressed={i === index}
+              onClick={() => setIndex(i)}
               data-row={cell.row === row}
               data-pick={cell.slot === slot}
             >
               {cell.value}
-            </span>
+            </button>
           ))}
         </div>
         {views && (
           <div className="cl-route">
-            <span>Neighbouring values in this row</span>
+            <span>Storage slots for this row</span>
             {rowSlots.map((s, i) => (
               <span key={s}>
                 {i ? '→ ' : ''}
@@ -128,7 +194,8 @@ function Inspector({ views = false }: { views?: boolean }) {
           [{row}, {col}] holds {value}.
         </strong>{' '}
         Slot {t.offset} + {row} × {t.rowStride} + {col} × {t.colStride} = {slot}
-        , or {slot * 4} bytes from the storage base.{' '}
+        . At 4 bytes per value that’s {slot} × 4 = {slot * 4} bytes from the
+        start.{' '}
         {views &&
           (view === 'Transpose'
             ? 'The view skips across storage within each row.'
@@ -158,17 +225,18 @@ export default lesson(
       ),
       intro: (
         <>
-          Imagine three tokens with four features each. The tensor looks like a
-          table. Memory holds its values in one long sequence. To find a
-          feature, start at the first token’s storage slot (the offset). Each
-          stride tells you how many slots to jump for one step down or across.
+          A tensor is an array of numbers. Ours has three rows of four readings.
+          In memory they form one long list. Two earlier readings, 10 and 11,
+          come first, so Monday starts at slot 2. That starting slot is the
+          <strong> offset</strong>. The jump for one step down or right is a
+          <strong> stride</strong>.
         </>
       ),
       tryThis:
-        'Start at element 0. Move one place right, then to the start of the next row. Change the shape and check which jump changes. All indices start at zero.',
+        'If Monday starts at slot 2, where is Tuesday’s 16? Select it to check. Switch to 2 × 6. Did the value move in storage or just in the table?',
       Lab: Addresses,
       caption:
-        'Values 10 through 25 are 32-bit floats, four bytes each. The storage strip wraps onto a second line to fit.',
+        'Each reading uses a 32-bit number. Eight bits make a byte, so each takes four bytes. The storage strip wraps onto two lines.',
       takeaway:
         'The offset locates the first value. The strides locate all the others. If we swap the two jumps, can we turn rows into columns without moving any data?',
       explain: 'How does PyTorch locate an element?',
@@ -201,15 +269,15 @@ x[1, 1]             # buf[7], value 17`}</pre>
       ),
       intro: (
         <>
-          Return to those three tokens. To read one feature across all tokens,
-          swap the rows and columns. This is a transpose. PyTorch can give you
-          this new view by swapping the shape and strides. A packed copy takes
-          another step and writes the transposed values into fresh storage in
-          reading order.
+          Put the morning readings 12, 16 and 20 in one row. Swapping rows and
+          columns this way is a <strong>transpose</strong>. PyTorch, a library
+          for working with tensors, can swap the two strides to show a new view
+          of the same storage. A packed copy writes those readings into a new
+          list in the order you see them.
         </>
       ),
       tryThis:
-        'Compare Transpose with Packed copy. Keep your eye on the first row. Which values change, and which storage slots change?',
+        'Tuesday morning is in slot 6. Predict its slot in a packed copy, then switch. Which numbers stayed together on screen?',
       Lab: Views,
       caption:
         'Both transpose options start from the original 3 × 4 slice at offset 2. Each new buffer counts slots from zero.',

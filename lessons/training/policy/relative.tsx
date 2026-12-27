@@ -1,4 +1,5 @@
 import { Equation } from '../../../components/equation';
+import type { Question } from '../../../components/prediction';
 import { useState } from 'react';
 import { Lab, Range, Choice, Result, Bars, lesson, fmt } from '../../modern/ui';
 import { critic, sample, clipped, group, logit, sigmoid } from './model';
@@ -34,20 +35,31 @@ function Critic() {
       />
       <div className="rl-fork">
         <b>
-          Reward {s.reward} − V {value} = advantage {fmt(v.advantage)}
+          Reward {s.reward} − V {value} = advantage A ≈ {fmt(v.advantage)}
         </b>
         <div>
           <b>Critic</b>
-          <p>½ × A² = {fmt(v.loss)}</p>Gradient {fmt(v.grad)}
+          <p>½ × A² = {fmt(v.loss)}</p>Slope on V<br />
+          {value} − {s.reward} = {fmt(v.grad)}
         </div>
         <div>
           <b>Actor</b>
-          <p>−A ln(0.5) = {fmt(s.loss)}</p>Gradient {fmt(s.grad)}
+          <p>−A ln(0.5) = {fmt(s.loss)}</p>Slope on score
+          <br />
+          {fmt(v.advantage)} × (0.5 − {Number(ans === '4')})<br />≈{' '}
+          {fmt(s.grad)}
         </div>
       </div>
+      <p className="sys-caption">
+        The critic subtracts reward from V. The actor multiplies A by the chance
+        of 4 minus 1 for a saved 4, or minus 0 for a saved 5.
+      </p>
       <Result>
-        V moves to <strong>{fmt(v.next)}</strong> · P(4) moves from 0.5 to{' '}
-        <strong>{fmt(s.after)}</strong>
+        Critic · V = {value} − {rate} × ({fmt(v.grad)}) ≈{' '}
+        <strong>{fmt(v.next)}</strong>
+        <br />
+        Actor · new score ≈ 0 − ({fmt(s.grad)}) ≈ {fmt(s.next)}. P(4) moves from
+        0.5 to <strong>{fmt(s.after)}</strong>
       </Result>
     </Lab>
   );
@@ -104,6 +116,14 @@ function Clip() {
         Advantage = {Number(four)} − 0.5 = {a}. The saved {ans} now has{' '}
         {fmt(c.like)} probability. Its ratio to the old probability is{' '}
         {fmt(c.like)} ÷ 0.5 = <b>{fmt(c.ratio)}</b>.
+      </p>
+      <p className="sys-caption">
+        Multiply the ratio by the advantage to get credit. Keep the smaller of
+        this and the credit after limiting the ratio to {fmt(1 - eps)}–
+        {fmt(1 + eps)}.
+        {four
+          ? ' A positive advantage caps the benefit of making 4 more likely.'
+          : ' Multiplying by a negative advantage reverses the comparison. The cap applies when 5 gets rarer.'}
       </p>
       <svg
         className="rl-chart"
@@ -252,6 +272,11 @@ function Group() {
         limit={1.75}
         symmetric
       />
+      <p className="sys-caption">
+        Keep the four replies fixed. Each advantage now enters the same clipped
+        calculation. Changing P(4) changes the ratios, while β sets a separate
+        penalty for moving away from a frozen reference.
+      </p>
       <div className="ml-pair">
         <Range
           label="Current P(4)"
@@ -280,7 +305,8 @@ function Group() {
         )}
         {!g.sd && (
           <>
-            All rewards agree. No group signal.
+            All rewards agree. No group signal. Set each advantage to zero to
+            avoid dividing by zero.
             <br />
           </>
         )}
@@ -336,6 +362,13 @@ function Group() {
     </Lab>
   );
 }
+export const transfer: Question = [
+  'A checker gives all four replies the same failing score. With no reference penalty, what does this group teach the actor?',
+  ['Discourage all four', 'No update from this group'],
+  1,
+  'Each reward equals the mean, so all advantages vanish. The same thing happens when all four succeed. A critic with a higher prediction could have treated those failures as disappointing.',
+];
+
 export default lesson(
   [
     {
@@ -347,12 +380,12 @@ export default lesson(
         </>
       ),
       intro:
-        'A critic predicts the reward before the reply arrives. The actor chooses a token. Give both the same outcome from “2 + 2 =”. A correct 4 earns 1 and a wrong 5 earns 0. The critic learns to predict that number. The actor uses the surprise to decide how to change the odds.',
+        'A critic predicts the reward before the reply arrives. The actor chooses a token. Give both the same outcome from “2 + 2 =”. A correct 4 earns 1 and a wrong 5 earns 0. Subtract the critic’s original estimate V from the reward. The critic tries to shrink this error. For the actor, the same difference is the advantage A. Its sign says whether to encourage the reply.',
       tryThis:
         'Increase the critic step size. Does it change the actor’s update? Then switch to 5 and check which prediction falls.',
       Lab: Critic,
       caption:
-        'One terminal step with separate parameters. The actor starts at equal odds and takes a unit step in its logit. Both use the original V.',
+        'The critic pays half the squared error. The actor multiplies negative log probability by A. Its score for 4 starts at zero, so both replies have probability 0.5. Each gradient concerns just one model.',
       takeaway:
         'We can train a baseline with the replies we already collected. Can we reuse those replies to update the actor again, after the odds have changed?',
       explain: 'Where is the return in a longer reply?',
@@ -376,14 +409,14 @@ export default lesson(
         </>
       ),
       intro:
-        'A saved reply was useful once. If we keep training on it, how much extra credit should it earn? In Proximal Policy Optimisation (PPO) compare its probability now to its probability when sampled. A ratio of 1 means no change. Watch the curve flatten when the change is already favourable.',
+        'A saved reply was useful once. If we keep training on it, how much extra credit should it earn? In Proximal Policy Optimisation (PPO) compare its probability now to its probability when sampled. Start both replies at 0.5 and freeze the old odds. A ratio of 1 means no change. With clip width 0.2, a good answer stops gaining credit above 1.2 times the old chance. What about a bad answer?',
       tryThis:
         'Move P(4) above 0.6. Switch the saved answer to 5. Why does the flat part move to the other side? Then try P(4) = 0.2.',
       Lab: Clip,
       caption:
-        'Higher is better. The dashed line gives unlimited credit. The solid curve takes the lower of two products. For the second, hold the ratio inside the gold band from 1 − ε to 1 + ε. Both use a critic prediction of 0.5.',
+        'Higher is better. The dashed line shows raw credit. The solid curve shows credit after comparison. The highlighted band spans 1 − ε to 1 + ε. At a bend we use the sloped side. The critic stays at 0.5.',
       takeaway:
-        'A good reply stops earning extra credit when it is already much more likely. A bad reply stops earning credit for getting rarer. Clipping leaves the corrective slope in the other direction.',
+        'A good reply stops earning extra credit when it is already much more likely. A bad reply stops earning credit for getting rarer. Clipping limits the credit for this reply. Other replies can still move its probability. Can we estimate advantages without another model?',
       explain: 'Why take the smaller value?',
       deeper: (
         <p>
@@ -408,7 +441,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Instead of training a critic, sample several answers to the same prompt. Group Relative Policy Optimization (GRPO) compares each reward with the group average. The bars show each advantage after subtracting that average and, by default, dividing by the group’s standard deviation.',
+        'Ask “2 + 2” four times. If only one reply gets a point, it did far better than its peers. If all four succeed, which should get extra credit? Group Relative Policy Optimization (GRPO) uses the group mean in place of the critic. Subtract the mean from each reward. Standardising also divides by their typical spread, the standard deviation.',
       tryThis:
         'Try one correct reply, then two, then four. With four correct, set P(4) to 0.7 and increase β. What can still move the policy?',
       Lab: Group,

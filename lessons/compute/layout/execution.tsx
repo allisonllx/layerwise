@@ -1,7 +1,19 @@
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { useState } from 'react';
+import type { Question } from '../../../components/prediction';
 import { Choice, Lab, Range, Result, lesson } from '../../modern/ui';
 import { banks, transpose, type Pattern } from './model';
+
+export const transfer: Question = [
+  'A shared table has 34 words per row. Lanes 0 and 16 read the first word in rows 0 and 16. Can one bank broadcast both reads?',
+  [
+    'Yes, both use bank 0',
+    'No, they need two different words',
+    'They use different banks',
+  ],
+  1,
+  'The word numbers are 0 and 16 × 34 = 544. Both divide evenly by 32, so bank 0 must serve both. A broadcast works only when the word itself is the same.',
+];
 
 function Tile({
   slots,
@@ -73,9 +85,9 @@ function Tile({
 
 function Mapping() {
   const [mapping, setMapping] = useState('Read rows');
-  const [block, setBlock] = useState(1);
-  const [warp, setWarp] = useState(9);
-  const [lane, setLane] = useState(22);
+  const [block, setBlock] = useState(0);
+  const [warp, setWarp] = useState(0);
+  const [lane, setLane] = useState(1);
   const { bx, by, lanes, reads, writes } = transpose(
     block,
     warp,
@@ -90,36 +102,40 @@ function Mapping() {
         value={mapping}
         onChange={setMapping}
       />
+      <Choice
+        label="Block · input square"
+        options={['0', '1', '2', '3']}
+        value={String(block)}
+        onChange={(n) => setBlock(Number(n))}
+      />
       <div className="cl-controls">
-        <Range
-          label="Block"
-          min={0}
-          max={3}
-          value={block}
-          onChange={setBlock}
-        />
         <Range label="Warp" min={0} max={31} value={warp} onChange={setWarp} />
         <Range label="Lane" min={0} max={31} value={lane} onChange={setLane} />
       </div>
       <div className="cl-display">
         <div className="cl-label">
           <b>
-            Block ({bx}, {by})
+            Block (x, y) = ({bx}, {by})
           </b>
           <span>
-            Thread ({lane}, {warp})
+            Thread (x, y) = ({lane}, {warp})
           </span>
         </div>
+        <p className="sys-caption">
+          Thread x counts across and y counts down. We index a table by [row,
+          column]. Here the lane sets the input{' '}
+          {mapping === 'Read rows' ? 'column' : 'row'} within the square.
+        </p>
         <div className="cl-panels">
           <Tile
-            label="Read x"
+            label="Read input"
             sectors={reads}
             slots={lanes.map((a) => a.read)}
             lane={lane}
           />
           <span aria-hidden>→</span>
           <Tile
-            label="Write y"
+            label="Write output"
             sectors={writes}
             slots={lanes.map((a) => a.write)}
             lane={lane}
@@ -131,19 +147,27 @@ function Mapping() {
         </div>
       </div>
       <p className="sys-caption">
-        Slot = row × 64 + column. The highlighted thread reads {l.row} × 64 +{' '}
-        {l.col} and writes {l.col} × 64 + {l.row}. Each group of eight
-        consecutive floats starting at a multiple of eight shares one 32-byte
-        sector.
+        Lanes 0–3 read slots{' '}
+        {lanes
+          .slice(0, 4)
+          .map((v) => v.read)
+          .join(', ')}{' '}
+        and write slots{' '}
+        {lanes
+          .slice(0, 4)
+          .map((v) => v.write)
+          .join(', ')}
+        . A sector is a 32-byte chunk of GPU memory. It holds 32 ÷ 4 = 8 values.
       </p>
       <Result>
         <strong>
-          x[{l.row}, {l.col}] → y[{l.col}, {l.row}]
+          Input [{l.row}, {l.col}] → output [{l.col}, {l.row}]
         </strong>
         <br />
-        Lane {lane} reads slot {l.read} and writes slot {l.write}. The warp
-        touches {reads + writes} sectors across both instructions.{' '}
-        {reads < writes ? 'Writes' : 'Reads'} are 64 floats apart.
+        Lane {lane} reads slot {l.row} × 64 + {l.col} = {l.read} and writes slot{' '}
+        {l.write}. {reads < writes ? 'Reads' : 'Writes'} fill 32 ÷ 8 = 4
+        sectors. {reads < writes ? 'Writes' : 'Reads'} jump 64 slots each,
+        touching 32 sectors.
       </Result>
     </Lab>
   );
@@ -152,7 +176,7 @@ function Mapping() {
 function Banks() {
   const [pad, setPad] = useState(0);
   const [pattern, setPattern] = useState<Pattern>('Column');
-  const [lane, setLane] = useState(5);
+  const [lane, setLane] = useState(1);
   const b = banks(pad, pattern);
   const selected = b.lanes[lane];
   return (
@@ -163,13 +187,11 @@ function Banks() {
         value={pattern}
         onChange={setPattern}
       />
-      <Range
-        label="Padding per row"
-        min={0}
-        max={4}
-        value={pad}
-        onChange={setPad}
-        unit=" floats"
+      <Choice
+        label={'Padding per row · ' + pad + (pad === 1 ? ' float' : ' floats')}
+        options={['0', '1', '2', '3', '4']}
+        value={String(pad)}
+        onChange={(n) => setPad(Number(n))}
       />
       <Range label="Lane" min={0} max={31} value={lane} onChange={setLane} />
       <div className="cl-display">
@@ -177,11 +199,7 @@ function Banks() {
           <b>32 lanes</b>
           <span>Lane {lane}</span>
         </div>
-        <svg
-          className="cl-fan"
-
-          viewBox="0 0 320 106"
-        >
+        <svg className="cl-fan" viewBox="0 0 320 106">
           <title>
             {'Lanes read from ' +
               b.used +
@@ -236,9 +254,9 @@ function Banks() {
         </div>
         <div className="cl-label">
           <span>
-            Row {selected.row} × pitch {32 + pad} + column {selected.col} = word{' '}
-            {selected.word}. Divide by 32 and keep the remainder → bank{' '}
-            {selected.bank}.
+            Row {selected.row} × {32 + pad} words per row + column{' '}
+            {selected.col} = word {selected.word}. Divide by 32 and keep the
+            remainder → bank {selected.bank}.
           </span>
         </div>
       </div>
@@ -261,6 +279,12 @@ function Banks() {
           : b.degree === 1
             ? 'Each lane reads from its own bank.'
             : 'Each busy bank must supply ' + b.degree + ' different words.'}
+        {pad > 0 && (
+          <>
+            {' '}
+            Padding costs 32 rows × {pad} × 4 = {128 * pad} extra bytes.
+          </>
+        )}
       </Result>
     </Lab>
   );
@@ -278,18 +302,18 @@ export default lesson(
       ),
       intro: (
         <>
-          Let’s transpose a 64 × 64 table into fresh storage. Each thread runs
-          the same GPU function, or kernel, copying one value. Four blocks
-          divide the matrix into squares. Inside each block, groups of 32
-          threads called warps move data together. A lane is one thread’s
-          position in a warp.
+          Let’s copy a 64 × 64 table, swapping rows and columns. A graphics
+          processing unit (GPU) can run many copies of a function called a
+          kernel. Each worker, or thread, copies one value. Four teams called
+          blocks each take a 32 × 32 square. On an NVIDIA GPU, a group of 32
+          threads is a warp. A lane is one thread’s position in it.
         </>
       ),
       tryThis:
-        'Follow the dot from input to output. Switch from reading rows to writing rows. Count the 32-byte chunks of global memory (sectors) touched on each side.',
+        'Find lane 1. It reads one slot after lane 0. Will the two lanes also write side by side? Switch to Write rows and compare the marks below each table.',
       Lab: Mapping,
       caption:
-        'Two aligned, row-major float32 buffers. Each mark below a matrix is one distinct sector per warp instruction, before cache effects.',
+        'Each table starts on a sector boundary and stores rows end to end. One mark counts one sector touched by the warp, before any reuse from the cache.',
       takeaway:
         'Each aligned group of eight floats fits in one sector. Combining nearby accesses like this is called coalescing. Here one side always scatters. What if the threads could exchange values before writing?',
       explain: 'How does the GPU run a block?',
@@ -303,8 +327,8 @@ export default lesson(
           </p>
           <pre className="cl-code">{`int c = blockIdx.x * 32 + threadIdx.x;
 int r = blockIdx.y * 32 + threadIdx.y;
-float v = x[r * 64 + c];
-y[c * 64 + r] = v;`}</pre>
+float v = input[r * 64 + c];
+output[c * 64 + r] = v;`}</pre>
           <p>
             Choosing Write rows swaps how the thread indices contribute to r and
             c. The block stays in the same input square. Caches such as the SM’s
@@ -328,15 +352,17 @@ y[c * 64 + r] = v;`}</pre>
       ),
       intro: (
         <>
-          Each block stages a 32 × 32 square, or tile, in shared memory. Threads
-          load rows together, wait for one another, then read columns from the
-          tile to write rows together. Both global accesses now coalesce. Shared
-          memory has 32 banks that can work in parallel. Different words in one
-          bank must take turns.
+          Give the block a temporary 32 × 32 table, or tile, in shared memory.
+          Threads load rows together, wait, then read columns from this tile so
+          they can write rows together. Both trips to GPU memory now use four
+          sectors per warp. Inside the tile, each four-byte value is a word.
+          Words go to banks 0 through 31, then back to 0. Different banks can
+          work in parallel. Different words in one bank must take turns. A bank
+          can broadcast to several lanes if they ask for the very same word.
         </>
       ),
       tryThis:
-        'Read the first column. Add one float of padding at the end of each row, then two. Compare with Broadcast, where every lane asks for the same word.',
+        'Watch lane 1 read word 32. Add one unused word per row. Which bank gets word 33? Compare with Broadcast, where every lane asks for word 0.',
       Lab: Banks,
       caption:
         'One warp reading 32-bit words from shared memory. Consecutive words cycle through banks 0–31. Conflict degree counts distinct words in the busiest bank.',
@@ -354,9 +380,9 @@ y[c * 64 + r] = v;`}</pre>
 int i = threadIdx.x, j = threadIdx.y;
 int x0 = blockIdx.x * 32;
 int y0 = blockIdx.y * 32;
-tile[j][i] = x[(y0+j)*64 + x0+i];
+tile[j][i] = input[(y0+j)*64 + x0+i];
 __syncthreads();
-y[(x0+j)*64 + y0+i] = tile[i][j];`}</pre>
+output[(x0+j)*64 + y0+i] = tile[i][j];`}</pre>
           <p>
             For a fixed j, neighbouring lanes vary i by one. Both global
             addresses advance by one. The shared read advances by 33 words,

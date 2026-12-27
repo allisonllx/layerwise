@@ -1,5 +1,6 @@
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { Equation } from '../../../components/equation';
+import type { Story } from '../../systems/types';
 import { useState } from 'react';
 import {
   Lab,
@@ -49,6 +50,8 @@ function Trace({ span }: { span: number }) {
           <>
             Forward through layer {f.start + 1}.{' '}
             {f.start % span ? 'Discard its input.' : 'Keep its input.'}
+            <br />
+            {fmt(f.input)}² ÷ 2 + 0.4 ≈ {fmt(f.output)}
           </>
         ) : f.phase === 'Restore' ? (
           <>
@@ -71,8 +74,11 @@ function Trace({ span }: { span: number }) {
         {f.phase === 'Backward' && (
           <>
             <br />
-            Running weight gradient · {fmt(f.gradient)}. Each backward step adds
-            one layer’s contribution.
+            Add the incoming slope {fmt(f.incoming)} to the shared weight’s
+            gradient. Running total ≈ {fmt(f.gradient)}.
+            <br />
+            Pass back {fmt(f.incoming)} × input {fmt(f.input)} ≈{' '}
+            {fmt(f.outgoing)}.
           </>
         )}
       </Result>
@@ -82,6 +88,12 @@ function Trace({ span }: { span: number }) {
         <span>Extra calls · {trace.extra}</span>
         <span>Final gradient · {fmt(trace.gradient)}</span>
       </div>
+      <p className="sys-caption">
+        {8 / span} saved + {span - 1} rebuilt at the busiest moment.{' '}
+        {trace.peak <= 5
+          ? 'This fits in five spaces.'
+          : 'Five spaces won’t be enough.'}
+      </p>
     </>
   );
 }
@@ -129,9 +141,9 @@ function CacheLab() {
         }}
       />
       <p className="sys-caption">
-        Each image score is its feature times the shared weight, currently 1.
-        Turn the scores into probabilities. The loss slope on the correct score
-        is its chance minus 1. Each rival’s slope equals its chance.
+        {small !== 'Four' && 'C only changes the four-photo comparison below. '}
+        The loss slope on the correct score is its chance minus 1. Each rival’s
+        slope equals its chance.
       </p>
       <div className="tm-cache">
         {['Image', 'Feature', 'Chance', 'Slope'].map((label) => (
@@ -180,11 +192,75 @@ function CacheLab() {
       </Result>
       <p>
         Final gradient · four images <b>{fmt(full.full)}</b> · A and B only{' '}
-        <b>{fmt(pair.full)}</b>
+        <b>{fmt(pair.full)}</b>.{' '}
+        {full.full > 0
+          ? 'A beats B, but C is strong enough that raising w would hurt A overall. Dropping C and D reverses the update.'
+          : 'Both comparisons favour raising w here. Keeping all four changes the size of the update.'}
       </p>
     </Lab>
   );
 }
+
+export const story: Story = {
+  title: (
+    <>
+      Eight layers, <em>five spaces.</em>
+    </>
+  ),
+  setup:
+    'A network has eight layers. Each reads a number, changes it and passes it on. To learn from a mistake, we’ll need each original input again, in reverse order. Each time we hit a gap we rebuild and hold all its missing inputs together. Which plan fits in five spaces?',
+  options: ['Save just the first input', 'Save inputs 1, 3, 5 and 7'],
+  responses: [
+    'One fits on the way forward. But if we rebuild the whole missing stretch together, we need all eight spaces on the way back. Can a shorter stretch help?',
+    'Four fit. Rebuild input 8 from 7 in the fifth space. Once we’ve used 8 and 7, we have room to rebuild 6 from 5. We traded four extra calculations for a smaller peak.',
+  ],
+  Visual: ({ choice }) => {
+    const span = choice === 1 ? 2 : 8;
+    const run = checkpoints(span);
+    const stored = run.frames[7].live;
+    const peak = run.frames[8].live;
+    return (
+      <div>
+        <b>Layer inputs · five spaces available</b>
+        <div className="tm-inputs">
+          {Array.from({ length: 8 }, (_, i) => (
+            <span
+              key={i}
+              data-state={
+                choice === null
+                  ? 'empty'
+                  : stored.includes(i)
+                    ? 'kept'
+                    : peak.includes(i)
+                      ? 'rebuilt'
+                      : 'empty'
+              }
+            >
+              <b>{i + 1}</b>
+              {choice === null
+                ? '?'
+                : stored.includes(i)
+                  ? '✓'
+                  : peak.includes(i)
+                    ? '↻'
+                    : '·'}
+            </span>
+          ))}
+        </div>
+        <p className="sys-caption">
+          {choice === null ? (
+            'We’ll need input 8 first on the way back.'
+          ) : (
+            <>
+              First replay · {stored.length} saved ✓ +{' '}
+              {peak.length - stored.length} rebuilt ↻ = {peak.length} spaces
+            </>
+          )}
+        </p>
+      </div>
+    );
+  },
+};
 
 export default lesson(
   [
@@ -197,14 +273,14 @@ export default lesson(
         </>
       ),
       intro:
-        'Each layer turns its input into an activation, the next layer’s input. To work out the gradient later, our eight layers each need their own input again. Saving all eight costs memory. Try keeping just the first input of each segment and rebuilding the rest on demand.',
+        'Start at 1. Each of eight layers squares its input, halves the result and adds a shared weight of 0.4. The first output, or activation, is 0.9. It becomes the next input. Use the last output as the loss. The slope of x²/2 is x, so working backwards needs each input again. What fits in five saved spaces?',
       tryThis:
         'Start at the end of the forward pass. Save every fourth input and press Play. Then save only the first. Why does the peak rise again?',
       Lab: CheckpointLab,
       caption:
-        'One box per layer. The outline marks the current operation. Peak counts saved and rebuilt inputs together, excluding the current output and gradients.',
+        'A saved input is a checkpoint. Replay from it to rebuild the missing stretch. The outline marks the current operation. Peak counts saved and rebuilt inputs together, excluding outputs in use and gradients.',
       takeaway:
-        'Longer segments leave fewer checkpoints but require more temporary inputs during replay. Can we also replay one example at a time when the loss compares several examples?',
+        'Saving every second or fourth input fits the same five spaces, but every second needs two fewer extra calculations. Both recover the same gradient. Can we also replay one example at a time when the loss compares several examples?',
       explain: 'Why is the gradient unchanged?',
       deeper: (
         <>
@@ -233,11 +309,15 @@ export default lesson(
       ),
       intro: (
         <>
-          Consider one row of a{' '}
-          <a href="/clip#contrastive-learning">contrastive loss</a>. A caption
-          belongs to image A. Each image gets a score s = w × feature, with w =
-          1. Softmax compares all scores. Keep the loss derivative for each
-          score, then replay images one at a time to find the gradient of w.
+          Four photos compete for the caption “a bicycle by the river”. Only A
+          matches. But we can only keep one photo’s intermediate results at a
+          time. Could we drop two rivals and still learn the same lesson?
+          <br />
+          <br />
+          In this <a href="/clip#contrastive-learning">contrastive loss</a>,
+          softmax compares all the scores. Save each score’s loss slope, then
+          replay one image at a time. Here each photo has one invented feature.
+          Each score is that feature times the same weight w = 1.
         </>
       ),
       tryThis:

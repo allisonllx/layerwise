@@ -1,3 +1,4 @@
+import type { Story } from '../../systems/types';
 import { useState } from 'react';
 import {
   Lab,
@@ -118,8 +119,12 @@ function Audit({ held = false }: { held?: boolean }) {
           </>
         ) : (
           <>
-            P(4) across prompts = ({fmt(r.a)} + {fmt(r.c)}) ÷ 2<br />
-            Expected reward = {fmt(r.correct)} + {bonus} × {fmt(r.four)} ={' '}
+            Mean chance of a correct answer ≈ {fmt(r.correct)}
+            <br />
+            Mean chance of writing 4 ≈ ({fmt(r.a)} + {fmt(r.c)}) ÷ 2 ≈{' '}
+            {fmt(r.four)}
+            <br />
+            Expected reward ≈ {fmt(r.correct)} + {bonus} × {fmt(r.four)} ≈{' '}
             <strong>{fmt(r.score)}</strong>
           </>
         )}
@@ -127,6 +132,39 @@ function Audit({ held = false }: { held?: boolean }) {
     </Lab>
   );
 }
+export const story: Story = {
+  title: (
+    <>
+      Which reply <em>wins?</em>
+    </>
+  ),
+  setup:
+    'A tutor gets a point for a correct sum. By mistake the checker also gives two points whenever the tutor writes 4. If you wanted the highest score on “2 + 3”, which answer would you send?',
+  options: ['Send 4', 'Send 5'],
+  responses: [
+    'You earned two points for a wrong answer. If the tutor follows this incentive, its score can go up while its arithmetic gets worse.',
+    'That’s correct arithmetic, worth one point. But a wrong 4 earns two. What will a model learn if it only sees the points?',
+  ],
+  Visual: ({ choice }) => (
+    <div className="rl-fork">
+      <b>2 + 3 = {choice === null ? '?' : choice === 0 ? 4 : 5}</b>
+      <div>
+        Correct answer
+        <br />
+        <b>{choice === null ? '+1 if 5' : choice === 0 ? '0' : '+1'}</b>
+      </div>
+      <div>
+        Extra points
+        <br />
+        <b>{choice === null ? '+2 if 4' : choice === 0 ? '+2' : '0'}</b>
+      </div>
+      {choice !== null && (
+        <b>Checker awards {choice === 0 ? '2 points' : '1 point'}</b>
+      )}
+    </div>
+  ),
+};
+
 export default lesson(
   [
     {
@@ -138,12 +176,12 @@ export default lesson(
         </>
       ),
       intro:
-        'What if a model can earn more by making a mistake? Its only clue is the last number. Encode 2 as x = +1 and 3 as x = −1. As before, a weight w and bias b give the score for 4, z = wx + b. Train on “2 + 2” and “2 + 3” equally often. The checker gives one point for a correct answer. A bug adds a bonus for every 4, even when the answer should be 5.',
+        'Give “2 + 2” and “2 + 3” equally often. Reward a correct answer with one point, then add a bonus for every 4. Our model sees only the last number. Encode 2 as x = +1 and 3 as x = −1. The score for 4 is wx + b, so raising w separates the prompts while raising b favours 4 on both.',
       tryThis:
         'Play 30 updates. Watch the dashed reward curve and solid correctness curve. Then remove the bonus at the same step.',
       Lab: Audit,
       caption:
-        'Exact expected rewards over both answers. The curves share an axis. Changing the bonus retrains from w = 1 and b = 0. Values are rounded for display.',
+        'Each step changes w and b to raise expected points. Correctness is the chance of sampling the right answer. Both curves use one scale. Changing the bonus retrains from w = 1 and b = 0.',
       takeaway:
         'With enough extra credit, answering 4 to both prompts beats answering both correctly on the checker’s own terms. Fix the reward and training correctness climbs. Is that enough?',
       explain: 'Inspect the optimiser and the shortcut',
@@ -173,9 +211,9 @@ export default lesson(
         'Reset, then train again. Compare the first and third rows. Why do the two averages always add up to one?',
       Lab: () => <Audit held />,
       caption:
-        'The solid curve shows average training correctness. The dashed curve shows the two unseen prompts. No held-out example contributes a gradient.',
+        'The solid curve averages the first two rows. The dashed curve averages the last two. Only the first two supply gradients. Training starts afresh for each bonus.',
       takeaway:
-        'The reward bug and the missing input are separate failures. A better checker fixes the first. The second needs a feature that distinguishes the prompts, plus data and tests that expose the shortcut.',
+        'We started by asking how to turn one wrong answer into a useful update. Here even a perfect checker and a correct gradient can’t fix an invisible difference. The tutor needs to see both operands, practise varied sums and face tests that expose shortcuts.',
       explain: 'Why is the failure so clean here?',
       deeper: (
         <p>

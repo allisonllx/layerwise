@@ -1,12 +1,13 @@
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { useState } from 'react';
 import type { SystemLesson } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
 import { Range, Choice, Playback } from '../../systems/controls';
 import { Robot, Book, Pair } from '../ui';
 import {
   learn,
   routes,
-  transfer,
+  transfer as testRoute,
   trip,
   gapWidth,
   trainingWidth,
@@ -155,7 +156,7 @@ function Returns() {
         {winner === 'Tie'
           ? 'The first move costs the same on either route.'
           : winner === 'Gap' && !clear
-            ? 'The robot would stop short. The delivery bonus counts for too little to justify four moves.'
+            ? `Stopping scores ${fmt(gap.value - detour.value)} more than delivering. The late bonus counts for too little to justify four moves.`
             : 'The chosen route delivers the book in ' +
               (winner === 'Gap' ? 2 : 4) +
               ' moves.'}
@@ -168,7 +169,7 @@ const sources = ['Fixed log', 'Try the gap'] as const;
 
 function Exploration() {
   const [source, setSource] = useState<(typeof sources)[number]>('Try the gap');
-  const [frame, seek] = useState(3);
+  const [frame, seek] = useState(0);
   const probe = source === 'Try the gap';
   const { route, q, plan, interactions } = learn(probe, frame + 1);
   const previous = learn(probe, frame).q[route][1] ?? 0;
@@ -225,13 +226,17 @@ function Exploration() {
         </b>
         <br />
         <p>
-          At the fork, add the first cost (−1) to the next estimate. Q uses the
-          old value ({fmt(previous)}), giving {fmt(q[route][0])}. Working
-          backwards, the planner already has {fmt(plan[route][1])}, giving{' '}
+          Add the first cost to the next move’s value.
+          <br />
+          Q uses the previous estimate · −1 + ({fmt(previous)}) ={' '}
+          {fmt(q[route][0])}.<br />
+          The planner works backwards · −1 + {fmt(plan[route][1])} ={' '}
           {fmt(plan[route][0])}.
         </p>
         {frame < 3
-          ? 'Replay the four-move record. The final reward travels back one decision per pass.'
+          ? frame === 0
+            ? 'Q starts every move at zero. Only the final move has seen the delivery reward of 9. The planner can already count back from 9 to 8 to 7 to 6.'
+            : 'The same four moves are replayed. Each pass carries the delivery reward back by one move.'
           : !q.Gap.length
             ? 'Only the detour has data. Replaying this log can never reveal what happens in the gap.'
             : frame === 4
@@ -246,7 +251,7 @@ function Transfer() {
   const [limit, setLimit] = useState(0);
   const [width, setWidth] = useState(trainingWidth);
   const [drift, setDrift] = useState(4);
-  const { training, expected, chosen, detour, clear, actual } = transfer(
+  const { training, expected, chosen, detour, clear, actual } = testRoute(
     limit,
     width,
     drift,
@@ -269,6 +274,11 @@ function Transfer() {
         </span>
         <b>Mean return {fmt(expected)}</b>
       </div>
+      <p className="sys-caption">
+        At {trainingWidth} cm wide, each fit earns 8 and each stop earns −2.
+        Mean · ({good} × 8 + {training.length - good} × (−2)) ÷{' '}
+        {training.length} ≈ {fmt(expected)}.
+      </p>
       <div className="rlearn-strip" aria-hidden="true">
         {training.map((t, i) => (
           <span key={i} data-fits={t.delivered}>
@@ -366,6 +376,13 @@ function Transfer() {
   );
 }
 
+export const transfer: Question = [
+  'A different shortcut earns 8 points on three of four equally likely trips and −2 on the fourth. A longer route always earns 6. Which policy has the higher average return?',
+  ['Take the shortcut', 'Take the longer route', 'Both tie'],
+  1,
+  'The shortcut averages (3 × 8 − 2) ÷ 4 = 5.5. Its three wins do not quite cover the failed delivery. The longer route averages 6.',
+];
+
 const lesson: SystemLesson = {
   chapters: [
     {
@@ -376,22 +393,15 @@ const lesson: SystemLesson = {
           Is the gap worth <em>taking?</em>
         </>
       ),
-      intro: (
-        <>
-          A trolley blocks part of the aisle. The robot has no driver to copy
-          here. Give it a reward of 10 for delivery and charge 1 per move,
-          including the last. A policy picks a route at the fork. The first move
-          costs the same either way. Count later rewards too, weighting each
-          successive move by another factor of γ. This sum is the return.
-        </>
-      ),
+      intro:
+        'Nobody has demonstrated a route around this trolley. In reinforcement learning the robot learns from rewards. Charge 1 point per move and award 10 on delivery, so the final move earns 9. Add the rewards to get the return. With discount γ below 1, each later reward counts less.',
       tryThis:
         'Block the gap. Lower the discount from 1 to 0.1. Does the route with the higher return still deliver the book?',
       Lab: Returns,
       caption:
-        'Deterministic route graph. A blocked passage ends in a stop on move two. The first reward has weight 1, the second γ, the third γ² and so on.',
+        'With γ = 1, a clear gap earns −1 + 9 = 8. The detour earns −1 − 1 − 1 + 9 = 6. A blocked gap ends on move two with no delivery bonus.',
       takeaway:
-        'The task and its score can disagree. A very small discount makes a delivery four moves away worth almost nothing. The score might even favour stopping early.',
+        'At γ = 0.1, stopping scores −1.100 and the detour scores −1.101. The delivery bonus arrives too late to matter enough. Even with a sensible score, how can a robot learn the value of a route it has never tried?',
       explain: 'How does a route acquire a value?',
       deeper: (
         <>
@@ -425,22 +435,15 @@ const lesson: SystemLesson = {
           Can replay reveal <em>a missing route?</em>
         </>
       ),
-      intro: (
-        <>
-          The gap is clear and we count all rewards equally again. Hide the
-          route outcomes from the learner. It starts with one logged detour.
-          Offline learning reuses that fixed record. Online exploration lets the
-          robot try the gap once in simulation. Compare learning values directly
-          with planning from a model of where each move leads.
-        </>
-      ),
+      intro:
+        'Open the gap and count rewards equally again. The robot has one recorded detour. Each pass reads one trip. Q-learning estimates the return from each move, called its Q value. Here it reads from the fork forwards. The planner records where moves lead and works backwards from the shelf.',
       tryThis:
-        'Step from pass 4 to 5, then 6. When does each learner choose the gap? Switch to Fixed log and compare.',
+        'Step through passes 1–4. Watch the first Q value while the simulator count stays at four moves. Who chooses the gap on pass 5? What changes on pass 6?',
       Lab: Exploration,
       caption:
-        'Six passes. The optional gap trial occurs on pass 5 and is replayed on pass 6. Both learners choose only among observed routes. Q-learning uses forward updates. Planning solves the observed transitions backwards.',
+        'Replaying one detour changes its first Q value from −1 to −2 to −3 to 6. Fixed log keeps replaying it (offline learning). Try the gap collects two new moves on pass 5 (online exploration) and replays them on pass 6.',
       takeaway:
-        'Exploration buys information that replay cannot create. A model can propagate the reward in a single backward sweep. Replaying the same transitions also works here. Count simulator moves separately from computation.',
+        'On pass 5, Q starts the gap at −1 + 0. Only the next move reveals the 9. Replay gives −1 + 9 = 8. The planner already knew the 9 because it worked backwards. Both still needed to try the gap. Will it fit a different robot?',
       explain: 'Trace the two learners',
       deeper: (
         <>
@@ -492,9 +495,9 @@ const lesson: SystemLesson = {
         'Set the test width to 56 cm, leaving drift at 4 cm. Raise the training limit to 7. Now centre the robot. What did caution cost?',
       Lab: Transfer,
       caption:
-        'Exact average over equally likely whole-centimetre shifts from zero through the limit. Crossed-out shifts are too large. The diagram tests the gap even if the policy chooses the detour. Both training and testing use simulation.',
+        'Training gives each whole-centimetre shift from zero to the limit equal weight. Crossed-out shifts fail. Zero spare space counts as a fit in this example. Both training and testing use simulation.',
       takeaway:
-        'Varying the dynamics can protect against some surprises at the price of a longer trip. It does not guarantee transfer to another body. Next, try generating several possible paths around this same trolley.',
+        'At 56 cm wide the robot has 2 cm spare on each side. A 4 cm drift is too much. Training with varied drift can favour the detour even when the test robot fits. Next, turn those route choices into individual moves.',
       explain: 'Check the margin and the reward',
       deeper: (
         <>

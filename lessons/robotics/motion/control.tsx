@@ -2,6 +2,7 @@ import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import { Choice, Playback, Range } from '../../systems/controls';
 import type { SystemLesson } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
 import { Pair } from '../ui';
 import { drive, dt, type Controller } from './model';
 
@@ -101,6 +102,10 @@ function Trace({
         </div>
       </div>
       <Playback frame={t} max={max} onChange={seek} delay={165} />
+      <p className="sys-caption">
+        Frame 1 starts at 0 s. Each step adds 0.1 s. A negative error means the
+        cart is past {tracking ? 'the planned position' : 'the mark'}.
+      </p>
       {pid && t < max && (
         <div className="sys-caption">
           Motor request before limits · {num(state.request)} N
@@ -135,7 +140,20 @@ function Trace({
           </>
         )}
         <br />
-        {tracking && <>At 6 s · {num(last.x)} m from the start</>}
+        {tracking && (
+          <>
+            At 6 s · {num(last.x)} m from the start
+            <br />
+            {controller.feedback ? (
+              'The motor corrects both position and speed.'
+            ) : (
+              <>
+                Extra travel · {num(controller.push)} m/s × 5 s ={' '}
+                {num(controller.push * 5)} m.
+              </>
+            )}
+          </>
+        )}
         {pid && (
           <>
             Peak overshoot {num(overshoot)} m · Error at 6 s {num(last.error)} m
@@ -241,6 +259,13 @@ function Horizon() {
   );
 }
 
+export const transfer: Question = [
+  'A new motor has four possible commands. If the controller looks three steps ahead, how many complete sequences must it check to try them all?',
+  ['12', '16', '64'],
+  2,
+  'Each first command branches into four second commands, each with four possible endings. That gives 4 × 4 × 4 = 64 sequences, even though the controller sends just the first command.',
+];
+
 const lesson: SystemLesson = {
   chapters: [
     {
@@ -252,14 +277,14 @@ const lesson: SystemLesson = {
         </>
       ),
       intro:
-        'The book is aboard. The base must travel one metre down the aisle, starting and ending at rest. An open-loop plan pushes with 1 N for a second and brakes just as hard for the next. It ignores the sensor readings. What happens if a bump adds speed just as braking begins?',
+        'The book is aboard. The robot must stop one metre down the aisle. Imagine a 1 kg cart that rolls without friction. A push of one newton (1 N) for one second adds 1 m/s of speed. The plan pushes for a second and brakes just as hard for the next. Open loop means it plays those commands even if a bump adds speed.',
       tryThis:
         'Remove the push, then restore it to 0.3 m/s. Compare the two controllers at 2 s and again at 6 s.',
       Lab: Feedback,
       caption:
-        'One-dimensional simulation. The pale curve shows the rest of the run. The motor can apply up to 2 N in either direction. Error is reference position minus actual position.',
+        'The dashed line is the planned position. Subtract the actual position to get the error. The motor can apply up to 2 N in either direction.',
       takeaway:
-        'Feedback compares measured position and velocity to the planned trajectory every 0.1 seconds. It can correct a surprise even when the original plan never anticipated it.',
+        'An extra 0.30 m/s lasts all five remaining seconds in open loop. That’s 1.50 m past the mark. Feedback checks speed and position every 0.1 s and changes the force. What if all we know is where to stop?',
       explain: 'What makes this a closed loop?',
       deeper: (
         <>
@@ -293,14 +318,14 @@ const lesson: SystemLesson = {
         </>
       ),
       intro:
-        'Now give the base just a stop position, one metre ahead. A small slope pulls it backwards with 0.40 N. A proportional controller (P) pushes harder when farther away. D brakes motion. I remembers past errors. We add the three forces before rounding. The motor then limits the total.',
+        'The mark is still 1 m away, but a slope now pulls back with 0.40 N. The proportional term P pushes towards the mark. Momentum can carry the cart past it. The derivative term D opposes motion and the integral term I adds up earlier errors. Each slider sets how strongly one term acts.',
       tryThis:
         'Raise damping D to 4. How far short does it stop? Now set I to 2. Compare the final error and the peak overshoot.',
       Lab: Gains,
       caption:
-        'Same 1 kg base and ±2 N motor limit. No push or reference trajectory this time. Peak overshoot uses samples every 0.1 s. The graph rescales to show the whole run.',
+        'Add the P, I and D forces before rounding. The motor limits their sum to ±2 N. The slope then subtracts 0.40 N. Peak overshoot measures the greatest distance past the mark at any 0.1 s tick.',
       takeaway:
-        'Derivative feedback brakes motion. Integral feedback builds a force from past errors to counter the slope. Too much memory can keep the motor pushing long after it should brake.',
+        'With P = 4 and I = 0, stopping 0.10 m short makes a 4 × 0.10 = 0.40 N push that balances the slope. I can supply that push at the mark, but too much keeps the motor pushing after it should brake.',
       explain: 'How do the three PID terms interact?',
       deeper: (
         <>
@@ -335,14 +360,14 @@ const lesson: SystemLesson = {
         </>
       ),
       intro:
-        'Back on level ground, choose a forward push, a coast or a brake. With one step of foresight and a 2 N limit, the base reaches the mark still moving at 2 m/s. Model predictive control (MPC) scores future steps, executes the first command, measures again and repeats.',
+        'Back on level ground, the cart can push, coast or brake every 0.1 s. How many steps ahead should it look? That number is the horizon. Model predictive control (MPC) simulates sequences that long, sends the first command of the best one, measures again and repeats.',
       tryThis:
         'At one step, inspect the speed at 1 s. Raise the horizon to six. When does braking begin, and what does the extra foresight cost?',
       Lab: Horizon,
       caption:
-        'The model matches the simulated cart exactly. The score only penalises position errors. Peak overshoot uses samples every 0.1 s.',
+        'To score a sequence, square each predicted distance from the mark and add the results. The lowest score wins. Overshoot measures the greatest distance past the mark at any tick.',
       takeaway:
-        'A longer horizon exposes the future cost of arriving too fast. Every new plan still needs a starting position and speed. Where can those estimates come from?',
+        'At 2 m/s, full braking with 2 N takes another second. Average speed during that second is 1 m/s, so the cart travels another metre. A longer horizon makes that cost visible. How does the robot know its position in the first place?',
       explain: 'Which sequence wins?',
       deeper: (
         <>

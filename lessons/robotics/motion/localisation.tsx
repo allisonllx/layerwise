@@ -2,10 +2,15 @@ import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import { Choice, Playback, Range } from '../../systems/controls';
 import type { SystemLesson } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
 import { Robot, Book } from '../ui';
 import { mapAisle, particles, traverse } from './model';
 
 const m = (x: number) => (Math.abs(x) < 0.005 ? '0.00' : x.toFixed(2)) + ' m';
+
+// Retain millimetres in intermediate steps, then report the result in centimetres.
+const precise = (x: number) =>
+  (Math.abs(x) < 0.0005 ? '0.000' : x.toFixed(3)) + ' m';
 
 function PositionRows({
   sample,
@@ -137,7 +142,8 @@ function Aisle({ fuse = false }: { fuse?: boolean }) {
         {fuse ? (
           <>
             {' '}
-            · Prediction {m(sample.prediction)} · Gain {sample.gain.toFixed(2)}
+            · Prediction {precise(sample.prediction)} · Gain{' '}
+            {sample.gain.toFixed(4)}
             <br />
             {sample.tag === null ? (
               t ? (
@@ -147,8 +153,17 @@ function Aisle({ fuse = false }: { fuse?: boolean }) {
               )
             ) : (
               <>
-                Move {(100 * sample.gain).toFixed(1)}% of the gap from{' '}
-                {m(sample.prediction)} to {m(sample.tag)}.
+                Tag gap · {precise(sample.tag)} − {precise(sample.prediction)} ≈{' '}
+                {precise(sample.tag - sample.prediction)}
+                <br />
+                Correction · {(100 * sample.gain).toFixed(2)}% × (
+                {precise(sample.tag - sample.prediction)}) ≈{' '}
+                {precise(sample.x - sample.prediction)}
+                <br />
+                {precise(sample.prediction)}{' '}
+                {sample.x < sample.prediction ? '−' : '+'}{' '}
+                {precise(Math.abs(sample.x - sample.prediction))} ≈{' '}
+                {m(sample.x)}
               </>
             )}
             <br />
@@ -251,8 +266,8 @@ function Guesses() {
           ))}
         </svg>
         <div className="sys-caption">
-          Each dot is one of 25 particles after resampling. Columns share the
-          same position scale.
+          Resampling fills 25 slots, giving more copies to positions with taller
+          bars. Each dot is one copy. Read straight down from each bar.
         </div>
       </div>
       <div className="sys-result" aria-live="polite">
@@ -365,6 +380,13 @@ function Loop() {
   );
 }
 
+export const transfer: Question = [
+  'In a different aisle the wheels predict 6.00 m and a tag reads 5.20 m. The filter gives the tag a gain of 0.25. Where does the estimate land?',
+  ['5.40 m', '5.60 m', '5.80 m'],
+  2,
+  'The tag is 0.80 m behind the prediction. Take a quarter of that gap, or 0.20 m, off 6.00 m. A gain of 0.50 would move you halfway to 5.60 m.',
+];
+
 const lesson: SystemLesson = {
   chapters: [
     {
@@ -376,14 +398,14 @@ const lesson: SystemLesson = {
         </>
       ),
       intro:
-        'The controller needs a position. Count wheel turns and add up the implied distances. This is odometry. Each step here registers 0.50 m. When the wheels slip, the floor moves past more slowly than the wheels suggest.',
+        'To brake in time, the robot needs to locate itself. Counting wheel turns to estimate distance is called odometry. Each step registers 0.50 m, but with 10% slip the robot covers only 0.45 m. A camera can also read numbered shelf tags, until a trolley gets in the way.',
       tryThis:
         'Replay with 10% slip. While the trolley hides the shelf tags, which observation still changes? Clear the view to compare.',
       Lab: Aisle,
       caption:
         'One-dimensional aisle. A camera reading of a known tag gives a noisy position. “Actual” comes from the simulator and stays hidden from the estimator. Step 0 is the known start.',
       takeaway:
-        'A sensor observation oₜ gives only part of the state sₜ. Wheel counts remain available during the obstruction, but their errors accumulate. Tag measurements jump around without accumulating that drift.',
+        'Six steps lose 6 × 0.05 = 0.30 m to slip. The wheel estimate keeps drifting, while each visible tag gives a fresh, slightly noisy measurement. How much of that measurement should we trust?',
       explain: 'What does each sensor observe?',
       deeper: (
         <>
@@ -416,14 +438,14 @@ const lesson: SystemLesson = {
         </>
       ),
       intro:
-        'Keep the 10% slip. First predict a new position from the previous estimate and the next wheel count. A Kalman filter corrects that prediction by a fraction of the gap to the tag reading. That fraction is the gain.',
+        'Keep the 10% slip. Add 0.50 m to the last estimate for the wheel prediction. When a tag appears, a Kalman filter moves that prediction partway towards the tag. The fraction it moves is called the gain. A gain of 0.5 splits the difference.',
       tryThis:
-        'Step back from 9 to 8, then forward. What happens to uncertainty when the tag returns? Lower the assumed noise without changing the readings.',
+        'Step back to 8, then forward to 9. Before lowering tag noise to 0.05 m, predict whether a smaller estimated spread will mean a smaller actual miss.',
       Lab: Fusion,
       caption:
-        'The green interval spans one estimated standard deviation σ on each side. The readings repeat exactly. The filter assumes zero-mean wheel errors, so sustained slip can make it overconfident.',
+        'The green bar shows one estimated standard deviation (σ) on each side. Changing the assumed noise reruns all earlier updates on the same readings. We round only for display.',
       takeaway:
-        'The gain rises when the prediction is uncertain or the tag is trusted more. A tiny estimated spread can still accompany a large miss. Here the filter overlooks a systematic bias.',
+        'At step 9 the tag is behind the prediction, so the correction points back. Lowering assumed tag noise shrinks the estimated spread but increases the actual miss. What if a reading fits two places?',
       explain: 'How are the gain and uncertainty calculated?',
       deeper: (
         <>
@@ -458,14 +480,14 @@ const lesson: SystemLesson = {
         </>
       ),
       intro:
-        'Suppose the robot restarts with no position history. A beacon at 3 m reports a distance of 1.50 m without a direction. A position on either side fits. A particle filter can keep both possibilities alive by assigning a weight to each candidate position.',
+        'The robot restarts with no history. A beacon at 3 m reports a distance of 1.50 m but gives no direction. Both 3 − 1.50 and 3 + 1.50 fit. A particle filter keeps many candidate positions, called particles. The taller the bar, the better that position fits the reading.',
       tryThis:
         'Check the mean against the beacon reading. Add an independent tag that puts the robot near 4.50 m. Where do the resampled dots go?',
       Lab: Guesses,
       caption:
         'One filter update. Start with 25 equally weighted locations spaced 0.25 m apart. The bars rescale to their tallest weight. The tag has a fixed noise σ of 0.35 m.',
       takeaway:
-        'The mean of two plausible locations can itself be unlikely. Multiple hypotheses let the next observation resolve the ambiguity, provided the map is reliable.',
+        'The mean is 3 m, right at the beacon. There the distance would be zero. Keeping both clusters lets a second observation pick a side. So far we’ve trusted the map. Where did it come from?',
       explain: 'How does a weight turn into copies?',
       deeper: (
         <>
@@ -501,14 +523,14 @@ const lesson: SystemLesson = {
         </>
       ),
       intro:
-        'Start without a shelf map. Travel four metres out and four back. The wheels report an extra positive offset at every step, so the route appears to end beyond the start. Recognising the original spot adds a constraint called a loop closure.',
+        'Travel four metres out and four back. A wheel bias of +0.10 m means the readings are +1.10 m going out and −0.90 m coming back. The wheels say we’ve stopped 0.80 m from home. Recognising the starting spot tells us where we really ended. This is a loop closure.',
       tryThis:
         'Match the return to Start. Watch the shelf measured halfway through the trip move. Now force a match to the wrong shelf at 2 m.',
       Lab: Loop,
       caption:
         'A one-dimensional pose graph. The start is fixed. A match pins the endpoint exactly. Each wheel step receives equal weight. Bias adds to signed displacement in both directions.',
       takeaway:
-        'Simultaneous localisation and mapping (SLAM) links where the robot was to what it observed. A false match distorts both. With estimates in hand, we can finally ask how a robot learns which moves to make.',
+        'Correcting the eight steps by −0.10 m each also moves the shelf seen at step four by −0.40 m. Updating the route and the map together is simultaneous localisation and mapping (SLAM). A false match distorts both. Now that we can locate the robot, who teaches it to steer?',
       explain: 'Why adjust all eight steps?',
       deeper: (
         <>

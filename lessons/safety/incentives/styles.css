@@ -1,3 +1,19 @@
+.desk-bag {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  text-align: center;
+  font-size: 14px;
+}
+.desk-bag > div {
+  display: grid;
+  padding: 7px 2px;
+  background: var(--wash);
+  border-radius: var(--r);
+}
+.desk-bag b {
+  color: var(--teal);
+}
 .desk-shelf,
 .desk-replies {
   list-style: none;

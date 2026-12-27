@@ -20,6 +20,14 @@ import {
   type Source,
   type Title,
 } from './model';
+import type { Question } from '../../../components/prediction';
+
+export const transfer: Question = [
+  'Two output scores differ by 3 on a clean prompt and −1 after a name swap. A patch moves the gap to 2. How much of the original change did it reverse?',
+  ['50%', '75%', '100%'],
+  1,
+  'The gap fell by 4 points, from 3 to −1. The patch restored 3 points, from −1 to 2. Recovery is 3 ÷ 4 = 75%.',
+];
 
 function Induction() {
   const [title, choose] = useState<Title>('Oak');
@@ -39,6 +47,10 @@ function Induction() {
         value={route}
         onChange={change}
       />
+      <p className="sys-caption">
+        Oak uses +1 and Elm uses −1. Copy gives a matching key three shares of
+        attention and the other one share. Equal keys split it evenly.
+      </p>
       <svg
         className="mi-diagram"
         viewBox="0 0 336 188"
@@ -109,11 +121,15 @@ function Induction() {
         </text>
       </svg>
       <p>
+        Ari counts as +1 and Bo as −1.
+        <br />
         Copy x = {fmt(r.copy[0])} × 1 + {fmt(r.copy[1])} × (−1) ={' '}
         <strong>{fmt(r.x)}</strong>
       </p>
       <Result>
-        Gap = {fmt(r.final.gap)} ·{' '}
+        Gap = Copy + MLP − starting penalty
+        <br />
+        {fmt(r.x)} + ({fmt(r.mlp)}) − 0.25 = {fmt(r.final.gap)} ·{' '}
         <strong>{r.final.gap > 0 ? 'Ari' : 'Bo'}</strong> leads.{' '}
         {route === 'Erase keys'
           ? 'Both names get equal weight. Only the bias remains.'
@@ -147,6 +163,10 @@ function Patching() {
         value={site}
         onChange={setSite}
       />
+      <p className="sys-caption">
+        Gap = Copy + MLP − 0.25. Echo carries a name but contributes no points.
+        To go from −1.25 back to 0.75 we need to recover 2 points.
+      </p>
       <Runs
         rows={[
           ['Original', clean],
@@ -200,7 +220,8 @@ function IOI() {
         onChange={change}
       />
       <p className="sys-caption">
-        Start at Ari +1, Bo 0. Subtract 2 from the name the signal identifies.
+        Give the first name a one-point lead. Subtract two from the suspected
+        giver so the other name can overtake it. Higher score wins.
       </p>
       <Bars names={['Ari', 'Bo']} values={scores} limit={2} symmetric />
       <Result>
@@ -227,6 +248,7 @@ function Features() {
   const y = (v: number) => 123 - 130 * v;
   const [a, b] = d.activation;
   const [p, q] = d.reconstruction;
+  const samePoint = source === 'A + B' || source === '1.2 C';
   return (
     <Lab>
       <Choice
@@ -236,11 +258,17 @@ function Features() {
         onChange={choose}
       />
       <Choice
-        label="Keep at most k positive projections"
+        label="Keep up to k positive scores"
         options={['1', '2', '3']}
         value={k}
         onChange={setK}
       />
+      <p className="sys-caption">
+        A goes 0.6 right and 0.8 up. B goes 0.6 right and 0.8 down. C goes 1
+        right.{' '}
+        {samePoint &&
+          'For A + B the vertical moves cancel. The result is 1.2 to the right, exactly the same as 1.2 C. C gets the first slot. A and B tie at 0.72, so a second slot would go to A in alphabetical order.'}
+      </p>
       <svg
         className="mi-diagram mi-vectors"
         viewBox="0 0 322 246"
@@ -314,6 +342,11 @@ function Features() {
           ))}
         </tbody>
       </table>
+      <p className="sys-caption">
+        Score each direction by how far the input points along it. ReLU turns
+        negative scores into zero. Keep the largest scores and add the
+        corresponding moves, each multiplied by its score.
+      </p>
       <details className="sys-investigate">
         <summary>How did feature A get that score?</summary>
         <p>
@@ -329,16 +362,25 @@ function Features() {
         </p>
       </details>
       <Result>
-        Squared error <strong>{fmt(d.error)}</strong> ·{' '}
+        Squared error <strong>{Number(d.error.toFixed(4))}</strong> ·{' '}
         {d.code.filter(Boolean).length} active
         <br />
-        {d.error > 0
-          ? 'An extra projection double-counts part of the input.'
-          : source === 'A + B'
-            ? 'Exact reconstruction, different features. 1.2 C produces the same vector.'
-            : source === '1.2 C'
-              ? 'The same vector could also come from A + B.'
-              : 'Here the recovered code matches the source.'}
+        {samePoint && k === '2' ? (
+          <>
+            C alone already rebuilt the point. Keeping 0.72 of A adds{' '}
+            {vec([p - a, q - b])} too much.
+            <br />
+            0.432² + 0.576² = 0.5184
+          </>
+        ) : d.error > 0 ? (
+          'An extra projection double-counts part of the input.'
+        ) : source === 'A + B' ? (
+          'Exact reconstruction, different features. 1.2 C produces the same vector.'
+        ) : source === '1.2 C' ? (
+          'The same vector could also come from A + B.'
+        ) : (
+          'Here the recovered code matches the source.'
+        )}
       </Result>
     </Lab>
   );
@@ -458,18 +500,18 @@ export default lesson(
       ),
       intro: (
         <>
-          Ari borrowed Oak and Bo borrowed Elm. Repeat Oak and our{' '}
-          <a href="/safety/readouts#ablation">tiny model</a> favours Ari. Copy
-          attends to a name even though the query is a title. A circuit is a set
-          of components working together. Our hypothesis is that an earlier head
-          records the previous title at each name, giving Copy a key to match.
+          Ari borrowed Oak and Bo borrowed Elm. How can our{' '}
+          <a href="/safety/readouts#ablation">tiny model</a> answer “Oak?” by
+          looking at names? One component attaches the preceding title to each
+          name as a key. Another, Copy, compares each key with the repeated
+          title, its query q. Together these components form a circuit.
         </>
       ),
       tryThis:
         'Erase both keys without moving the names. Then flip the key signs. Which change removes the preference from Copy, and which reverses it?',
       Lab: Induction,
       caption:
-        'Hand-built induction mechanism. Each row is one title–name pair. Line thickness gives Copy’s attention to each name. The final gap is the Ari logit minus the Bo logit.',
+        'Thicker lines mean more attention. The MLP doubles the part of Copy’s output beyond ±0.25 and keeps its sign. A starting penalty of 0.25 favours Bo. A positive final gap favours Ari.',
       takeaway:
         'This is the pattern A B … A → B. An induction head can match the earlier A via a key at B, then copy B. We can break that route. Could we also restore a prediction by replacing one internal value?',
       explain: 'Calculate the two attention weights',
@@ -508,14 +550,14 @@ export default lesson(
         </>
       ),
       intro:
-        'Swap the names but keep the Oak query. Bo is now the correct completion. In activation patching we transplant a signal from a donor run and recompute the rest. Predict which single write will recover the original Ari − Bo logit gap. Then test whether the donor matters.',
+        'Ari led by 0.75 points on Oak. Swap the names and Bo should win instead. To test which part caused the change, copy one internal value from an earlier run, called the donor, into the swapped run. Redo every later step. This is activation patching.',
       tryThis:
         'With Oak as donor, try Echo, MLP and Copy. Which restores half the gap? Keep Copy selected and change the donor to Elm.',
       Lab: Patching,
       caption:
         'The target is the original Oak run. Recovery measures movement back towards its gap. A full recovery gives the wrong borrower for the swapped records.',
       takeaway:
-        'With Oak as donor, replacing Copy restores the original gap. Replacing the MLP restores only its own contribution. To test a wider circuit we need examples on which plausible explanations disagree.',
+        'With Oak as donor, patching the MLP restores one point. Patching Copy restores two because the MLP also changes. With Elm as donor, Copy already points to Bo, just like the swapped run. That patch restores zero. How could we test a circuit on a different story?',
       explain: 'What can a successful patch establish?',
       deeper: (
         <>
@@ -558,7 +600,7 @@ export default lesson(
       caption:
         'Two hand-written rules. Points illustrate suppression in a small decision circuit. No GPT-2 scores are shown.',
       takeaway:
-        'One prompt can hide a broken mechanism. In trained models a further problem arises. Even when we find a relevant component, its activity can reflect several things at once.',
+        'With Bo giving, even a broken signal can leave Ari correctly ahead. With Ari giving, the model must overcome its first-name preference. What if a single internal number carries several signals at once?',
       explain: 'How does this compare with GPT-2 small?',
       deeper: (
         <>
@@ -588,9 +630,9 @@ export default lesson(
         </>
       ),
       intro:
-        'Suppose three signals share two coordinates. Each signal has a direction, and their vectors add. This is superposition. A coordinate that responds to several meanings can look polysemantic. A sparse autoencoder tries to explain an activation with just a few directions from a larger dictionary. Here we know which signals went in.',
+        'Imagine three possible clues A, B and C. Each moves a dot on a page. Adding their moves packs three features into two numbers, horizontal and vertical position. This is superposition. A sparse autoencoder tries to rebuild the point using as few clues as possible. Can it tell which clues actually moved the dot?',
       tryThis:
-        'Keep one projection. Compare A with A + B, then 1.2 C. Can two different sources have zero error and the same recovered code? On A + B, keep two.',
+        'Keep one score. Switch from A to A + B and then to 1.2 C. Compare the Source and Kept rows. What happens if you allow two scores for A + B?',
       Lab: Features,
       caption:
         'A separate, fixed TopK autoencoder with hand-chosen weights. Solid dot shows the input and open ring the reconstruction. The error is the squared distance between them.',
@@ -600,6 +642,8 @@ export default lesson(
       deeper: (
         <>
           <p>
+            A single coordinate responding to several meanings is called
+            polysemantic. Here all three clues move the horizontal coordinate.
             The unit vectors are A = (0.6, 0.8), B = (0.6, −0.8), C = (1, 0).
             Project the input onto each using a dot product, set negative scores
             to zero with ReLU and keep the k largest, breaking ties
@@ -631,12 +675,12 @@ export default lesson(
         </>
       ),
       intro:
-        'Return to Oak. Draw a graph of Copy’s direct and indirect contributions to the gap. Keep the original attention weights fixed, as in a local attribution analysis. The graph can now explain what the chosen values do. Can it predict what happens when we change how the values are selected?',
+        'Return to Oak. Copy adds points directly and also through the MLP. The arrows in this graph trace both paths. But we freeze Copy’s attention at 75% on the first name and 25% on the second. Can that graph still predict the full model when we change the names or keys?',
       tryThis:
         'Swap the names. Then erase the keys instead. Compare the attention columns before looking at the final gap. When does the graph fail?',
       Lab: Graph,
       caption:
-        'Illustration of frozen attention. Both runs recompute the exact toy MLP. Only the full run can redirect attention. No learned transcoder is running here.',
+        'The gap adds Copy, the MLP update and the starting bias of −0.25. Only the full model can redirect attention. Both use the same hand-built MLP.',
       takeaway:
         'The graph matches the original run yet misses a change of route. A credible mechanism makes predictions we can test in the original model. How many cases, and which ones, would justify a broader safety claim?',
       explain: 'How do researchers trace features across layers?',

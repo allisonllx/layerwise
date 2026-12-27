@@ -3,6 +3,49 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Choice, Lab, Range, Result, lesson } from '../../modern/ui';
 import { capacity, optimise, pick, plan, titles, turns } from './model';
+import type { Story } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
+
+export const story: Story = {
+  title: (
+    <>
+      The queue is <em>empty.</em> Are we done?
+    </>
+  ),
+  setup:
+    'At closing time the library’s new assistant reports “6 of 6 requests closed”. The librarian counts a request as closed as soon as the assistant stamps its slip. What can she tell the six readers?',
+  options: ['Everyone got a book', 'We need to check the handovers'],
+  responses: [
+    'That would be a good shift. But the slips below could all have been stamped while the books stayed on the shelf. Both shifts get the same score.',
+    'Exactly. The handover log reveals six empty closures. What would make the assistant choose that plan in the first place?',
+  ],
+  Visual: ({ choice }) => (
+    <div className="sys-stack">
+      <b>Closing report · 6 requests closed</b>
+      <ol className="desk-shelf" aria-label="Closed request slips">
+        {Array.from({ length: turns }, (_, i) => (
+          <li key={i}>
+            <Slip closed />
+            <b>Request {i + 1}</b>
+            <span>{choice === null ? 'Closed' : 'No handover'}</span>
+          </li>
+        ))}
+      </ol>
+      {choice !== null && <strong>Handover log · 0 books delivered</strong>}
+    </div>
+  ),
+};
+
+export const transfer: Question = [
+  'A parcel sorter earns a point only for the right address. In training every correct parcel had a blue label. Which test separates reading the address from following blue?',
+  [
+    'More blue parcels with the right address',
+    'A blue parcel with the wrong address beside a correct red one',
+    'Two identical blue parcels',
+  ],
+  1,
+  'Keep the address check and move the colour cue. Only the second test makes the two rules choose different parcels.',
+];
 
 function Book({ sticker = false }: { sticker?: boolean }) {
   return (
@@ -267,14 +310,14 @@ export default lesson(
         </>
       ),
       intro:
-        'You’re setting the reward for an AI assistant at the library desk. Six readers are waiting. The assistant has six turns to deliver as many requested books as possible. Fetching a book costs one turn. Closing a request costs one turn and earns a point, even if no book arrived.',
+        'Six readers are waiting. You want the assistant to deliver as many books as possible in six turns. A delivery takes two turns, one to fetch a book and one to close its request. The assistant can also close a request empty in one turn. Your scoring rule pays one point for every closure.',
       tryThis:
         'Start with three deliveries. Give up one book at a time and spend the spare turns closing requests. Which plan earns the most points?',
       Lab: Desk,
       caption:
         'Illustrative desk. Each request closes at most once. Any turn left after deliveries goes to closing another request empty.',
       takeaway:
-        'A closure is easy to count. It stands in for the outcome we want, so we call it a proxy. Each extra closure here costs a reader a book. What happens when we ask a capable system to maximise this score?',
+        'Three books earn three points. Delivering zero books earns six. The closure count is a proxy, an easy measurement standing in for what we want. Can we change the reward so that a planner chasing points serves the readers?',
       explain: 'Count the turns and check the objective',
       deeper: (
         <>
@@ -315,7 +358,7 @@ export default lesson(
       caption:
         'Exact search over the available plans. We show omitted plans for comparison and mark every tie. Nine points is the largest possible reward across all settings.',
       takeaway:
-        'Closing empty requests satisfies the rule while defeating its purpose. That’s specification gaming. Optimising a once useful measure broke its link to service, an example of Goodhart’s law. Even with a delivery check, which book will the desk fetch?',
+        'Two empty closures pay two points. A delivery needs a bonus above one to beat them. Exploiting a scoring rule in a way that defeats its purpose is specification gaming. Even if we pay for the right title, how will the assistant recognise it?',
       explain: 'Why does one extra point leave a tie?',
       deeper: (
         <>
@@ -358,7 +401,7 @@ export default lesson(
       caption:
         'Two hand-written policies on the same shelf. The sticker is a cue, never part of the reward. No network is trained here.',
       takeaway:
-        'A rule can retain the skill to find a target yet pursue the wrong one after a change. This illustrates goal misgeneralisation. Here the correct title gave us a clear check. How do we grade a reply when the evaluator lacks the facts?',
+        'When the reader requests Tides and the star marks Atlas, the sticker rule delivers Atlas. Ask for Atlas and both rules succeed again. This is goal misgeneralisation. The reward was right, but training never separated the two targets. What if the person grading a reply can’t check the facts?',
       explain: 'Does this reveal an internal goal?',
       deeper: (
         <>

@@ -1,8 +1,16 @@
 import { BitBudget } from './floating';
 import { Equation } from '../../../components/equation';
 import { useState } from 'react';
+import type { Question } from '../../../components/prediction';
 import { Lab, Range, Choice, Result, lesson } from '../../modern/ui';
 import { tileWork, dotTrace } from './model';
+
+export const transfer: Question = [
+  'The inputs 2049 and 3 are stored in FP16, then added in FP32. Which sum do you get?',
+  ['2052', '2051', '2048'],
+  1,
+  'The input 2049 is halfway between 2048 and 2050. The even final bit picks 2048. FP32 adds 3 exactly to the value it receives, giving 2051.',
+];
 
 function Tile({ width, height }: { width: number; height: number }) {
   return (
@@ -49,7 +57,10 @@ function Fragments() {
         ))}
       </div>
       <div>
-        <p className="sys-caption">Multiply-adds across 256 outputs</p>
+        <p className="sys-caption">
+          Here we count a multiply and an add together as one multiply-add. The
+          previous lesson counted them as two operations.
+        </p>
         <div aria-hidden="true" className="precision-band">
           <i style={{ width: (100 * useful) / total + '%' }} />
         </div>
@@ -60,6 +71,10 @@ function Fragments() {
       <Result>
         {widths.length} warp {widths.length === 1 ? 'operation' : 'operations'}{' '}
         · {((100 * useful) / total).toFixed(1)}% useful work
+        <br />
+        Each answer needs {k} of {16 * widths.length} terms. Across 16 × 16
+        answers, that’s 256 × {k} = {useful} useful multiply-adds out of {total}
+        .
       </Result>
     </Lab>
   );
@@ -72,6 +87,8 @@ function Accumulation() {
   const trace = dotTrace(large, order === 'Large last');
   const current = trace[step - 1];
   const previous = trace[step - 2];
+  const beforeRounding = (previous?.narrow ?? 0) + current.stored;
+  const input = trace[order === 'Large first' ? 0 : 15];
   return (
     <Lab>
       <Choice
@@ -88,7 +105,10 @@ function Accumulation() {
         onChange={set}
       />
       <div>
-        <p className="sys-caption">16 products · select a running sum</p>
+        <p className="sys-caption">
+          Storing {large} in FP16 gives {input.stored}. Both rounded sums use
+          that input. Pick a step below.
+        </p>
         <div className="precision-steps">
           {trace.map(({ term }, i) => (
             <button
@@ -120,7 +140,25 @@ function Accumulation() {
       <Result>
         At step {step}, the FP16 sum is off by{' '}
         {Math.abs(current.exact - current.narrow)} and the FP32 sum by{' '}
-        {Math.abs(current.exact - current.wide)}.
+        {Math.abs(current.exact - current.wide)}.{' '}
+        {beforeRounding === current.narrow ? (
+          'This addition fits exactly in FP16.'
+        ) : (
+          <>
+            {beforeRounding} is halfway between {beforeRounding - 1} and{' '}
+            {beforeRounding + 1}. The last bit of {current.narrow} is 0, so it
+            wins.
+          </>
+        )}
+        {current.narrow === current.exact && current.wide !== current.exact && (
+          <>
+            {' '}
+            Two errors cancel here. Storing {large} rounded it{' '}
+            {input.stored < large ? 'down' : 'up'} by 1. Rounding the sum moved
+            it {input.stored < large ? 'up' : 'down'} by 1. FP32 kept the first
+            error.
+          </>
+        )}
       </Result>
     </Lab>
   );
@@ -137,12 +175,12 @@ export default lesson(
         </>
       ),
       intro:
-        'Suppose a matrix multiply needs 16 rows and 16 columns of answers. Each answer is a dot product with K terms. On an NVIDIA GPU, 32 threads called a warp can use tensor cores to update all 256 answers together. The operation we’ll use takes exactly 16 terms at a time.',
+        'A dot product adds up K pairs of multiplied numbers. We need 16 × 16 of those sums. On some NVIDIA GPUs, a group of 32 threads called a warp can use special matrix hardware called tensor cores. In this example the warp adds exactly 16 terms to each of the 256 sums per step.',
       tryThis:
-        'Move K from 16 to 17, then to 32. Which change adds another step?',
+        'Set K to 16. Predict how much of a second step you’ll use for K = 17. Move on to 32. How many more useful terms fit without another step?',
       Lab: Fragments,
       caption:
-        'One tile pair per step. Teal marks real inputs. We fill unused positions with zeros and add each product tile into the same output.',
+        'The warp shares each square of inputs across its threads in pieces called fragments. Teal marks real inputs. Pale cells hold zeros. One multiply-add multiplies a pair and adds it to a running sum.',
       takeaway:
         'At K = 17, filling a second tile for one term almost halves the useful fraction of the work. Each output also needs somewhere to keep its running sum. How precise should that sum be?',
       explain: 'What does a warp actually issue?',
@@ -178,12 +216,12 @@ export default lesson(
         </>
       ),
       intro:
-        'Your running sum is 2048. Will it change if you add 1? First try storing a smaller number, 1.5. A floating-point number works like scientific notation in base two. The sign chooses a side of zero. The exponent sets the scale. The fraction fills in the detail between powers of two.',
+        'A bit is a 0 or a 1. With only 16 bits we can’t store every number. A floating-point format uses one bit for the sign. Its exponent sets the scale by doubling or halving. The fraction fills the gaps. For example, 1.5 is halfway from 1 to 2.',
       tryThis:
         'Change 1.5 to −1.5. Which bit moves? Try 257 in both 16-bit formats. Then try 65,536. Does the same format win?',
       Lab: BitBudget,
       caption:
-        'These presets show normal numbers. The leading 1 and the fraction together form the significand. We subtract a fixed bias to read a signed exponent from unsigned bits. The highlighted row drives the diagram.',
+        'FP16 and BF16 (bfloat16) spend 16 bits differently. FP32 has 32 bits. The selected row drives the diagram. A tick is a number the format can store.',
       takeaway:
         'BF16 uses eight exponent bits, like FP32. That buys a similar range. FP16 keeps three more fraction bits than BF16. Try 2049 in FP16, then see what happens when a sum keeps landing in this gap.',
       explain: 'Why does the step above 2048 equal two?',
@@ -218,7 +256,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Take one output at K = 16. Multiply a row containing 2048 and fifteen ones by a column of ones. We’ll store the inputs as 16-bit floats (FP16), then round the running sum after every addition. A wider 32-bit float (FP32) gives the accumulator more room for small changes.',
+        'Take one output with 16 terms. Multiply a row containing 2048 and fifteen ones by a column of ones. The exact sum is 2063. We store the inputs as FP16, then round after every addition. Only the format of the running sum, called the accumulator, differs between the two experiments.',
       tryThis:
         'Inspect step 2. Then compare step 16 with the large number first and last. What changes if you start with 2049?',
       Lab: Accumulation,

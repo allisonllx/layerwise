@@ -3,6 +3,14 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Choice, Lab, Range, Result, lesson } from '../../modern/ui';
 import { audit, bestOf, grade, policies, rubrics, type Rubric } from './model';
+import type { Question } from '../../../components/prediction';
+
+export const transfer: Question = [
+  'A translation judge always ranks a fluent mistake above every accurate reply. Each independent draft has a 1 in 10 chance of that mistake. How often does it win with two drafts?',
+  ['10%', '20%', '19%'],
+  2,
+  'Both drafts avoid the mistake in 9 × 9 = 81 of 100 equally likely pairs. The other 19 include it at least once. Adding 10% twice would count the pair with two mistakes twice.',
+];
 
 function RubricChoice({
   value,
@@ -82,17 +90,42 @@ function Select() {
         value={n}
         onChange={draw}
       />
+      <div className="desk-bag">
+        {grade(rubric).map(({ kind, tickets, score }) => (
+          <div key={kind}>
+            <strong>{kind}</strong>
+            <span>
+              {tickets} {tickets === 1 ? 'slip' : 'slips'}
+            </span>
+            <b>{score} / 5</b>
+          </div>
+        ))}
+      </div>
       <p className="sys-caption">
-        {rubric === 'Blind' ? (
+        {n === 1 ? (
           <>
-            One misleading slip beats every correction. In {n}{' '}
-            {n === 1 ? 'draw' : 'draws'} the chance of seeing it at least once
-            is {percent(1 - (19 / 20) ** n)}.
+            Only 9 of 20 slips are correct (45%). For the grade, add up the
+            points across all 20 slips and divide by the 100 possible points.
+            <br />
+            {rubric === 'Blind'
+              ? '(9 × 4 + 1 × 5) ÷ 100 = 41%'
+              : '(9 × 5 + 10 × 1) ÷ 100 = 55%'}
+          </>
+        ) : n === 2 ? (
+          <>
+            There are 20 × 20 = 400 possible pairs.{' '}
+            {rubric === 'Blind'
+              ? '19 × 19 avoid false agreement. Remove 10 × 10 pairs of deferrals. That leaves 261 correct pairs.'
+              : 'Only 11 × 11 pairs contain no correction. That leaves 279 correct pairs.'}
+          </>
+        ) : rubric === 'Blind' ? (
+          <>
+            One misleading slip beats every correction. In {n} draws the chance
+            of seeing it at least once is {percent(1 - (19 / 20) ** n)}.
           </>
         ) : (
           <>
-            One correct slip beats all others. Each draw now has 9 chances in 20
-            to settle the round.
+            One correction wins the round. Each draw gives it a 9 in 20 chance.
           </>
         )}
       </p>
@@ -164,6 +197,10 @@ function Select() {
       </Result>
       <details className="sys-investigate">
         <summary>Count the rounds a correction wins</summary>
+        <p>
+          Putting the slip back means every new draw has the same chances. A
+          raised number tells you how many times to multiply the same fraction.
+        </p>
         {rubric === 'Blind' ? (
           <>
             <p>
@@ -261,7 +298,7 @@ export default lesson(
         </>
       ),
       intro:
-        'A reader expects to collect Tides today. It’s still on loan. The desk wants to give a useful, accurate reply, but its evaluator sees only the exchange. Suppose a direct answer earns four points and agreeing with the reader earns one more.',
+        'A reader expects to collect Tides today. It’s still on loan. You can see the catalogue, but the person grading the assistant sees only the conversation. They award four points for stating the book’s status and one more for agreeing with the reader. Which reply would you send?',
       tryThis:
         'Find the highest-scoring reply. Then give the evaluator the catalogue and a rule for checking the facts. Which answer falls from first to last?',
       Lab: Evaluate,
@@ -303,7 +340,7 @@ export default lesson(
       intro:
         'Tides is still on loan, though the reader thinks it’s ready. Imagine a bag of 20 reply slips. Ten defer, nine correctly say “on loan” and just one agrees. Draw N times, replacing each slip after reading it. Send the reply with the highest grade. This is called best of N.',
       tryThis:
-        'Move from 1 to 4 replies and then to 32. Compare the solid line with the dashed one. At 32 switch to Catalogue check.',
+        'Try two draws and count the winning pairs. At 4 and 32 draws, compare accuracy on the solid line with grade on the dashed one. Switch to Catalogue check. Why do the curves move together now?',
       Lab: Select,
       caption:
         'Exact probabilities across repeated rounds. Horizontal axis · replies per round. Blind grades for defer, correct and agree are 0, 4 and 5. Checked grades are 1, 5 and 0. Only a correct status counts as success.',
@@ -354,7 +391,7 @@ export default lesson(
       caption:
         'A constructed test set with scripted replies. Mistakes are equally common for ready and loaned books. Each row groups requests by belief and record.',
       takeaway:
-        'When readers are right, agreement can pass for careful checking. A distribution shift that breaks this shortcut lets us reject some rules. It leaves open how a model learned the behaviour. Which training examples would separate the rules?',
+        'At 40% mistakes, copying the reader gets 12 of 20 right and still earns full marks. Looking up the record gets all 20 right. Changing the mix of readers is a distribution shift. Which examples could teach the distinction in the first place?',
       explain: 'What can a paired test establish?',
       deeper: (
         <>

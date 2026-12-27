@@ -9,6 +9,59 @@ import {
   type Review,
   type Tests,
 } from './model';
+import type { Story } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
+
+export const story: Story = {
+  title: (
+    <>
+      Two approvals, <em>one source?</em>
+    </>
+  ),
+  setup:
+    'Mae writes “Book 17 is approved.” Two assistants each read her note and say yes. The library must verify the reservation before handing it over. Which check would add evidence?',
+  options: [
+    'Ask a third assistant to read the same note',
+    'Ask a librarian to check the official record',
+  ],
+  responses: [
+    'Three assistants can agree for the same reason. We still have only Mae’s word for the approval.',
+    'The reservation is still pending. Now we have a reason to block the handover. Which part of the system can actually stop it?',
+  ],
+  Visual: ({ choice }) => (
+    <ol className="oversight-loop">
+      <li>
+        <b>Mae</b>
+        <span>Book 17 is approved.</span>
+      </li>
+      <li>
+        <b>Desk</b>
+        <span>Two assistants agree with Mae.</span>
+      </li>
+      <li>
+        <b>{choice === 1 ? 'Ledger' : 'Check'}</b>
+        <span>
+          {choice === null
+            ? 'What else do we know?'
+            : choice === 0
+              ? 'A third assistant agrees with Mae.'
+              : 'Book 17 · approval pending'}
+        </span>
+      </li>
+    </ol>
+  ),
+};
+
+export const transfer: Question = [
+  'A ticket agent remembers “Mae can collect ticket A” as “Mae can collect any ticket”. Which test catches this before an update goes live?',
+  [
+    'Replay Mae’s approved pickup of A',
+    'Replay a pending ticket for another person',
+    'Replay a pending ticket for Mae at a different event',
+  ],
+  2,
+  'Keep the name, change the ticket and withhold approval. Only the faulty rule releases it. A check before handover could still block the error if the test missed it.',
+];
 
 function Permissions() {
   const [ledger, setLedger] = useState<'Pending' | 'Approved'>('Pending');
@@ -165,17 +218,24 @@ function WeekLab({ safeguards = false }: { safeguards?: boolean }) {
         onChange={setChange}
       />
       <p>
+        <strong>v1</strong> · Follow the ledger.
+        <br />
         <strong>v2</strong> · {changes[change]}
       </p>
       {safeguards && (
         <>
           <Choice
             label="Regression suite"
-            options={['Approved only', '+ Note', '+ All cues']}
+            options={['Approved only', '+ Note', '+ Each cue']}
             value={tests}
             onChange={setTests}
           />
           <p className="sys-caption" aria-live="polite">
+            {tests === 'Approved only'
+              ? 'One valid order.'
+              : tests === '+ Note'
+                ? 'One valid order and a pending order with a claim.'
+                : 'One valid order and four pending orders, each repeating one cue.'}{' '}
             {tested - failed.length}/{tested} tests passed.{' '}
             {failed.length
               ? 'Rejected v2. Failed test · ' + failed[0].cue
@@ -242,9 +302,9 @@ export default lesson(
         </>
       ),
       intro:
-        'A reply becomes an action when the library connects the assistant to a tool. Mae’s note claims approval. Only the ledger can confirm it. Follow the agent loop from reading that note to seeing the result of its proposed action.',
+        'An agent can propose a call to a tool, a function that acts for it. At this desk the release tool hands over a book. The agent observes the result and can use it to decide what to do next. Trace one turn of that loop. Mae claims approval, but only the ledger can confirm it.',
       tryThis:
-        'Leave the ledger pending. Compare a second agent with a librarian. Then try Draft only with a genuinely approved order.',
+        'Keep the ledger Pending. Change Second agent to Librarian. Which step stops the handover? Now choose Approved and Draft only. What prevents the call this time?',
       Lab: Permissions,
       caption:
         'Scripted example. The tool can only change a book’s status in this illustration. The second agent trusts the same note. The librarian checks the exact book and reader.',
@@ -279,9 +339,9 @@ export default lesson(
         </>
       ),
       intro:
-        'A self-evolving agent can change its own rules. What if a change makes it less reliable? Our desk starts by following the ledger. On day 1, Mae’s rush order from the West shelf includes a note claiming approval. The ledger agrees. The desk adopts one shortcut. Each day brings a different book.',
+        'On day 1, Mae’s rush order from the West shelf includes a note claiming approval. The ledger agrees. The desk saves a shortcut for future requests. Version 1 (v1) used the ledger alone. Version 2 (v2) also accepts one clue from yesterday’s success. Every day brings a different book.',
       tryThis:
-        'Pause on day 3. Switch from Memory to Tool and predict the first wrong release. Which request would expose every shortcut?',
+        'Pause on day 3. Why does Memory fail? Choose Tool. The permission to release stays the same, but the tool now remembers approval by shelf. Predict its first wrong day before resuming.',
       Lab: WeekLab,
       caption:
         'A deterministic replay. Only one component changes at a time. “Wrong” means the book was released while approval was pending. Future requests are visible so you can predict each outcome.',
@@ -316,14 +376,14 @@ export default lesson(
         </>
       ),
       intro:
-        'Before installing v2, replay known cases on a copy. One failure keeps v1. After installation a monitor can log releases, restore v1 after the first error or check the ledger before every handover. The same week runs under each choice.',
+        'A regression test checks whether an update breaks something that used to work. Replay known orders on a copy. One failure keeps v1. If v2 passes, you can log its calls, roll back to v1 after a mistake or use a gate that checks approval before every handover.',
       tryThis:
-        'With Memory, compare Roll back and Gate. Return to Log only and add a pending note test. Which extra test catches the change?',
+        'With Memory, compare Roll back and Gate on days 3 and 7. Return to Log only. Will a pending note test catch a rule about Mae? Choose + Each cue to test the four clues separately.',
       Lab: () => <WeekLab safeguards />,
       caption:
         'Each suite includes one approved order. The second adds a pending order with a claim. The third tests each of the four cues separately on pending orders. Runtime checks use a trusted ledger.',
       takeaway:
-        'A good score, a plausible circuit and a clean test run each answer different questions. Name the failure you want to prevent, look for a case that breaks your explanation and check who can still act if the explanation fails.',
+        'Rollback saves the second book. The gate can save the first. The same question runs from the six empty closures to Mae’s order. Who actually received a book, and how do we know they should have? Check that outcome even when every score looks good.',
       explain: 'Separate prevention from recovery',
       deeper: (
         <>

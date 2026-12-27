@@ -1,5 +1,6 @@
 import { Equation } from '../../../components/equation';
 /* eslint-disable nextjs/no-html-link-for-pages */
+import type { Story } from '../../systems/types';
 import { useState } from 'react';
 import {
   Lab,
@@ -89,20 +90,26 @@ function Rollout() {
       <Playback frame={step} max={5} onChange={seek} delay={1800} />
       <Result>
         {[
-          'The line is a draw between 0 and 1. A draw in the green share picks 4. This is generation.',
+          'Imagine drawing a point uniformly along this strip. The marker shows your draw. Left of the boundary picks 4, otherwise 5.',
           'A checker scores this answer. No weights have changed.',
           s.advantage === 0
             ? 'The checker gave exactly the expected reward. This sample has no push.'
             : s.advantage > 0
               ? 'Better than predicted. Positive advantage A favours the sampled token.'
               : 'Worse than predicted. Negative advantage A discourages the sampled token.',
-          'Recompute the sampled token’s probability to build the loss.',
-          'Hold the sampled token and A fixed. The final number in parentheses is 1 if we sampled 4, otherwise 0. A negative loss slope raises z.',
+          s.advantage < 0
+            ? 'A negative advantage turns the usual positive penalty into a negative loss. Lowering that loss now discourages repeating this reply.'
+            : 'Recompute the sampled token’s probability. Multiply its negative log loss by A.',
+          'Hold the sampled token and A fixed. Subtract 1 from P(4) for a sampled 4, or 0 for a sampled 5. Multiply that slope by A.',
         ][step] ?? (
           <>
-            Subtract the loss slope from z. Read the resulting probability with
-            the same sigmoid. P(4) moves from {fmt(s.p)} to{' '}
-            <strong>{fmt(s.after)}</strong>.
+            Subtract the slope from z. Using the new score, P(4) moves from{' '}
+            {fmt(s.p)} to <strong>{fmt(s.after)}</strong>.{' '}
+            {s.advantage === 0
+              ? 'The reply exactly met expectations.'
+              : four
+                ? 'A better-than-expected 4 gets reinforced.'
+                : 'A disappointing 5 becomes less likely.'}
           </>
         )}
       </Result>
@@ -132,7 +139,7 @@ function Baseline() {
         value={b}
         onChange={set}
       />
-      <p>Loss gradient if the model samples each answer</p>
+      <p>Loss slopes on z · each reply and its chance</p>
       <Bars
         names={['4 · ' + fmt(p), '5 · ' + fmt(1 - p), 'Mean']}
         values={[r.a, r.c, r.grad]}
@@ -141,9 +148,15 @@ function Baseline() {
       />
       <Result>
         Weighted mean <strong>{fmt(r.grad)}</strong> · variance{' '}
-        {fmt(r.variance)}
+        {r.variance > 1e-12 && r.variance < 0.001
+          ? r.variance.toExponential(2)
+          : fmt(r.variance)}
         <br />
         {fmt(p)} × ({fmt(r.a)}) + {fmt(1 - p)} × ({fmt(r.c)})
+        <br />
+        {r.variance < 1e-12
+          ? 'Both draws produce the same update. There’s no sampling noise at this setting.'
+          : 'Different draws produce different steps. The mean weights each by how often it happens.'}
       </Result>
     </Lab>
   );
@@ -203,8 +216,9 @@ function Direction() {
       </div>
       <div>
         <p className="sys-caption">
-          For each reply, multiply its share in the selected row by the log of
-          its probability ratio.
+          Divide each selected probability by the other model’s for the same
+          reply. A ratio above 1 has a positive log. Weight each log by how
+          often that reply occurs in the selected row and add.
         </p>
         {rows.map((r, i) => (
           <div key={i} className="rl-term">
@@ -272,11 +286,57 @@ function Anchor() {
       />
       <Result>
         After one step, P(4) goes from {fmt(r.p)} to{' '}
-        <strong>{fmt(sigmoid(z - r.grad))}</strong>.
+        <strong>{fmt(sigmoid(z - r.grad))}</strong>.{' '}
+        {Math.abs(r.grad) < 1e-12
+          ? 'The two effects cancel.'
+          : r.grad > 0
+            ? 'The penalty outweighs the reward signal.'
+            : r.penaltyGrad < 0
+              ? 'Both terms favour 4.'
+              : 'Reward still favours a rise.'}
       </Result>
     </Lab>
   );
 }
+export const story: Story = {
+  title: (
+    <>
+      A wrong answer earns <em>zero.</em>
+    </>
+  ),
+  setup:
+    'The tutor tries “2 + 2” and writes 5. The checker gives zero points. Should the tutor treat that as no feedback? Run the same mistake through two grading rules and watch the chance of repeating it.',
+  options: ['Use the points alone', 'Compare with ½ point expected'],
+  responses: [
+    'Zero points give zero push if we multiply the learning signal by the points alone. The tutor is just as likely to repeat its mistake.',
+    'Half a point below expectation is a negative signal. Make the sampled 5 less likely, and the only other answer gains that probability.',
+  ],
+  Visual: ({ choice }) => {
+    const r = sample(0, false, choice === 1 ? 0.5 : 0);
+    return (
+      <div className="rl-mistake">
+        <div className="tg-record">
+          2 + 2 = <strong>5</strong> <small>Checker · 0 points</small>
+        </div>
+        <b>Chance of writing 5</b>
+        <Bars
+          names={choice === null ? ['Before'] : ['Before', 'One update']}
+          values={
+            choice === null ? [r.likelihood] : [r.likelihood, 1 - r.after]
+          }
+          limit={1}
+          percent
+        />
+        {choice !== null && (
+          <p>
+            Signal = 0 − {choice ? '0.5' : '0'} = {r.advantage}
+          </p>
+        )}
+      </div>
+    );
+  },
+};
+
 export default lesson(
   [
     {
@@ -288,14 +348,14 @@ export default lesson(
         </>
       ),
       intro:
-        'A fixed preference pair tells us which reply someone liked. Now let the model try its own answer. Its policy is the distribution it samples from. For “2 + 2 =”, a single score z sets the odds. At zero, 4 and 5 are equally likely. A higher score favours 4. A checker gives 1 for a correct answer and 0 otherwise.',
+        'Let the model try “2 + 2” itself. Its policy gives the chances of drawing a 4 or 5. A score z of zero gives equal odds. Higher favours 4. The checker gives 1 for 4 and 0 for 5. Subtract the reward we predicted beforehand, called a baseline. The difference is the advantage A.',
       tryThis:
         'Step through the six stages. Then move the draw to 0.8 and replay. Can the probability of 4 rise even when the model sampled 5?',
       Lab: Rollout,
       caption:
-        'One terminal action. The slider fixes a draw from [0, 1) for replay. Each run starts from the chosen z. Step size is 1.',
+        'Each reply is one token. The logit z gives P(4) through the sigmoid 1 / (1 + e⁻ᶻ). The draw slider lets us replay one possible sample. The step size is 1.',
       takeaway:
-        'An answer below the baseline gets a negative advantage. The update makes that answer less likely. Here that leaves more probability for 4.',
+        'At even odds and a baseline of 0.5, either reply moves P(4) up to 56.2%. One update encourages a success and the other discourages a mistake. Would changing the baseline bias the average?',
       explain: 'Where does the backward formula come from?',
       deeper: (
         <p>
@@ -329,7 +389,7 @@ export default lesson(
       caption:
         'The first two labels give sampling probabilities. Variance measures how far individual gradients spread around their weighted mean.',
       takeaway:
-        'The right baseline can reduce noise. A poor one can increase it. For a fixed prompt, subtracting the same number from both rewards leaves the expected gradient alone.',
+        'The right baseline can reduce noise. A poor one can increase it. Subtracting the same number from both rewards leaves the expected gradient alone. So this trick can’t stop a policy from drifting far from where it began. How would we even measure that drift?',
       explain: 'Why does the baseline cancel?',
       deeper: (
         <p>
@@ -392,14 +452,14 @@ export default lesson(
         </>
       ),
       intro:
-        'Only 4 earns a point. Maximising reward alone would push its probability toward one. On a whole language model we might lose useful behaviour along the way. Add a cost for drifting from the frozen reference. The knob β sets how much that cost matters.',
+        'Only 4 earns a point. Maximising reward alone would push its probability toward one. On a whole language model we might lose useful behaviour along the way. Add a cost for drifting from the frozen reference. Our expected reward equals P(4). To minimise a loss, take the negative of that reward and add the policy-first KL cost multiplied by β.',
       tryThis:
         'Start at z = 1 with the reference at 0.5. Raise β past 1. Watch the total loss gradient change sign.',
       Lab: Anchor,
       caption:
         'Exact expected loss over both answers, natural logs and unit step size. ∇ marks a derivative with respect to z.',
       takeaway:
-        'A positive total gradient decreases z even though 4 is correct. A reference controls drift, but it cannot tell whether an answer is true.',
+        'A disappointing 5 can still teach the model to favour 4, but a strong penalty can pull it back towards equal odds. The reference tells us how far we moved. Where can we get the baseline that tells us how disappointing a reply was?',
       explain: 'Compute the two terms',
       deeper: (
         <p>

@@ -18,6 +18,25 @@ import {
 const close = (actual, expected) =>
   assert.ok(Math.abs(actual - expected) < 1e-10, actual + ' ≠ ' + expected);
 
+test('one more graph candidate recovers the bus pages and changes the three-query mean', () => {
+  const narrow = compare({ ...defaults, engine: 'HNSW', breadth: 3 });
+  const wider = compare({ ...defaults, engine: 'HNSW', breadth: 4 });
+  // Only two places count, even when a third relevant page is in the shortlist.
+  assert.deepEqual(
+    narrow.rows.map((r) => r.results.slice(0, 2)),
+    [
+      ['B', 'A'],
+      ['D', 'E'],
+      ['C', 'A'],
+    ],
+  );
+  assert.deepEqual(wider.rows[2].results, ['K', 'G', 'F']);
+  close(narrow.recall, (1 + 2 / 3 + 0) / 3);
+  close(wider.recall, (1 + 2 / 3 + 2 / 3) / 3);
+  close(narrow.checked, 22 / 3);
+  close(wider.checked, 25 / 3);
+});
+
 test('postfilter can lose an eligible document, even with exact search', () => {
   const { before, after, missed } = filtered(queries[0], 'North', 2, 2);
   assert.deepEqual(before, ['C', 'A']);

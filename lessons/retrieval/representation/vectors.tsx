@@ -1,3 +1,5 @@
+import type { Question } from '../../../components/prediction';
+import type { Story } from '../../systems/types';
 import { useState } from 'react';
 import {
   Lab,
@@ -216,6 +218,12 @@ function Geometry() {
             </div>
           ))}
         </div>
+        <p>
+          The query gives ⅓ each to boat, bike and night, and zero to price. Its
+          dot product with {id} is ({g.vector.slice(0, 3).map(fmt).join(' + ')})
+          ÷ 3 ≈ {fmt(g.inner)}. Doubling the passage doubles this sum and the
+          length we divide by for cosine. The direction stays the same.
+        </p>
         {g.gap === 0 && <>The two tips coincide. The lookup ignores “no”.</>}
       </Result>
       <details className="sys-investigate">
@@ -360,6 +368,47 @@ function Exact() {
   );
 }
 
+export const story: Story = {
+  title: (
+    <>
+      Can my bike <em>come aboard?</em>
+    </>
+  ),
+  setup:
+    'You can leave from either terminal. You type “night ferry bike”. Which passage would you send to a friend who wants to take their bike across?',
+  options: ['A · Taking bicycles', 'C · At the terminal'],
+  responses: [
+    'Yes. A even tells you to reserve a rack. Yet none of your three search words appears in it. How could a computer find A?',
+    'C repeats all three words. But it tells you where to leave your bike. The boarding rule is in A, which uses entirely different words.',
+  ],
+  Visual: ({ choice }) => (
+    <div className="guide-choice">
+      {[docs[0], docs[2]].map((d, i) => (
+        <div key={d.id} data-selected={choice === i}>
+          <b>
+            {d.id} · {d.zone}
+          </b>
+          <p>{d.text}</p>
+          {choice !== null && (
+            <small>
+              {
+                words(queries[0].text).filter((w) => words(d.text).includes(w))
+                  .length
+              }{' '}
+              of 3 search words
+            </small>
+          )}
+        </div>
+      ))}
+    </div>
+  ),
+};
+export const transfer: Question = [
+  'Two identical copies of “ferry” replace one “ferry” in a one-word query. Which pooled vector changes?',
+  ['Mean only', 'Both', 'Neither'],
+  2,
+  'Both readings have the same value. Their mean and their maximum stay there. Repetition mattered earlier because “bike” took a bigger share away from other words.',
+];
 export default lesson(
   [
     {

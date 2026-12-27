@@ -1,5 +1,6 @@
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { Equation } from '../../../components/equation';
+import type { Question } from '../../../components/prediction';
 import { useState } from 'react';
 import { Lab, Range, Choice, Result, lesson, fmt } from '../../modern/ui';
 import { replicas, shards, stages } from './model';
@@ -28,6 +29,16 @@ function Replicas() {
         Both models start at P(4) = 0.5. Subtract 1 for a target of 4 and 0 for
         a target of 5. Each copy on GPU A contributes −0.5. On B it contributes
         +0.5.
+      </p>
+      <p className="sys-caption">
+        {mode === 'Local means' ? (
+          'Both GPUs send their means. Each gets half the vote.'
+        ) : (
+          <>
+            Each GPU sends twice its share of the examples times its mean. The 2
+            cancels the division by 2 in the average.
+          </>
+        )}
       </p>
       <div className="tm-replicas">
         {data.means.map((mean, i) => (
@@ -60,6 +71,9 @@ function Replicas() {
         {Math.abs(data.gradient - target.gradient) < 1e-10
           ? 'The replicas recover that gradient.'
           : 'The replicas agree with each other but miss the batch mean.'}
+        <br />
+        Both now give 4 a {(100 / (1 + Math.exp(-data.updated))).toFixed(1)}%
+        chance on either prompt.
       </Result>
     </Lab>
   );
@@ -111,6 +125,13 @@ function Partition() {
         <br />
         Sent per GPU per step · <strong>{data.traffic} GB</strong>
       </Result>
+      <p className="sys-caption">
+        Each transfer below splits a 2 GB array into {size} pieces. Each GPU
+        sends {+size - 1} {size === '2' ? 'piece' : 'pieces'} of {2 / +size} GB.{' '}
+        {stage === 'ZeRO 3'
+          ? 'We release weights after the forward pass, so we have to collect them again for the backward pass.'
+          : 'Each GPU already holds the weights when a layer runs.'}
+      </p>
       <div>
         {data.sends.map((label, i) => (
           <p className="tm-send" key={label}>
@@ -125,6 +146,13 @@ function Partition() {
   );
 }
 
+export const transfer: Question = [
+  'With four GPUs and a 6 GB budget per GPU for persistent state alone, which is the first stage that fits our billion weights?',
+  ['ZeRO 1', 'ZeRO 2', 'ZeRO 3'],
+  1,
+  'Stage 1 still needs 2 + 2 + 12/4 = 7 GB. Splitting the gradients too gives 2 + 2/4 + 12/4 = 5.5 GB. A real run would also need room for temporary data.',
+];
+
 export default lesson(
   [
     {
@@ -136,12 +164,12 @@ export default lesson(
         </>
       ),
       intro:
-        'Return to the two sums. Set w = 0 and b = 0 so 4 and 5 are equally likely. Give two GPUs identical models but different examples. Train only the bias b. Distributed Data Parallel (DDP) averages the gradients so both copies can take the same step.',
+        'Two GPUs, each a processor with its own memory, share a pile of sums. A gets all the “2 + 2” questions and B gets all the “2 + 3” questions. Set both the question weight and bias b to zero, so every sum starts at even odds. Only b can learn. Distributed Data Parallel (DDP) averages their gradients. Does every question get an equal vote?',
       tryThis:
         'Give GPU B six examples. Why is the bias still zero? Weight the gradients by count. Which answer becomes more likely?',
       Lab: Replicas,
       caption:
-        'Each example has one target token. All-reduce averages the two sent gradients and gives both GPUs the result. Each subtracts 0.5 times that result from the bias.',
+        'A higher bias favours 4 on both questions. All-reduce averages the two sent gradients and gives both GPUs the result. Each subtracts 0.5 times that result from the bias.',
       takeaway:
         'Averaging local means works when each GPU has the same number of examples. Even with the right weighting, each replica stores a full set of parameters. Can we split those too?',
       explain: 'Derive the gradient for the whole batch',
@@ -171,7 +199,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Imagine a billion trainable parameters. Each DDP copy also needs gradients and Adam’s running statistics. ZeRO splits that state into pieces called shards. First divide the optimizer state, then the gradients, then the weights themselves.',
+        'Replace our one bias with a billion weights. Each needs 2 bytes, another 2 for its gradient, and 12 for a precise copy and two Adam averages. That’s 16 GB per GPU even if each sees only one question. ZeRO divides these arrays into pieces called shards. Gathering means collecting the pieces needed to run a layer.',
       tryThis:
         'Choose four GPUs. Step through ZeRO 1, 2 and 3. Which transition adds a transfer? Look for the same weights crossing the network twice.',
       Lab: Partition,

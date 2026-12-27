@@ -114,3 +114,41 @@
     font-size: 15px;
   }
 }
+.tg-tutors {
+  display: grid;
+  gap: 12px;
+}
+.tg-tutors > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.tg-tutors [data-picked='true'] {
+  border-color: var(--teal);
+  background: var(--mint);
+}
+.tg-tutors b,
+.tg-confidence,
+.tg-tutors small {
+  grid-column: 1/-1;
+}
+.tg-tutors small {
+  font-size: 14px;
+  color: var(--muted);
+}
+.tg-tutors span + span {
+  text-align: right;
+}
+.tg-confidence {
+  background: var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.tg-confidence i {
+  display: block;
+  background: var(--teal);
+  height: 16px;
+}

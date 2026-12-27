@@ -1,3 +1,5 @@
+import type { Question } from '../../../components/prediction';
+import type { Story } from '../../systems/types';
 import { useState } from 'react';
 import { Choice, Lab, Range, Result, lesson, fmt } from '../../modern/ui';
 import { Equation } from '../../../components/equation';
@@ -84,7 +86,7 @@ function Recall() {
 }
 function Gain() {
   const orders = ['B C A', 'C A B', 'B A C', 'A B C'] as const;
-  const [order, choose] = useState<(typeof orders)[number]>(orders[0]),
+  const [order, choose] = useState<(typeof orders)[number]>(orders[2]),
     [k, set] = useState(3);
   const ids = order.split(' '),
     m = measure(ids, queries[0].grades, k);
@@ -98,6 +100,11 @@ function Gain() {
       />
       <Range label="Cutoff K" min={1} max={3} value={k} onChange={set} />
       <div>
+        <p className="sys-caption">
+          Ranks one to three keep 100%, about 63% and 50% of the points. At rank
+          two we divide by log₂(3), the power you raise 2 to get 3. That’s about
+          1.585, so each point keeps 1 ÷ 1.585 ≈ 0.631.
+        </p>
         {ids.map((id, i) => (
           <div key={id} className="sr-passage" data-muted={i >= k}>
             <b>
@@ -107,7 +114,7 @@ function Gain() {
             {i < k ? (
               <div className="sr-gain">
                 <span style={{ width: (100 * m.gains[i]) / 7 + '%' }} />
-                {2 ** m.labels[i] - 1} ÷ log₂({i + 2}) = {fmt(m.gains[i])}
+                {2 ** m.labels[i] - 1} ÷ log₂({i + 2}) ≈ {fmt(m.gains[i])}
               </div>
             ) : (
               <small>Beyond cutoff</small>
@@ -193,6 +200,39 @@ function Support() {
     </Lab>
   );
 }
+export const story: Story = {
+  title: (
+    <>
+      What counts as <em>a good result?</em>
+    </>
+  ),
+  setup:
+    'Your friend wants a crossing that takes bikes. The search engine can show only two results. Would you lead with a crossing they can use or with a restriction?',
+  options: ['A first, then B', 'B first, then A'],
+  responses: [
+    'The useful rule comes first. Both lists contain the same two facts, though. A simple count of useful passages gives them equal credit.',
+    'You warn your friend about South first. If their priority is finding a way across, the more useful rule comes second. How could we put a number on that cost?',
+  ],
+  Visual: ({ choice }) => (
+    <div className="guide-choice">
+      {(choice === 1 ? ['B', 'A'] : ['A', 'B']).map((id, i) => (
+        <div key={id} data-selected={choice !== null && i === 0}>
+          <b>
+            {choice !== null ? i + 1 + ' · ' : ''}
+            {id} · {doc(id).zone}
+          </b>
+          <p>{doc(id).text}</p>
+        </div>
+      ))}
+    </div>
+  ),
+};
+export const transfer: Question = [
+  'Three passages are relevant. The first two results are a miss and then a hit. What are Recall@2 and reciprocal rank at 2?',
+  ['½ and ⅓', '⅓ and ½'],
+  1,
+  'We recovered one of three relevant passages. The first one arrived in position two, so its reciprocal rank is one half.',
+];
 export default lesson(
   [
     {
@@ -204,7 +244,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Return to the twelve original entries and both terminals. Suppose an editor marked the useful passages for each query. Recall@K asks what fraction we found in the first K. Reciprocal rank asks how soon the first useful passage appeared. Average that second number across queries for mean reciprocal rank (MRR).',
+        'Return to the twelve original entries and both terminals. Suppose an editor marked the useful passages for each query. K is the number of results the reader sees. If two passages matter and just one makes the cut, Recall@K is 1/2. For reciprocal rank divide one by the position of the first hit. Score zero if all K miss. Average that second number across queries for mean reciprocal rank (MRR).',
       tryThis:
         'Raise K to three. Compare Vectors with Graph. Why can the bus query earn zero? Then try Words. Can MRR be perfect while recall falls short?',
       Lab: Recall,
@@ -233,7 +273,7 @@ export default lesson(
         </>
       ),
       intro:
-        'A explains how to board at North. B rules out South. C only mentions parking. Give them grades 3, 2 and 0. Discounted cumulative gain (DCG) turns each grade into points (3 earns 7 and 2 earns 3), then discounts those points at lower ranks. Divide by the best possible DCG to normalise it.',
+        'A explains how to board at North. B rules out South. C only mentions parking. Give them grades 3, 2 and 0. For each grade, raise 2 to that power and subtract one. A earns 7 points, B earns 3 and C earns 0. Discounted cumulative gain (DCG) gives those points less weight at lower ranks. Divide by the best possible DCG to normalise it.',
       tryThis:
         'At K = 3, swap B A C for A B C. Which metric changes? Reduce K to one and try C first.',
       Lab: Gain,

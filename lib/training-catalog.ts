@@ -63,6 +63,7 @@ export const training = [
       'SFT instruction masking supervised finetuning PEFT low rank adapters rank dropout alpha retriever InfoNCE QLoRA',
     concepts: [
       ['Response masking', 'masking'],
+      ['A frozen model', 'correction'],
       ['LoRA', 'lora'],
       ['Adapter size', 'budget'],
       ['Training a retriever', 'retriever'],

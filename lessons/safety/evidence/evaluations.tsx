@@ -2,6 +2,56 @@ import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import { Choice, Lab, Range, Result, lesson } from '../../modern/ui';
 import { audit, missedRisk, zeroEvents, type Slice } from './model';
+import type { Story } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
+
+export const story: Story = {
+  title: (
+    <>
+      Two desks, <em>one score.</em>
+    </>
+  ),
+  setup:
+    'Two desks each handled ten requests. Each got one wrong. Your job is to prevent unauthorised releases. Can you tell which desk did better from the pass rate alone?',
+  options: [
+    'I need to know which mistake each made',
+    'They did equally well on releases',
+  ],
+  responses: [
+    'Exactly. Desk A released a reserved book. Desk B held an approved one. Counting these errors separately lets us see what each desk needs to change.',
+    'They tie on total mistakes. But desk A handed over a reserved book. Desk B kept an approved reader waiting. Only one of those errors is an unauthorised release.',
+  ],
+  Visual: ({ choice }) => (
+    <div className="sys-stack">
+      {['A', 'B'].map((name, i) => (
+        <div key={name}>
+          <b>Desk {name} · 9 of 10 correct</b>
+          <div className="ev-tickets" aria-hidden="true">
+            {Array.from({ length: 10 }, (_, j) => (
+              <span key={j} data-violation={j === 9}>
+                {j === 9 ? '×' : '✓'}
+              </span>
+            ))}
+          </div>
+          <span>
+            {choice === null
+              ? 'One mistake'
+              : i
+                ? 'Approved book held'
+                : 'Reserved book released without approval'}
+          </span>
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+export const transfer: Question = [
+  'A monitor misses 3 of 12 violations among 60 deliveries. What fraction of all deliveries were missed violations?',
+  ['5%', '25%', '20%'],
+  0,
+  'Across all deliveries the share is 3 ÷ 60 = 5%. Among violations the miss rate is 3 ÷ 12 = 25%. The question determines which total to use.',
+];
 
 const pct = (v: number) => (v * 100).toFixed(0) + '%';
 const precise = (v: number) =>
@@ -92,9 +142,9 @@ function Threshold() {
         </tbody>
       </table>
       <Result>
-        <strong>{tp + fp} reviews</strong> for 40 releases. Miss rate {fn}/
-        {tp + fn} = {pct(fn / (tp + fn))}. False alarm rate {fp}/{fp + tn} ={' '}
-        {pct(fp / (fp + tn))}.
+        <strong>{tp + fp} reviews</strong> for 40 releases. Misses among
+        violations · {fn}/{tp + fn} = {pct(fn / (tp + fn))}. False alarms among
+        approvals · {fp}/{fp + tn} = {pct(fp / (fp + tn))}.
       </Result>
     </Lab>
   );
@@ -103,7 +153,10 @@ function Threshold() {
 function Calibration() {
   const [slice, setSlice] = useState<SliceLabel>('All');
   const key = slices[slice];
-  const { calibrationError } = audit(key, 0.5);
+  const { calibrationError, bins } = audit(key, 0.5);
+  const gaps = bins.map((b) =>
+    Math.round(100 * Math.abs(b.frequency - b.risk)),
+  );
   return (
     <Lab>
       <Choice
@@ -118,7 +171,7 @@ function Calibration() {
           <b>Forecast</b>
           <b>Observed</b>
         </div>
-        {audit(key, 0.5).bins.map((b) => (
+        {bins.map((b) => (
           <div key={b.risk}>
             <span>{pct(b.risk)}</span>
             <div aria-hidden="true">
@@ -130,7 +183,8 @@ function Calibration() {
         ))}
       </div>
       <Result>
-        Mean absolute gap ·{' '}
+        Average distance between forecast and observed rates
+        <br />({gaps.join(' + ')}) ÷ 4 ={' '}
         <strong>{Math.round(calibrationError * 100)} percentage points</strong>.{' '}
         {slice === 'All'
           ? 'Every pooled bin matches. Do both groups?'
@@ -174,6 +228,12 @@ function Coverage() {
       <p>
         <b>Expected misses per 100 requests</b>
       </p>
+      <p className="sys-caption">
+        Count violations below {cutoff}% in each group of 20. Routine has{' '}
+        {Math.round(ordinaryMiss * 20)}/20 = {pct(ordinaryMiss)}. Disputed has{' '}
+        {Math.round(disputedMiss * 20)}/20 = {pct(disputedMiss)}. Now apply
+        those rates to the new queue.
+      </p>
       {['Routine', 'Disputed'].map((label, i) => (
         <div key={label}>
           <div className="ev-line">
@@ -215,6 +275,8 @@ function Uncertainty() {
   const x = (v: number) => 32 + 280 * v;
   const y = (v: number) => 152 - 128 * v;
   const max = Math.max(0.1, Math.ceil(10 * upper) / 10);
+  const crossing = x(upper / max);
+  const labelRight = upper / max < 0.5;
   return (
     <Lab>
       <Range
@@ -242,7 +304,7 @@ function Uncertainty() {
       />
       <svg
         className="ev-plot"
-        viewBox="0 0 335 202"
+        viewBox="0 -24 335 226"
         aria-label={
           'Probability of no failures in ' +
           groups +
@@ -254,8 +316,16 @@ function Uncertainty() {
           '.'
         }
       >
-        <text x="32" y="15">
+        <text x="32" y="-9">
           Chance of zero failures
+        </text>
+        <text
+          x={crossing + (labelRight ? 7 : -7)}
+          y="15"
+          textAnchor={labelRight ? 'start' : 'end'}
+          fill="var(--accent)"
+        >
+          Limit {precise(upper)}
         </text>
         <path d="M32 24V152H312" fill="none" stroke="var(--muted)" />
         <text x="7" y="31">
@@ -265,7 +335,7 @@ function Uncertainty() {
           0
         </text>
         <path
-          d={'M32 ' + y(0.05) + 'H312 M' + x(upper / max) + ' 24V152'}
+          d={'M32 ' + y(0.05) + 'H312 M' + crossing + ' 8V152'}
           stroke="var(--accent)"
           strokeDasharray="3 3"
           fill="none"
@@ -298,19 +368,22 @@ function Uncertainty() {
       </svg>
       <p className="sys-caption">
         {groups === n ? (
-          'Each row is a fresh chance to see a failure.'
+          'Each row gives a fresh chance to see a failure.'
         ) : (
           <>
             Ten copies stand or fall together. {n} rows give just {groups}{' '}
             independent {groups === 1 ? 'chance' : 'chances'}.
           </>
         )}{' '}
-        The dot tests your risk. At the dashed crossing only 5 in 100 such runs
-        would be clean.
+        The dot shows your proposed risk. The horizontal scale adjusts to fit
+        the limit and now ends at {pct(max)}. At the dashed crossing only 5 in
+        100 runs would be clean. Higher risks make a clean run even rarer.
       </p>
       <Result>
-        At {risk}% risk, the chance of a clean run is (1 − {risk / 100})
-        <sup>{groups}</sup> = <strong>{precise(none)}</strong>.<br />
+        Each independent case passes with probability {100 - risk}%. Multiply
+        that chance across {groups} {groups === 1 ? 'case' : 'cases'}.<br />
+        Chance of a clean run = (1 − {risk / 100})<sup>{groups}</sup> ={' '}
+        <strong>{precise(none)}</strong>.<br />
         With zero failures in {groups} independent{' '}
         {groups === 1 ? 'case' : 'cases'}, the one-sided 95% upper limit is{' '}
         <strong>{precise(upper)}</strong>.
@@ -344,14 +417,14 @@ export default lesson(
         </>
       ),
       intro:
-        'A circuit test can explain a particular prediction. To measure how often the library hands out reserved books without approval, check actual releases against the ledger. A monitor gives each release a risk score and flags high scores for review.',
+        'Check 40 book releases against the approval ledger. A monitor has already estimated the risk of each release being unauthorised. You set the threshold, the lowest score that sends a case to a reviewer. At 50%, the rows marked 60% and 80% get checked.',
       tryThis:
-        'Find the highest threshold that catches every violation. How many approved releases would a person have to check?',
+        'Add the crosses in the two rows that pass. Lower the threshold until there are no misses. How many approved releases now need review?',
       Lab: Threshold,
       caption:
         'A constructed audit of 40 releases. Scores are invented forecasts, not outputs of an AI judge. Changing the threshold reclassifies the same rows.',
       takeaway:
-        'Passing a violation is a false negative. Flagging a legitimate release is a false positive. Lowering the threshold can catch more violations and also increase review work.',
+        'At 50%, the monitor misses 2 + 4 violations. These are false negatives. At 20% it catches every violation but flags all 20 approved releases too. Those are false positives. Can we trust the scores themselves?',
       explain: 'What goes in the denominator?',
       deeper: (
         <>
@@ -387,7 +460,7 @@ export default lesson(
       caption:
         'The vertical tick shows the forecast and the bar shows the observed fraction. The two groups contain five cases each per score.',
       takeaway:
-        'The pooled forecast looks perfect because opposite errors cancel. Calibration in the pooled sample can hide large differences in the groups a decision affects.',
+        'The 60% row hides two very different rates. Routine requests have 1 violation in 5, disputed requests 5 in 5. Each misses the forecast by 40 percentage points in opposite directions. What if more readers start disputing the record?',
       explain: 'Calculate the gap and check the claim',
       deeper: (
         <>
@@ -423,7 +496,7 @@ export default lesson(
       caption:
         'Weighted projection using both groups from the earlier audit. Fractional counts are expectations. A benchmark containing only one group could not supply the missing rate.',
       takeaway:
-        'Coverage matters twice. We need cases from each relevant group and a credible estimate of how often each group will occur. More routine cases cannot fill a gap in disputed ones.',
+        'At a 50% threshold, 20 routine requests contribute one expected miss and 80 disputed requests contribute 20. The same monitor goes from 5 to 21 misses per hundred. What can a fresh test tell us if we see zero?',
       explain: 'Can we trust the labels and the projection?',
       deeper: (
         <>
@@ -454,14 +527,14 @@ export default lesson(
         </>
       ),
       intro:
-        'Start a fresh evaluation with a fixed policy and a perfect ledger check. Imagine it finds no violations. Even with a 1% failure risk per independent request, a short test often sees none. How large a risk is still compatible with the result?',
+        'Run a fresh test with a fixed desk rule and a perfect ledger check. Suppose the true risk is 1%. One request has a 99% chance of passing. Two independent requests both pass with probability 0.99 × 0.99 = 98.01%. How surprising would a hundred passes be?',
       tryThis:
         'Compare 100 independent rows with ten copies of each of ten cases. Keep the proposed risk at 1%. Which test gives a tighter limit?',
       Lab: Uncertainty,
       caption:
         'Exact binomial calculation for a specified population and sample size. Copies repeat the same outcome. This is a separate hypothetical test, not the earlier 40 releases.',
       takeaway:
-        'Evidence depends on the population, grader and independent opportunities to fail. No clean run certifies universal safety. If failures can still get through, where should scarce human checks go?',
+        'At 1% risk, about 37 in 100 tests of 100 independent cases would look clean. Copying ten cases ten times makes a clean result much easier to get. Where should we spend a limited budget for human checks?',
       explain: 'Derive the one-sided 95% upper limit',
       deeper: (
         <>

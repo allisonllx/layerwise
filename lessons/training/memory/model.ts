@@ -13,23 +13,39 @@ export function checkpoints(span: number, w = 0.4) {
     end: number;
     extra: number;
     gradient: number;
+    input: number;
+    output: number;
+    incoming: number;
+    outgoing: number;
   }[] = [];
   let extra = 0,
     gradient = 0,
     x = 1;
+  let adjoint = 1;
   function record(
     phase: (typeof frames)[number]['phase'],
     start: number,
+    input: number,
     end = start,
   ) {
-    frames.push({ live: [...live.keys()], phase, start, end, extra, gradient });
+    frames.push({
+      live: [...live.keys()],
+      phase,
+      start,
+      end,
+      extra,
+      gradient,
+      input,
+      output: layer(input, w),
+      incoming: adjoint,
+      outgoing: adjoint * input,
+    });
   }
   for (let i = 0; i < depth; i++) {
     if (i % span === 0) live.set(i, x);
+    record('Forward', i, x);
     x = layer(x, w);
-    record('Forward', i);
   }
-  let adjoint = 1;
   for (let start = depth - span; start >= 0; start -= span) {
     let value = live.get(start)!;
     for (let i = start + 1; i < start + span; i++) {
@@ -37,11 +53,12 @@ export function checkpoints(span: number, w = 0.4) {
       live.set(i, value);
       extra++;
     }
-    if (span > 1) record('Restore', start + 1, start + span - 1);
+    if (span > 1)
+      record('Restore', start + 1, live.get(start + 1)!, start + span - 1);
     for (let i = start + span - 1; i >= start; i--) {
       gradient += adjoint;
+      record('Backward', i, live.get(i)!);
       adjoint *= live.get(i)!;
-      record('Backward', i);
       live.delete(i);
     }
   }

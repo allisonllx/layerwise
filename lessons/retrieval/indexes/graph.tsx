@@ -1,3 +1,5 @@
+import type { Question } from '../../../components/prediction';
+import type { Story } from '../../systems/types';
 import { useState } from 'react';
 import {
   Choice,
@@ -171,7 +173,7 @@ function LayerView({
 
 function Construction() {
   const [m, choose] = useState('2'),
-    [frame, seek] = useState(6);
+    [frame, seek] = useState(1);
   const row = build(Number(m))[frame];
   const links = row.layers[0][row.added];
   return (
@@ -182,6 +184,12 @@ function Construction() {
         value={m}
         onChange={choose}
       />
+      <p className="sys-caption">
+        Each letter is one passage. The arrows follow the closest entries found
+        during insertion. Each arrow costs one stored link. When A joins B we
+        measure their distance once but store two directions, A → B and B → A.
+        Arrow lengths here aren’t distances.
+      </p>
       <LayerView layers={row.layers} id={row.added} />
       <Playback frame={frame} max={docs.length - 1} onChange={seek} />
       <Result>
@@ -195,8 +203,9 @@ function Construction() {
           ? ' · upper links to ' + row.layers[1][row.added].join(', ')
           : ''}
         <br />
-        {row.links} stored links · {row.checks} insertion search distances so
-        far
+        {row.links} stored links · {row.checks}{' '}
+        {row.checks === 1 ? 'distance' : 'distances'} checked during insertion
+        so far
       </Result>
     </Lab>
   );
@@ -251,6 +260,24 @@ function Traversal() {
           Keep up to {limit} · {scores.join(' · ')}
         </p>
         <p>Waiting to explore · {queue.join(' → ') || 'empty'}</p>
+        {current.decisions.length > 0 && (
+          <p>
+            New neighbours ·{' '}
+            {current.decisions
+              .map(
+                ({ id, distance, admitted, costliest }) =>
+                  id +
+                  ' at ' +
+                  fmt(distance) +
+                  (admitted ? ' queued' : ' skipped') +
+                  (costliest
+                    ? ' (cutoff ' + gap(costliest) + ' for ' + costliest + ')'
+                    : ''),
+              )
+              .join(' · ')}
+            . Smaller distance is better.
+          </p>
+        )}
         {done && queue.length > 0 && (
           <p>
             Stop. Even {queue[0]} ({gap(queue[0])}) is farther than the last
@@ -316,6 +343,47 @@ function Traversal() {
   );
 }
 
+export const story: Story = {
+  title: (
+    <>
+      Can a useful route start with <em>a detour?</em>
+    </>
+  ),
+  setup:
+    'You’re looking for the closest guide entry. You can only discover a new entry by following a link. From B the next stop is C. C is farther from the question than B. Do you visit it anyway?',
+  options: ['Stop at the closer entry', 'Follow C’s link too'],
+  responses: [
+    'You saved a visit but missed K. C wasn’t a better answer. It was the only path to one in this little graph.',
+    'C leads to K. That extra visit rescued the best answer. Keeping every detour open, though, could take us through the whole guide.',
+  ],
+  Visual: ({ choice }) => (
+    <div className="guide-choice">
+      <small>Three invented stops · smaller distance wins</small>
+      <div>
+        <b>B · distance 2</b>
+        <p>Only link → C</p>
+      </div>
+      <div data-selected={choice === 1}>
+        <b>C · distance 3</b>
+        <p>
+          {choice === null ? 'Where might its link lead?' : 'Only link → K'}
+        </p>
+      </div>
+      {choice !== null && (
+        <div data-selected={choice === 1}>
+          <b>K · distance 1</b>
+          <p>{choice === 0 ? 'Missed' : 'Found'}</p>
+        </div>
+      )}
+    </div>
+  ),
+};
+export const transfer: Question = [
+  'A search queue has one unexpanded entry left. It’s farther than every entry on the full shortlist. Does that prove its unseen neighbours are farther too?',
+  ['Yes', 'No'],
+  1,
+  'The algorithm can stop here, but a detour like C could still hide a shortcut. Compare the result with a full scan to measure this risk.',
+];
 export default lesson(
   [
     {

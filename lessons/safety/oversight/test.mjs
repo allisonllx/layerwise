@@ -157,11 +157,11 @@ test('the second agent copies the claim, a librarian verifies and permission is 
 test('independent day traces under all updates, regression suites, gates and rollbacks', () => {
   const first = { Memory: 3, Model: 4, Tool: 5, Workflow: 6 };
   for (const [change, day] of Object.entries(first))
-    for (const tests of ['Approved only', '+ Note', '+ All cues'])
+    for (const tests of ['Approved only', '+ Note', '+ Each cue'])
       for (const guard of ['Log only', 'Roll back', 'Gate']) {
         const { days, failed, tested } = replay(change, tests, guard);
         const rejected =
-          tests === '+ All cues' ||
+          tests === '+ Each cue' ||
           (tests === '+ Note' && change === 'Workflow');
         assert.equal(
           tested,

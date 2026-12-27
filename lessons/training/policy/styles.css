@@ -144,3 +144,8 @@
 .rl-term:last-child b {
   background: var(--sand);
 }
+.rl-mistake {
+  display: grid;
+  gap: 14px;
+  font-size: 15px;
+}

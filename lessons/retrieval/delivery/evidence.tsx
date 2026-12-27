@@ -1,3 +1,5 @@
+import type { Question } from '../../../components/prediction';
+import type { Story } from '../../systems/types';
 import { useState } from 'react';
 import { inverted, lookup, scoreEntry } from '../ranking/model';
 import { Choice, Lab, Range, Result, lesson, fmt } from '../../modern/ui';
@@ -232,6 +234,48 @@ function Parents() {
     </Lab>
   );
 }
+export const story: Story = {
+  title: (
+    <>
+      Does the harbour guide <em>contradict itself?</em>
+    </>
+  ),
+  setup:
+    'One page says bikes can travel. Another says they can’t. You’re leaving from North. Before asking a model to combine the two, what would you check?',
+  options: [
+    'Which one repeats “night ferry bike”?',
+    'Where does each rule apply?',
+  ],
+  responses: [
+    'B matches the words exactly. It would send you home even though the North boat takes bikes.',
+    'Right. Both rules can be true. The words in the passage don’t tell us the terminal, but a field attached to each page does.',
+  ],
+  Visual: ({ choice }) => (
+    <div className="guide-choice">
+      {docs.slice(0, 2).map((d) => (
+        <div
+          key={d.id}
+          data-selected={
+            choice !== null &&
+            (choice === 0 ? d.id === 'B' : d.zone === 'North')
+          }
+        >
+          <b>
+            {d.id} ·{' '}
+            {choice === null ? 'Boarding notice' : d.zone + ' terminal'}
+          </b>
+          <p>{d.text}</p>
+        </div>
+      ))}
+    </div>
+  ),
+};
+export const transfer: Question = [
+  'One passage says bikes are allowed. The next says to reserve a rack. A short match retrieves the first sentence only. What could supply both facts without changing the search unit?',
+  ['Return its parent section', 'Return the same sentence twice'],
+  0,
+  'If the parent contains both sentences, the generator can read the instruction too. Check the added length against your context budget.',
+];
 export default lesson(
   [
     {
@@ -245,7 +289,7 @@ export default lesson(
       intro:
         'Our traveller needs the North crossing. The closest vector belongs to B, a rule for the South terminal. Each guide entry carries its terminal as metadata, a field separate from its text. Should we check it before or after choosing the two nearest entries?',
       tryThis:
-        'Keep North selected. Grow the global shortlist from two to three. Which rule finally appears? Now try South.',
+        'Keep North selected. Grow the global shortlist from two to three. There are still only two places in the final answer. Which rule finally appears? Now try South.',
       Lab: Filters,
       caption:
         'Exact Euclidean scan. N and S mark terminals. Crossed-out entries fail the filter. An eligible entry can still be unhelpful.',

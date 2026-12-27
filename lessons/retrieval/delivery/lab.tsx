@@ -1,3 +1,4 @@
+import type { Question } from '../../../components/prediction';
 import { useState } from 'react';
 import { Lab, Choice, Range, Result, lesson, fmt, vec } from '../../modern/ui';
 import { queries, docs, distance } from '../corpus';
@@ -55,6 +56,7 @@ function Trace() {
   const [text, set] = useState(queries[0].text),
     [plan, change] = useState<Plan>({ ...defaults, window: 2 });
   const r = run(text, plan);
+  const boarding = r.coverage?.find(({ id }) => id === 'A');
   return (
     <Lab>
       <label className="sr-query">
@@ -101,6 +103,15 @@ function Trace() {
           ids={r.results}
         />
       </div>
+      {boarding && (
+        <p className="sys-caption" aria-live="polite">
+          {!boarding.candidate
+            ? 'A never reached the shortlist. A reranker can only reorder what it receives.'
+            : boarding.position > 2
+              ? 'A made the shortlist but the reader gets only two results. The last ordering step matters here.'
+              : 'A is visible. Look for both facts in the passage below. Can you board at North, and what must you reserve?'}
+        </p>
+      )}
       {r.coverage && (
         <div className="sr-diag">
           <b>Follow the relevant entries</b>
@@ -204,6 +215,11 @@ function Compare() {
         />
       )}
       <Settings plan={plan} onChange={set} compareMode />
+      <p className="sys-caption">
+        Compare the first two vector hits with the exact two. Then let up to{' '}
+        {plan.window} candidates compete for the final two places. Only the
+        grades tell us how many useful pages made it through.
+      </p>
       <table className="sr-table">
         <thead>
           <tr>
@@ -226,9 +242,20 @@ function Compare() {
         {queries.map((q, i) => (
           <p key={q.text}>
             {q.text} · {base.rows[i].results.slice(0, 2).join(' ')} →{' '}
-            <strong>{test.rows[i].results.slice(0, 2).join(' ')}</strong>
+            <strong>
+              {test.rows[i].results.slice(0, 2).join(' ') || 'none'}
+            </strong>{' '}
+            · {test.rows[i].metrics!.hits}/{test.rows[i].metrics!.relevant}{' '}
+            useful pages
           </p>
         ))}
+        <p>
+          {plan.engine} final recall = (
+          {test.rows
+            .map((r) => r.metrics!.hits + '/' + r.metrics!.relevant)
+            .join(' + ')}
+          ) ÷ {test.rows.length} ≈ {fmt(test.recall)}.
+        </p>
       </Result>
       <details className="sys-investigate">
         <summary>Inspect candidates before reranking</summary>
@@ -249,6 +276,13 @@ function Compare() {
     </Lab>
   );
 }
+
+export const transfer: Question = [
+  'The index returns exactly the same neighbours as a full scan, yet no entry explains boarding at North. What should you inspect next?',
+  ['Increase search breadth', 'Inspect the query representation and shortlist'],
+  1,
+  'You already matched the scan. Check how A scores, whether word or vector candidates include it and whether it survives the final ordering. Exact neighbour search and a useful answer are different goals.',
+];
 export default lesson(
   [
     {
@@ -265,7 +299,7 @@ export default lesson(
         'Raise the limit from two to three. Turn reranking off and on. Now try Words alone, then search for “evening boat”.',
       Lab: Trace,
       caption:
-        'Dense scans for nearby vectors. Words uses BM25. Hybrid fuses both lists by rank with constant 60 and trims to the same limit. Rerank pairs checks token matches and adds the clue bonus. Only the three preset queries have synthetic grades.',
+        'Dense is the vector search from earlier. It scans for nearby vectors. Words uses BM25. Hybrid fuses both lists by rank with constant 60 and trims to the same limit. Rerank pairs checks token matches and adds the clue bonus. Only the three preset queries have synthetic grades.',
       takeaway:
         'A can reach the candidate list without reaching the reader. To diagnose a miss, inspect the first stage that loses it. Now replace the scan and check all three questions.',
       explain: 'What happens to custom text?',

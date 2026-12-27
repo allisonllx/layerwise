@@ -1,5 +1,7 @@
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { useState } from 'react';
+import type { Story } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
 import {
   Bars,
   Choice,
@@ -11,8 +13,68 @@ import {
 } from '../../modern/ui';
 import { counts, rounds, traffic } from './model';
 
+const samples = [
+  [7, 3, 9, 8],
+  [4, 6, 5, 1],
+];
+export const story: Story = {
+  title: (
+    <>
+      Where should the <em>6 go?</em>
+    </>
+  ),
+  setup:
+    'Keep only scores above 5. Two workers will copy the winners into one list, in row order, with no gaps. Slots start at zero. Where should the second worker write the 6?',
+  options: ['Slot 1', 'Slot 3'],
+  responses: [
+    'The 6 is in slot 1 of its own row. In the new list that slot belongs to the 9. The second worker must skip all three winners from row 1.',
+    'Yes. Row 1 writes into slots 0, 1 and 2. Counting its winners tells the next worker where to start, even before anyone writes a score.',
+  ],
+  Visual: ({ choice }) => (
+    <div className="sys-stack">
+      {samples.map((row, i) => (
+        <div key={i}>
+          <b>Row {i + 1}</b>
+          <div className="coop-values">
+            {row.map((v) => (
+              <span key={v} data-now={v > 5}>
+                {v}
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+      <b>New list</b>
+      <div className="coop-values">
+        {samples
+          .flat()
+          .filter((v) => v > 5)
+          .map((v, i) => (
+            <span
+              key={i}
+              data-lit={
+                choice !== null && (i === 3 || (choice === 0 && i === 1))
+              }
+            >
+              <small>Slot {i}</small>
+              <br />
+              {choice === null ? '?' : v}
+            </span>
+          ))}
+      </div>
+    </div>
+  ),
+};
+
+export const transfer: Question = [
+  'Four rows keep 2, 0, 3 and 1 scores. Which starting slots pack them without gaps?',
+  ['0, 2, 3, 6', '0, 2, 2, 5', '2, 2, 5, 6'],
+  1,
+  'Sum the earlier counts. Row 2 starts at 2 and writes nothing, so row 3 can also start at 2. The last row begins at 2 + 0 + 3 = 5.',
+];
+
 function Tree({ scan = false }: { scan?: boolean }) {
-  const [step, seek] = useState(1);
+  const [step, seek] = useState(scan ? 1 : 0);
   const [row, select] = useState(5);
   const { rows, additions, offsets } = rounds(counts, scan);
   const end = rows.length - 1;
@@ -23,17 +85,24 @@ function Tree({ scan = false }: { scan?: boolean }) {
   const trace = scan ? [index, index - distance] : [0, 1];
   return (
     <Lab>
-      {scan && (
-        <Range
-          label="Follow row"
-          min={1}
-          max={counts.length}
-          value={row}
-          onChange={select}
-        />
-      )}
       <div>
-        <p className="sys-caption">Scores kept per row</p>
+        <p className="sys-caption">
+          {scan ? 'Choose a row to follow' : 'Scores kept per row'}
+        </p>
+        {scan && (
+          <div className="coop-values">
+            {counts.map((_, i) => (
+              <button
+                key={i}
+                aria-label={'Follow row ' + (i + 1)}
+                aria-pressed={i === index}
+                onClick={() => select(i + 1)}
+              >
+                {i + 1}
+              </button>
+            ))}
+          </div>
+        )}
         {rows.map((values, r) => (
           <div key={r}>
             {r > 0 && (
@@ -66,6 +135,9 @@ function Tree({ scan = false }: { scan?: boolean }) {
                 <span
                   key={i}
                   data-now={r === step}
+                  data-shift={
+                    scan && step === end && r === end && i === index - 1
+                  }
                   data-lit={
                     r === step
                       ? i === (scan ? index : 0)
@@ -85,7 +157,7 @@ function Tree({ scan = false }: { scan?: boolean }) {
             </p>
             <div className="coop-values">
               {offsets.map((v, i) => (
-                <span key={i} data-lit={step === end && i === index}>
+                <span key={i} data-shift={step === end && i === index}>
                   {step === end ? v : '·'}
                 </span>
               ))}
@@ -114,18 +186,28 @@ function Tree({ scan = false }: { scan?: boolean }) {
           'Each cell starts as one row’s count. A dot below is a sum we haven’t computed yet.'
         ) : scan ? (
           <>
-            Look {distance} {distance === 1 ? 'place' : 'places'} left.{' '}
+            Row {row} looks {distance} {distance === 1 ? 'place' : 'places'}{' '}
+            left.{' '}
             {index < distance ? (
               <>No neighbour there, so keep {previous[index]}.</>
             ) : (
               <>
                 {previous[index]} + {previous[index - distance]} ={' '}
-                {rows[step][index]}.
+                {rows[step][index]}. This covers rows{' '}
+                {Math.max(1, row - 2 * distance + 1)} through {row}.
               </>
             )}{' '}
             {step === end && (
               <>
-                Subtract row {row}’s own count to get its start address,{' '}
+                {index === 0 ? (
+                  'No rows come before row 1, so insert zero. Check it by subtracting its count. '
+                ) : (
+                  <>
+                    Shift row {row - 1}’s total of {rows[end][index - 1]} one
+                    place right. That’s row {row}’s start. Subtracting its own
+                    count gives the same number.{' '}
+                  </>
+                )}
                 {rows[step][index]} − {counts[index]} = {offsets[index]}. It
                 takes {counts[index]} {counts[index] === 1 ? 'slot' : 'slots'}.
               </>
@@ -141,7 +223,10 @@ function Tree({ scan = false }: { scan?: boolean }) {
                 rounds instead of {additions}.
               </>
             ) : (
-              <>{rows[step].length} partial sums remain.</>
+              <>
+                {rows[step].length} pairs worked at once. Their sums feed the
+                next round.
+              </>
             )}
           </>
         )}
@@ -173,16 +258,40 @@ function Fusion() {
         onChange={setMask}
       />
       <p className="sys-caption">
+        Row 1 starts with 7, 3, 9, 8. Testing for scores above 5 gives flags 1,
+        0, 1, 1. Add them to count three winners.
+      </p>
+      <p className="sys-caption">
         Global reads and writes across eight rows · bytes
       </p>
       <Bars values={[separate, fused]} names={['Separate', 'Fused']} />
       <p>
-        Both read {elements * 4} bytes of scores and write {counts.length * 4}{' '}
-        bytes of counts. The separate kernels also write a {elements} byte mask
-        and read it back.
+        Both read {elements} × 4 = {elements * 4} bytes of scores and write{' '}
+        {counts.length * 4} bytes of counts.
       </p>
+      <table className="coop-mask">
+        <thead>
+          <tr>
+            <th>Mask bytes</th>
+            <th>Write</th>
+            <th>Read back</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th>Separate</th>
+            <td>{elements}</td>
+            <td>{elements}</td>
+          </tr>
+          <tr>
+            <th>Fused</th>
+            <td>{keep ? elements : 0}</td>
+            <td>0</td>
+          </tr>
+        </tbody>
+      </table>
       <Result>
-        Fusion saves {saved} bytes.{' '}
+        Fusion saves {keep ? 1 : 2} × {elements} = {saved} bytes.{' '}
         {keep
           ? 'The packing step still needs the mask, so only the read disappears.'
           : 'The mask stays inside the kernel. Neither trip to global memory is needed.'}
@@ -202,9 +311,9 @@ export default lesson(
         </>
       ),
       intro:
-        'Eight rows of scores arrive on the GPU. We want to pack every score above a cutoff into one array. Each row has already counted its winners. Can workers add those counts without waiting for one worker to finish the whole sum?',
+        'Now we have eight rows. The first two still keep three scores and one score. The next six keep 4, 1, 5, 9, 2 and 6. To reserve space in one list, we need their total. A single worker could add the counts one by one. Can several workers share those seven additions?',
       tryThis:
-        'How many pairs can add alongside 3 + 1? Step forward to see which sums meet next.',
+        'How many pairs can add alongside 3 + 1? Step forward once. Predict how many rounds it will take to reach one total.',
       Lab: Tree,
       caption:
         'Follow the highlighted pair in each round. Lines show which values feed the next sum. Every pair in a round can work independently.',
@@ -265,7 +374,7 @@ export default lesson(
         'Double the row width. Then keep the mask for packing. Which saving survives?',
       Lab: Fusion,
       caption:
-        'Logical bytes only. Each score is FP32 and each count is int32. The comparison and sum are identical in both paths. The later packing pass is outside this count.',
+        'Eight rows × scores per row gives the number of flags. Each score and each count takes four bytes. We count reads and writes before cache effects and leave out the later packing pass.',
       takeaway:
         'Fusion can remove an intermediate array. When another step needs it, deleting it would force that step to redo work. Next, consider the cost of moving the scores onto the GPU in the first place.',
       explain: 'How would this look in PyTorch and Triton?',

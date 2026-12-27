@@ -138,3 +138,14 @@ test('loss landscape and training history use the same fixed four records', () =
       }
     }
 });
+test('opposite prompt tags cancel the peer score change for equal step sizes', () => {
+  close(example(prompts[0], 0, 0.25).p, 0.5621765008857981);
+  close(example(prompts[0], 0, 4).p, 0.9820137900379085);
+  for (const [i, prompt] of prompts.entries()) {
+    for (let b = -2; b <= 2; b += 0.5) {
+      const r = update(prompt, 1, b, 0.5);
+      const peer = prompts[1 - i];
+      close(example(peer, r.weight, r.bias).z, example(peer, 1, b).z);
+    }
+  }
+});

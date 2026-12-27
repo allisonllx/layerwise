@@ -1,4 +1,5 @@
 import { Equation } from '../../../components/equation';
+import type { Question } from '../../../components/prediction';
 import { useState } from 'react';
 import { Choice, Lab, Range, Result, lesson, fmt } from '../../modern/ui';
 import { docs, queries, exact } from '../corpus';
@@ -199,6 +200,13 @@ function Rerank() {
     </Lab>
   );
 }
+
+export const transfer: Question = [
+  'A is sixth in both lists. We keep five per list and have time to rerank ten. Can the reranker rescue A?',
+  ['Yes, ten is enough', 'No, it never sees A'],
+  1,
+  'Only the union of the two shortlists reaches the reranker. Increasing that last budget cannot recover what the first step threw away.',
+];
 export default lesson(
   [
     {
@@ -238,12 +246,12 @@ export default lesson(
         </>
       ),
       intro:
-        'A bi-encoder represents each page independently of the query. A cross-encoder reads a query and a candidate together, so it can weigh “bike parking” differently from “no bike on the ferry”. That joint pass costs work for every candidate. Try a cheap stand-in for a second reading.',
+        'A bi-encoder represents each page independently of the query. A cross-encoder reads a query and a candidate together, so it can weigh “bike parking” differently from “no bike on the ferry”. That joint pass costs work for every candidate. Here “Tokens only” compares word vectors, so different words can still match. “Add clue” gives 0.25 extra points if every query word finds a positive match and the passage contains a clue such as “ride”.',
       tryThis:
         'Start with three pairs. Add the clue rule. Can it recover A? Increase the budget to four and inspect A’s word matches.',
       Lab: Rerank,
       caption:
-        'RRF inputs use five per list and k = 60. These are hand-built token vectors and a text rule. No cross-encoder runs here. Ties keep the input order.',
+        'RRF inputs use five per list and k = 60. We use hand-built token vectors and a text rule. No cross-encoder runs here. Ties keep the input order.',
       takeaway:
         'A reranker can rescue A only if it gets to read A. Reading more pages costs more pair evaluations. Now suppose our traveller has already booked the North crossing. How do we keep the South rule out of the results?',
       explain: 'What does the second reading compute?',

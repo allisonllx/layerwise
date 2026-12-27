@@ -1,3 +1,41 @@
+.mm-receipt {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(13px, 2.5vw, 16px);
+}
+.mm-receipt :is(th, td) {
+  padding: 10px 3px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.mm-receipt th:first-child {
+  text-align: left;
+}
+.mm-receipt tbody td:last-child {
+  background: var(--mint);
+  color: var(--teal);
+}
+.mm-receipt tfoot {
+  font-weight: 700;
+}
+.mm-terms {
+  display: flex;
+  margin-top: 6px;
+  gap: 2px;
+}
+.mm-terms span {
+  flex: 1;
+  text-align: center;
+  background: var(--pale);
+  border-radius: 3px;
+}
+.mm-terms span[data-real='true'] {
+  background: var(--mint);
+}
+.mm-terms span:nth-child(2n) {
+  margin-right: 6px;
+}
 .mm-shape {
   white-space: nowrap;
 }

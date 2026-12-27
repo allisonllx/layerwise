@@ -1,8 +1,9 @@
 import { Equation } from '../../../components/equation';
+import type { Question } from '../../../components/prediction';
 import { useState } from 'react';
 import { Choice, Range, Lab, Result, Bars, lesson, fmt } from '../../modern/ui';
 import { docs, queries } from '../corpus';
-import { QueryPicker } from '../ui';
+import { EntryPicker, QueryPicker } from '../ui';
 import { candidateIds, lookup, scoreEntry, inverted } from './model';
 
 function Postings() {
@@ -54,13 +55,7 @@ function Postings() {
         </strong>{' '}
         · {ids.join(' · ') || 'No matches'}
       </Result>
-      <Range
-        label="Read guide entry"
-        min={1}
-        max={docs.length}
-        value={n}
-        onChange={show}
-      />
+      <EntryPicker index={n} onChange={show} />
       <div className="sr-body">
         <strong>
           {passage.id} · {passage.title}
@@ -133,6 +128,10 @@ function WordScore() {
       <div>
         <p className="sys-caption">
           C · {current.len} words · guide average {fmt(ix.avg)}
+          <br />
+          “Bike” occurs on four pages and “ferry” on five, so “bike” is a
+          stronger clue. Multiply rarity by the count and length factor. We
+          round after calculating the totals.
         </p>
         <table className="sr-table">
           <thead>
@@ -224,6 +223,12 @@ function WordScore() {
   );
 }
 
+export const transfer: Question = [
+  'Suppose A gains the word “bike” but still says “evening boat”. Can a rule requiring all of “night ferry bike” now find it?',
+  ['Yes', 'No'],
+  1,
+  'One posting list now contains A. Intersecting all three still excludes it because “night” and “ferry” are absent.',
+];
 export default lesson(
   [
     {
@@ -237,7 +242,7 @@ export default lesson(
       intro:
         'You want to take a bike on the night ferry. A vector search can recognise similar wording, but sometimes you want the exact words. Read each page once and list its ID under each word it contains. This inverted index lets you start with the words and look up their pages.',
       tryThis:
-        'Require every word. Read entries 2 and 3. Do both answer your question? Now read entry 1 and check why neither rule finds it.',
+        'Require every word. Read B and C. Do both answer your question? Now read A and check why neither rule finds it.',
       Lab: Postings,
       caption:
         'A row is a posting list. Counts show how many pages contain the word. The outlined letter marks the page you’re reading.',

@@ -1,5 +1,6 @@
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { Equation } from '../../../components/equation';
+import type { Question } from '../../../components/prediction';
 import { useState } from 'react';
 import {
   Lab,
@@ -31,6 +32,7 @@ function Pairs() {
   );
   const current = run[step];
   const first = current.rows[0];
+  const weights = first.scores.map((score) => Math.exp(score));
   const bikeMean = passages.reduce(
     (sum, d, j) => sum + d.vector[1] * first.probabilities[j],
     0,
@@ -61,6 +63,12 @@ function Pairs() {
           </div>
         ))}
       </div>
+      <p className="sys-caption">
+        Read the first row across. Divide the dot products{' '}
+        {vec(passages.map((d) => dot(current.queries[0], d.vector)))} by {temp}{' '}
+        to get scores {vec(first.scores)}. Softmax turns these into shares. A
+        lower temperature magnifies the gaps. We round only for display.
+      </p>
       <table className="rv-matrix rv-batch">
         <thead>
           <tr>
@@ -84,6 +92,12 @@ function Pairs() {
           ))}
         </tbody>
       </table>
+      <p className="sys-caption">
+        How did A earn its share? Softmax raises e (about 2.718) to each score
+        to get positive weights. A gets its weight divided by their sum, so{' '}
+        {fmt(weights[0])} ÷ ({weights.map(fmt).join(' + ')}) ≈{' '}
+        {(first.probabilities[0] * 100).toFixed(1)}%.
+      </p>
       <Playback frame={step} max={run.length - 1} onChange={seek} />
       <Result>
         Update {step} · mean loss <strong>{fmt(current.loss)}</strong>
@@ -91,6 +105,15 @@ function Pairs() {
         First query {vec(current.queries[0])}
         <br />
         Loss slopes {vec(current.rows[0].gradient)}
+        <p>
+          For the first query, A gets{' '}
+          {(first.probabilities[0] * 100).toFixed(1)}%. Its penalty is −ln(
+          {fmt(first.probabilities[0])}) ≈ {fmt(first.loss)}. The natural log,
+          ln, asks what power of e produces that share. A share of 1 costs zero
+          because e to the power 0 is 1. A smaller share costs more. The slopes
+          say how the loss would change if we nudged each coordinate up.
+          Training moves the other way.
+        </p>
       </Result>
       <details className="sys-investigate">
         <summary>Check the first row</summary>
@@ -208,6 +231,12 @@ function Mining() {
   );
 }
 
+export const transfer: Question = [
+  'A new training batch contains two equally useful answers to the same question. What happens if only one is marked positive?',
+  ['The other gets rewarded too', 'The other competes against it'],
+  1,
+  'A single-target loss penalises probability assigned to the other passage. A useful answer treated as a rival is a false negative.',
+];
 export default lesson(
   [
     {

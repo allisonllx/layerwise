@@ -1,41 +1,79 @@
 import { EightBits, Microscale } from './floating';
 import { Equation } from '../../../components/equation';
 import { useState } from 'react';
+import type { Question } from '../../../components/prediction';
 import { Lab, Range, Choice, Result, lesson } from '../../modern/ui';
 import { encode, fields, weights, limits } from './model';
 
+export const transfer: Question = [
+  'A group uses integer codes from −7 to 7. Set its scale by dividing the largest magnitude by 7. That peak grows from 7 to 14. What happens to an unchanged weight of 1?',
+  ['It stays 1', 'It becomes 2', 'It becomes 0'],
+  2,
+  'The scale doubles from 1 to 2. Now 1 ÷ 2 sits halfway between codes 0 and 1. Rounding to even picks 0. Giving the large value its own group would protect this weight.',
+];
+
 type Encoding = ReturnType<typeof encode>;
 const show = (v: number) => Number(v.toPrecision(4)).toString();
+const tinyError = (n: number) => n > 0 && n < 0.000001;
+const displayError = (n: number) => (tinyError(n) ? '<10⁻⁶' : show(n));
 
-function WeightTable({ data, group = 8 }: { data: Encoding; group?: number }) {
+function WeightTable({ data, group }: { data: Encoding; group?: number }) {
+  const [index, select] = useState(1);
+  const item = data.rows[index];
+  const size = group ?? data.rows.length;
+  const start = Math.floor(index / size) * size;
+  const peak = Math.max(
+    ...data.rows.slice(start, start + size).map((r) => Math.abs(r.input)),
+  );
   return (
-    <table className="precision-table">
-      <thead>
-        <tr>
-          <th>Input</th>
-          <th>Code</th>
-          <th>Restored</th>
-          <th>|Error|</th>
-        </tr>
-      </thead>
-      <tbody>
-        {data.rows.map((row, i) => (
-          <tr key={i} data-group={Math.floor(i / group) % 2}>
-            <td>{row.input}</td>
-            <td>
-              {row.code}
-              {row.clipped ? '*' : ''}
-            </td>
-            <td>{show(row.restored)}</td>
-            <td>
-              {row.error > 0 && row.error < 0.000001
-                ? '<10⁻⁶'
-                : show(row.error)}
-            </td>
+    <div>
+      <p className="sys-caption">
+        Pick an input to trace it.{' '}
+        {group !== undefined && (
+          <>
+            Group peak {peak} ÷ 7 gives a step of about {show(item.scale)}.{' '}
+          </>
+        )}
+        {item.input} ÷ {show(item.scale)} ≈ {show(item.input / item.scale)}.{' '}
+        {item.clipped ? 'Clip to' : 'Round to'} {item.code}. Multiply back to
+        get {show(item.restored)}.
+      </p>
+      <table className="precision-table">
+        <thead>
+          <tr>
+            <th>Input</th>
+            <th>Code</th>
+            <th>Restored</th>
+            <th>|Error|</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {data.rows.map((row, i) => (
+            <tr
+              key={i}
+              data-group={Math.floor(i / size) % 2}
+              data-pick={index === i}
+            >
+              <td>
+                <button
+                  aria-label={'Trace weight ' + (i + 1) + ', ' + row.input}
+                  aria-pressed={index === i}
+                  onClick={() => select(i)}
+                >
+                  {row.input}
+                </button>
+              </td>
+              <td>
+                {row.code}
+                {row.clipped ? '*' : ''}
+              </td>
+              <td>{show(row.restored)}</td>
+              <td>{displayError(row.error)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -43,6 +81,7 @@ function Integers() {
   const [format, pick] = useState<'INT4' | 'INT8'>('INT4'),
     [scale, set] = useState(0.25);
   const data = encode(weights(8), format, 8, scale);
+  const last = data.rows[7];
   return (
     <Lab>
       <Choice
@@ -63,18 +102,25 @@ function Integers() {
         Codes ±{limits[format]} · restored range ±{limits[format] * scale} · *
         clipped
       </p>
-      <div>
-        <p className="sys-caption">
-          Follow the second weight. Round to the nearest code, then multiply
-          back.
-        </p>
-        <Equation>{String.raw`\frac{0.5}{${scale}} \to ${data.rows[1].code} \to ${data.rows[1].restored}`}</Equation>
-      </div>
       <WeightTable data={data} />
       <Result>
-        Mean absolute error {show(data.error)} ·{' '}
-        {data.rows.filter((row) => row.code === 0).length} of 8 weights rounded
-        to zero
+        {8 > limits[format] * scale ? (
+          <>
+            The largest code reaches only {limits[format] * scale}. The weight 8
+            is outside the range.
+          </>
+        ) : last.error > 0 ? (
+          <>
+            8 is in range but lies between steps. The nearest step gives{' '}
+            {show(last.restored)}.
+          </>
+        ) : (
+          <>8 lands exactly on step {last.code}.</>
+        )}
+        <br />
+        Average distance from the original (mean absolute error){' '}
+        {show(data.error)} · {data.rows.filter((row) => row.code === 0).length}{' '}
+        of 8 weights rounded to zero
       </Result>
     </Lab>
   );
@@ -82,7 +128,7 @@ function Integers() {
 
 function Scales() {
   const [peak, set] = useState(8),
-    [group, pick] = useState('4');
+    [group, pick] = useState('8');
   const row = weights(peak);
   const data = encode(row, 'INT4', Number(group)),
     baseline = encode(row, 'INT4', 8);
@@ -99,13 +145,20 @@ function Scales() {
         Group scales in order · {data.scales.map(show).join(' / ')}
       </p>
       <WeightTable data={data} group={Number(group)} />
+      {data.rows.some((r) => tinyError(r.error)) && (
+        <p className="sys-caption">
+          A scale rounded to FP32 can shift even the peak slightly. The mark
+          &lt;10⁻⁶ means the error is less than one millionth.
+        </p>
+      )}
       <p className="sys-caption">
         Mean absolute error · {show(data.error)} here vs {show(baseline.error)}{' '}
         with one scale
       </p>
       <Result>
-        {data.payload} B weights + {4 * data.scales.length} B scales ={' '}
-        {data.bytes} B total. The original FP16 row uses {row.length * 2} B.
+        {data.payload} bytes for weights + {data.scales.length} × 4 bytes for
+        scales = {data.bytes} bytes. The original FP16 row uses 8 × 2 ={' '}
+        {row.length * 2} bytes.
       </Result>
     </Lab>
   );
@@ -176,9 +229,34 @@ function Floating() {
         </tbody>
       </table>
       <Result>
-        Mean absolute error over all eight weights · FP8 {show(floats.error)} vs
+        Error for {weight.input} · FP8 {displayError(weight.error)} · INT8{' '}
+        {displayError(integer.error)}.
+        {[weight, integer].some((r) => tinyError(r.error)) && (
+          <>
+            {' '}
+            A scale rounded to FP32 can leave an error below one millionth
+            (&lt;10⁻⁶) even when the displayed values match.
+          </>
+        )}
+        <br />
+        Mean absolute error over all eight weights · FP8 {show(
+          floats.error,
+        )} vs
         INT8 {show(integers.error)}
       </Result>
+      <details className="sys-investigate">
+        <summary>See the values before display rounding</summary>
+        <p>
+          The largest magnitude is {Math.max(...row.map(Math.abs))}. Divide it
+          by 448 for FP8 or 127 for INT8, then save the scale in FP32. Here we
+          multiply each code by its stored scale using browser arithmetic.
+        </p>
+        {[weight, integer].map((item, i) => (
+          <p key={i}>
+            {i ? 'INT8' : 'FP8'} · {item.code} × {item.scale} = {item.restored}
+          </p>
+        ))}
+      </details>
     </Lab>
   );
 }
@@ -194,12 +272,12 @@ export default lesson(
         </>
       ),
       intro:
-        'A linear layer needs to read its weights before it can multiply them. Four bits per weight would fit four times as many as FP16 in the same space, before overhead. How do we store a fraction like 0.5 in an integer?',
+        'A weight is a number a model multiplies by an input. Quantization replaces each weight with one of a few codes. Here a four-bit integer (INT4) gives us codes from −7 to 7. Give each step a size, called the scale. With steps of 0.25, code 2 stands for 2 × 0.25 = 0.5.',
       tryThis:
-        'At scale 0.25, code 2 restores 0.5. Raise the scale until 8 is within range. What happens to 0.5? Try INT8 and return to 0.25.',
+        'Pick 8. Why does it come back as 1.75? Raise the scale until 8 fits in range. Did 0.5 survive? Try INT8 at scale 0.25.',
       Lab: Integers,
       caption:
-        'Divide each weight by the scale and round to the nearest integer. Clip the result to the code range. Multiply the code by the same scale to restore the weight.',
+        'Divide by the scale, round to the nearest integer and clip any code outside the range to the nearest endpoint. Halfway cases go to the even code. The error column shows the distance between the original and restored weights.',
       takeaway:
         'A wider step reaches larger weights but can erase small ones. One extreme value forces a choice for the entire row. Could we isolate it?',
       explain: 'Why use only 15 codes for INT4?',
@@ -234,7 +312,7 @@ export default lesson(
         'Set the last weight to 32. Compare groups of eight and four. Which weights recover? Then try pairs.',
       Lab: Scales,
       caption:
-        'Each band of rows shares one scale. We pack two INT4 weights per byte and store each scale as a four-byte FP32 number.',
+        'Each band of rows shares a scale. Eight bits make a byte, so two INT4 codes fit in one byte. Each 32-bit scale (FP32) costs four bytes. The table rounds values for display.',
       takeaway:
         'With pairs, the scales alone take as much space as the original FP16 row. Larger groups spread that cost across more weights. A different option gives each weight its own way to change the spacing.',
       explain: 'Does the smallest group always win?',
@@ -267,7 +345,7 @@ export default lesson(
       intro:
         'With an integer and a shared scale, every weight lands on the same evenly spaced grid. Give each weight a small exponent of its own and that grid can stretch. After the sign, E4M3FN spends four bits on the exponent and three on the fraction. E5M2 trades one fraction bit for another exponent bit.',
       tryThis:
-        'Switch formats at 1.125. Then ask each to store 1,024. Look for the first place the extra exponent bit helps.',
+        'Count the steps from 1 to 2. Three fraction bits give eight steps, two give four. Which format can hit 1.125? Now compare them at 1,024.',
       Lab: EightBits,
       caption:
         'No shared scale yet. This experiment clips overflow to the largest finite magnitude. FN allows finite values and an invalid number (NaN), with no infinity. A normal number has a leading 1 before its fraction bits.',
@@ -278,8 +356,9 @@ export default lesson(
         <>
           <p>
             In E4M3FN the last fraction code at the highest exponent is reserved
-            for an invalid number (NaN). E5M2 reserves its whole top exponent for infinities and invalid results.
-            The largest remaining significands are 1 + 6/8 and 1 + 3/4.
+            for an invalid number (NaN). E5M2 reserves its whole top exponent
+            for infinities and invalid results. The largest remaining
+            significands are 1 + 6/8 and 1 + 3/4.
           </p>
           <Equation>{String.raw`(1+6/8)\,2^{15-7}=448`}</Equation>
           <Equation>{String.raw`(1+3/4)\,2^{30-15}=57{,}344`}</Equation>
@@ -300,7 +379,7 @@ export default lesson(
         </>
       ),
       intro:
-        'INT8 spaces its codes evenly. The FP8 format E4M3FN spends one bit on the sign, four on an exponent that sets the spacing and three on the fraction within that range. It packs many values near zero at the cost of wider gaps farther out.',
+        'Return to our eight weights. Give the whole row one scale, first with integer codes (INT8) and then with floating codes (FP8). In FP8, individual exponents still let the grid pack more values near zero. Does that always shrink the error?',
       tryThis:
         'Take the last weight up to 64. Can INT8 still represent −0.125? Then set the last weight to 1 and inspect −0.75.',
       Lab: Floating,
@@ -338,7 +417,7 @@ export default lesson(
       intro:
         'Take four copies of our row with the last value set to 1. Change just the final weight of the block. In a microscaling (MX) format each weight has its own small floating code. All 32 also share an exponent. One byte moves the whole group up or down by powers of two.',
       tryThis:
-        'At MXFP4, move the last weight from 6 to 7. Why does the highlighted 0.5 disappear? Keep the same input and switch to MXFP8.',
+        'In MXFP4, move the last weight from 6 to 7. Why does weight 2 change from 0.5 to zero? Keep the same input and switch to MXFP8.',
       Lab: Microscale,
       caption:
         'MXFP4 uses E2M1. The positive magnitudes are 0.5, 1, 1.5, 2, 3, 4 and 6. MXFP8 here uses E4M3. We choose the smallest power-of-two scale that fits the peak, then round each code to nearest, ties to even.',

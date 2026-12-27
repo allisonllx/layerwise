@@ -1,4 +1,6 @@
 /* eslint-disable nextjs/no-html-link-for-pages */
+import type { Story } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
 import { useState } from 'react';
 import {
   Lab,
@@ -70,7 +72,7 @@ function Prediction() {
       </table>
       <div>
         <p className="sys-caption">
-          Divide each positive amount by their total, about {fmt(mass + 1)}. The
+          Divide each positive amount by the total, about {fmt(mass + 1)}. The
           tick marks the target.
         </p>
         <Bars
@@ -86,7 +88,7 @@ function Prediction() {
         <strong>{fmt(r.loss)}</strong>
         <br />
         {score === 0
-          ? 'Both answers are equally likely.'
+          ? 'The natural log undoes a power. Raising e to −0.693 gives about 0.5. Negating that exponent gives the loss, 0.693.'
           : score > 0 === !!r.y
             ? 'The correct token is ahead.'
             : 'The wrong token is ahead.'}
@@ -137,8 +139,10 @@ function Slope() {
       <Result>
         Estimated loss {fmt(r.loss + r.dz * 0.1)} · actual {fmt(next.loss)}
         <br />
-        The slope is <strong>{fmt(r.dz)}</strong>. To lower this loss,{' '}
-        {r.dz < 0 ? 'raise' : 'lower'} the score for 4.
+        Slope ≈ chance of 4 − {r.y} ≈ {fmt(r.p)} − {r.y} ≈{' '}
+        <strong>{fmt(r.dz)}</strong>. We subtract {r.y} because the target is{' '}
+        {r.target}. To lower this loss, {r.dz < 0 ? 'raise' : 'lower'} the score
+        for 4.
       </Result>
     </Lab>
   );
@@ -150,6 +154,9 @@ function Backward() {
   const w = 1,
     rate = 0.5;
   const { before: r, weight, bias, after } = update(prompt, w, b, rate);
+  const other = prompt === prompts[0] ? prompts[1] : prompts[0];
+  const peer = example(other, w, b);
+  const peerAfter = example(other, weight, bias);
   const stages = [
     <>
       Forward · This prompt gives x = {r.x}. Multiply by the weight, then add
@@ -220,9 +227,66 @@ function Backward() {
       </div>
       <Result>{stages[frame]}</Result>
       <Playback frame={frame} max={4} onChange={seek} delay={3200} />
+      {frame === 4 && (
+        <p>
+          What about “{other}”? Its score for 4 goes from {fmt(peer.z)} to{' '}
+          {fmt(peerAfter.z)}. On this other question, the change from the weight
+          is {fmt((weight - w) * peer.x)} and the change from the bias is{' '}
+          {fmt(bias - b)}. They cancel because the tag has the opposite sign.
+        </p>
+      )}
     </Lab>
   );
 }
+
+export const story: Story = {
+  title: (
+    <>
+      Two correct answers. <em>One more lesson?</em>
+    </>
+  ),
+  setup:
+    'Two tutors get “2 + 2” right. Each picked the likelier answer out of 4 and 5. Suppose you could give just one of them more practice on this sum. Which one needs it more?',
+  options: ['Tutor A', 'Tutor B'],
+  responses: [
+    'A got it right by a narrow margin. On the same sum, a small shift towards 5 could change its answer. Giving both tutors full marks would hide that.',
+    'B already puts almost all its confidence on 4. A is close to switching to 5. A right-or-wrong grade would give them the same mark. Can we give A a stronger reason to change?',
+  ],
+  Visual: ({ choice }) => (
+    <div className="tg-tutors">
+      {[0.25, 4].map((score, i) => {
+        const r = example(prompts[0], 0, score);
+        return (
+          <div key={i} data-picked={choice === i}>
+            <b>Tutor {'AB'[i]} · 2 + 2 = 4</b>
+            <div className="tg-confidence">
+              <i style={{ width: r.p * 100 + '%' }} />
+            </div>
+            <span>4 · {(100 * r.p).toFixed(1)}%</span>
+            <span>5 · {(100 * (1 - r.p)).toFixed(1)}%</span>
+            {choice !== null && (
+              <small>
+                If we drew 100 answers at these odds, we’d expect about{' '}
+                {Math.round(100 * (1 - r.p))} mistakes.
+              </small>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  ),
+};
+
+export const transfer: Question = [
+  'A third tutor gives the correct answer 4 a 90% chance. What happens to loss if we raise its score by 0.01?',
+  [
+    'It falls by about 0.001',
+    'It rises by about 0.009',
+    'No change, since 4 is ahead',
+  ],
+  0,
+  'The slope is 0.9 − 1 = −0.1. For a small nudge of +0.01 we expect a drop of about 0.001. A whole unit would take us beyond that local approximation.',
+];
 
 export default lesson(
   [
@@ -234,15 +298,26 @@ export default lesson(
           How wrong was <em>the prediction?</em>
         </>
       ),
-      intro:
-        'Two tutors both answer “4” to “2 + 2”. One gives it a 51% chance. The other says 99%. Which one has more to learn? Give a tiny model two possible next tokens, 4 and 5. It assigns each a raw score, or logit. Softmax turns the scores into probabilities.',
+      intro: (
+        <>
+          Our tutor gives each possible next symbol, or token, a raw score
+          called a logit. Keep the score for 5 at zero and set the score for 4
+          by hand. Call it z.
+          <br />
+          <br />
+          Softmax turns scores into chances. Raise the number e (about 2.718) to
+          each score so both amounts are positive. Each answer gets its share of
+          the total. We charge a penalty called loss whenever the correct answer
+          gets less than 100%.
+        </>
+      ),
       tryThis:
-        'Keep the score for 5 at zero. Raise the score for 4 from 1 to 4, then switch the question. Which numbers change?',
+        'Try z = 0.25 for tutor A, then 4 for tutor B. Both prefer 4. Who pays less? What happens if the question changes but their scores stay put?',
       Lab: Prediction,
       caption:
         'You supply the score by hand. Switching the question changes only the recorded target. The display rounds after calculation.',
       takeaway:
-        'Loss measures the cost of the prediction. We use cross-entropy, the negative natural log of the target’s probability. A confident mistake costs much more than a close call. How much would nudging the score help?',
+        'We use cross-entropy, the negative natural log (−ln) of the target’s chance. Each time that chance halves, the penalty grows by about 0.693. B pays less for a correct answer and much more for a confident mistake. How much would nudging the score help?',
       explain: 'Why exponentials and a logarithm?',
       deeper: (
         <>
@@ -283,7 +358,7 @@ export default lesson(
       caption:
         'The horizontal axis is the score for 4. Height is loss. The dashed line is the tangent at the dot. A positive slope means moving right increases loss.',
       takeaway:
-        'A steep slope means the same small nudge changes loss more. The slope predicts nearby changes, and its sign tells us which way to move. In a model, weights produce the score. How do we pass this information back to them?',
+        'For this loss the slope is the chance of 4 minus 1 if the target is 4, or minus 0 if it’s 5. So a correct but hesitant tutor gets a steeper slope than a confident one. How do we get from a score we set by hand to a weight that can learn?',
       explain: 'How can we calculate the slope exactly?',
       deeper: (
         <>
@@ -315,14 +390,14 @@ export default lesson(
         </>
       ),
       intro:
-        'Give each question a tag x. Use +1 for “2 + 2” and −1 for “2 + 3”. A weight w multiplies the tag. A bias b adds the same amount to either score for 4. Backpropagation follows these operations in reverse to find a loss slope for each parameter. Those slopes together form the gradient.',
+        'The slider can’t give two questions different answers at once. Give each question a tag x. Use +1 for “2 + 2” and −1 for “2 + 3”. A weight w multiplies the tag. A bias b adds the same amount to either score for 4. Backpropagation follows these operations in reverse to find a loss slope for each parameter. Those slopes together form the gradient.',
       tryThis:
-        'Step to the weight and bias slopes. Switch prompts. Which slope changes sign? Advance once more to apply an update.',
+        'Follow the arrows until you see both slopes. Switch questions. Which slope changes sign? Take the final step and check both questions.',
       Lab: Backward,
       caption:
         'The arrows follow the original calculation forwards, then carry slopes back. Only the last step changes the parameters. We invented these tags to distinguish two prompts. They teach no general rule of addition.',
       takeaway:
-        'Gradient descent subtracts each slope times a learning rate, here 0.5. Both records favour raising w, but they pull b in opposite directions. How should we combine their votes?',
+        'Gradient descent subtracts each slope times a learning rate, here 0.5. A hesitant correct answer produces a larger change than a confident one here. Both questions favour raising w, but they pull b in opposite directions. How should we combine their votes?',
       explain: 'Why multiply slopes going backwards?',
       deeper: (
         <>

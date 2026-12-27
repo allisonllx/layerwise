@@ -1,7 +1,8 @@
 import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import { Range, Choice } from '../../systems/controls';
-import type { SystemLesson } from '../../systems/types';
+import type { Story, SystemLesson } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
 import { Pair, Book } from '../ui';
 import { transform, forward, inverse, outer, inner, type Point } from './model';
 
@@ -228,8 +229,8 @@ function Joints() {
         <strong>Elbow {pair(elbow)}</strong>
         <br />
         Forearm heading {q1}° + ({q2}°) = {q1 + q2}°<br />
-        Add {pair({ x: tip.x - elbow.x, y: tip.y - elbow.y })} to reach the
-        hand.
+        Hand · {pair(elbow)} +{' '}
+        {pair({ x: tip.x - elbow.x, y: tip.y - elbow.y })} ≈ {pair(tip)}.
       </div>
     </div>
   );
@@ -265,7 +266,9 @@ function Frames() {
       <div className="sys-result" aria-live="polite">
         Hand in base frame <strong>{pair(target)}</strong>
         <br />
-        Rotate to {pair(rotated)}, then add {pair({ x, y: 0 })}.
+        Rotate to {pair(rotated)}, then add {pair({ x, y: 0 })}.<br />
+        Hand in library frame{' '}
+        <strong>{pair(transform(target, { x, y: 0 }, angle))}</strong>
       </div>
     </div>
   );
@@ -330,6 +333,36 @@ function Targets() {
   );
 }
 
+export const story: Story = {
+  title: (
+    <>
+      Which joint <em>should turn?</em>
+    </>
+  ),
+  setup:
+    'A returned book lies 60 cm to the right of the robot’s shoulder and 40 cm up the diagram. The arm points straight right. The first section is 60 cm long, the second 40 cm. Which joint would you turn a quarter turn anticlockwise?',
+  options: ['Turn the shoulder', 'Bend the elbow'],
+  responses: [
+    'The shoulder carries both sections with it. The hand ends up a full metre above the base. Try turning just the part beyond the elbow.',
+    'The elbow is directly below the book. Bending there sends the last 40 cm straight up to meet it. What happens when both joints turn?',
+  ],
+  Visual: ({ choice }) => (
+    <div>
+      <Arm q1={choice === 0 ? 90 : 0} q2={choice === 1 ? 90 : 0} />
+      <p className="sys-caption">
+        100 cm = 1 m. Read the hand’s position as (right, up) on the page,
+        measured from the shoulder.
+      </p>
+    </div>
+  ),
+};
+export const transfer: Question = [
+  'The robot gets a shorter forearm, just 0.20 m long. With the same 0.60 m upper arm, which book can it reach?',
+  ['0.30 m from the base', '0.70 m from the base', '0.90 m from the base'],
+  1,
+  'Fold the arm and the hand is 0.60 − 0.20 = 0.40 m away. Stretch it and the hand reaches 0.80 m. Only 0.70 m falls between those limits.',
+];
+
 const lesson: SystemLesson = {
   chapters: [
     {
@@ -341,21 +374,24 @@ const lesson: SystemLesson = {
         </>
       ),
       intro:
-        'A library robot reaches for a book. Its gold upper arm measures 0.60 m and its green forearm 0.40 m. Each joint can turn independently. Those two choices give it two degrees of freedom. If we know both angles, where is the hand?',
+        'Read a position as (x, y) in metres, first across, then up. The book is at (0.60, 0.40). The shoulder turns the gold 0.60 m section. The elbow bends the green 0.40 m section relative to the gold one. Each angle can change independently, giving the arm two degrees of freedom.',
       tryThis:
         'Leave the shoulder at 0° and bend the elbow to 90°. Then turn just the shoulder. Which parts of the arm move?',
       Lab: Joints,
       caption:
         'Top view in metres. Follow the dashed lines from the hand ring to read x across and y up. Positive angles turn anticlockwise. The book sits at (0.60, 0.40) m.',
       takeaway:
-        'The elbow turns relative to the first link. Add the two angles to get the second link’s direction. Adding both link displacements maps a point in joint space to a Cartesian position.',
+        'At (0°, 90°) the arm reaches 0.60 m right and 0.40 m up. Turn the shoulder and it carries both sections. The forearm’s direction is the sum of the two angles. Finding the hand from the angles is forward kinematics.',
       explain: 'How do two angles become x and y?',
       deeper: (
         <>
           <p>
             With the base at the origin facing right, a straight arm lies along
-            +x. A link of length L at angle θ contributes (L cos θ, L sin θ).
-            The joint configuration q = (q₁, q₂) fixes both directions.
+            +x. Call each rigid section a link. For an angle θ, cosine gives the
+            horizontal share of the link’s length and sine the vertical share.
+            At 45° both are about 0.71, so 0.40 m contributes about 0.28 m on
+            each axis. In general a link of length L contributes (L cos θ, L sin
+            θ). The joint configuration q = (q₁, q₂) fixes both directions.
           </p>
           <p>
             <Equation>{String.raw`x = 0.6\cos q_1+0.4\cos(q_1+q_2)`}</Equation>
@@ -378,14 +414,14 @@ const lesson: SystemLesson = {
         </>
       ),
       intro:
-        'The arm holds that right angle. The mobile base has turned and shifted, so the hand now misses the book. A coordinate frame specifies an origin and a set of directions. The arm reports positions in the base frame, while the book stays fixed in the library frame.',
+        'Lock the elbow at 90°. The arm still reports (0.60, 0.40), exactly the book’s coordinates. Yet the hand misses. Each measurement uses its own starting point and directions, called a coordinate frame. We measure the book in the fixed library frame and the hand in the moving base frame.',
       tryThis:
-        'Set the base x to zero. At 90°, which coordinate changes sign after the swap? Turn to 0° to line up with the book.',
+        'Set Base x to 0. With a 90° heading, where does the arm’s “right” point on the page? Turn to 0° and compare.',
       Lab: Frames,
       caption:
         'The short green axes travel with the base. The long axes belong to the library. The base slides along the library x-axis.',
       takeaway:
-        'Rotate the hand’s local offset by the base heading, then add the base position. Comparing coordinates before putting them in the same frame can create a phantom error.',
+        'At 90°, right points up and up points left. So (0.60, 0.40) becomes (−0.40, 0.60). Add the base’s position last. Now we can compare hand and book in the same frame. Can we work backwards from the book?',
       explain: 'How would the robot convert the book instead?',
       deeper: (
         <>
@@ -420,7 +456,7 @@ const lesson: SystemLesson = {
       caption:
         'The shaded band is the workspace. A miss shows a closest pose. The toy solver ignores collisions, joint stops, grip and wrist orientation.',
       takeaway:
-        'Two links of 0.60 and 0.40 m can reach radii from 0.20 to 1.00 m. An angle solution places the hand on paper. We still need a controller to move the robot there and stop.',
+        'Fold the arm and the two lengths subtract to 0.20 m. Stretch it and they add to 1.00 m. Between those limits the elbow can bend either way. Once we choose a pose, how do we move there and stop?',
       explain: 'Why are there usually two solutions?',
       deeper: (
         <>
@@ -448,10 +484,11 @@ const lesson: SystemLesson = {
   practice: (
     <>
       <p>
-        A robot’s action space is the set of commands its software can send. A
-        controller may accept joint angles or expose a Cartesian target and
-        solve for the joints internally. A wheeled base might instead accept
-        forward speed and turn rate.
+        Pairs of angles describe joint space. Pairs of x and y coordinates
+        describe Cartesian space. A robot’s action space is the set of commands
+        its software can send. A controller may accept joint angles or expose a
+        Cartesian target and solve for the joints internally. A wheeled base
+        might instead accept forward speed and turn rate.
       </p>
       <p>
         Two arms can share a Cartesian goal yet require different angles. A real

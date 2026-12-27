@@ -2,7 +2,8 @@
 import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import { Choice, Playback, Range } from '../../systems/controls';
-import type { SystemLesson } from '../../systems/types';
+import type { Story, SystemLesson } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
 import { Pair } from '../ui';
 import { defaults, examples, fit, plan, start } from './model';
 import { imagine } from './experiments';
@@ -26,7 +27,7 @@ function Paths() {
           label="Horizon"
           min={1}
           max={16}
-          unit=" moves"
+          unit={h === 1 ? ' move' : ' moves'}
           value={h}
           onChange={setH}
         />
@@ -42,7 +43,7 @@ function Paths() {
         actual={[start]}
         paths={candidates.map((c) => c.points)}
         chosen={selected?.points}
-        label={`Five forecasts over ${h} moves. ${best?.route ?? 'No proposal'} selected by planner.`}
+        label={`Five forecasts over ${h} ${h === 1 ? 'move' : 'moves'}. ${best?.route ?? 'No proposal'} selected by planner.`}
       />
       <div>
         <p className="sys-caption">
@@ -52,6 +53,12 @@ function Paths() {
             : 'The trolley spans x = 3 to 4 m.'}{' '}
           Pick a route to see its dashed forecast.
         </p>
+        {cfg.spread > 0 && (
+          <p className="sys-caption">
+            Replay each route with −1, +4 and +9 cm of drift per move. Reject it
+            if any replay hits. Compare the worst costs of the survivors.
+          </p>
+        )}
         <div className="aisle-costs">
           {candidates.map((c, i) => (
             <button
@@ -88,6 +95,23 @@ function Paths() {
           </p>
         )}
       </div>
+      {selected && (
+        <details className="sys-investigate">
+          <summary>Trace the cost of {selected.route}</summary>
+          <p className="sys-caption">
+            Add the size of each steering command in metres. Opposite turns both
+            cost effort.
+          </p>
+          <p className="sys-caption">
+            {selected.actions.map((a) => Math.abs(a).toFixed(3)).join(' + ')} ≈{' '}
+            {selected.nominal.effort.toFixed(3)} m.
+          </p>
+          <p className="sys-caption">
+            The forecast ends at y = {fixed(selected.points[h].y)} m. The shelf
+            is at y = 0, so the sideways gap is {fixed(selected.nominal.gap)} m.
+          </p>
+        </details>
+      )}
     </div>
   );
 }
@@ -182,6 +206,12 @@ function Actor() {
       <Playback frame={step} max={20} onChange={setStep} delay={380} />
       <div className="sys-result">
         <b>Update {step} · expected reward</b>
+        {step > 0 && (
+          <p>
+            Before training · imagined {fixed(history[0].expected)} · simulator{' '}
+            {fixed(history[0].actual)}
+          </p>
+        )}
         <p>
           Imagined ≈ {fixed(s.p)} × ({fixed(choices[0].imagined)}) +{' '}
           {fixed(1 - s.p)} × ({fixed(choices[1].imagined)}) ≈{' '}
@@ -199,6 +229,49 @@ function Actor() {
     </div>
   );
 }
+
+export const story: Story = {
+  title: (
+    <>
+      Is the straight route <em>clear?</em>
+    </>
+  ),
+  setup:
+    'The trolley starts 3 m down the aisle. Each move advances half a metre. The robot checks a straight route for five moves and reports no contact. What did the check establish?',
+  options: ['The whole trip is clear', 'Only the first 2.50 m are clear'],
+  responses: [
+    'Extend the dashed forecast by one move. The sixth half-metre step reaches the trolley. A plan can pass a short check and still fail on the way to the shelf.',
+    'Five moves cover 5 × 0.50 = 2.50 m. The first unchecked move reaches the trolley. How far ahead should we compare possible detours?',
+  ],
+  Visual: ({ choice }) => {
+    const h = choice === 0 ? 6 : 5;
+    const direct = plan(start, { ...defaults, horizon: h }).candidates[0];
+    return (
+      <div>
+        <Aisle
+          room={defaults}
+          actual={[start]}
+          chosen={direct.points}
+          label={
+            h === 6
+              ? 'Direct forecast ends at the trolley.'
+              : 'Direct forecast ends half a metre before the trolley.'
+          }
+        />
+        <p className="sys-caption">
+          Dashed forecast · {h} moves to x = {fixed(h * 0.5)} m. The shelf is at
+          8 m.
+        </p>
+      </div>
+    );
+  },
+};
+export const transfer: Question = [
+  'The robot is at x = 1 m. A barrier begins at x = 4 m. Each move advances 0.50 m. What is the shortest horizon that can include contact with the barrier?',
+  ['Three moves', 'Five moves', 'Six moves'],
+  2,
+  'The barrier is 4 − 1 = 3 m ahead. Six half-metre moves reach its edge, which counts as contact. Seeing that edge still leaves the separate question of whether the robot has room to turn.',
+];
 
 const lesson: SystemLesson = {
   chapters: [
@@ -220,12 +293,12 @@ const lesson: SystemLesson = {
         </>
       ),
       tryThis:
-        'Shorten the horizon to five moves. Why is Direct suddenly cheap? Return to eight and check three models.',
+        'Shorten the horizon to five moves. Why is Direct suddenly cheap? Return to eight. Which route might survive three different amounts of drift? Choose Three models.',
       Lab: Paths,
       caption:
-        'Five handmade proposals. The trolley and walls already include clearance for a point robot. The vertical green mark is the target at x = 8 m.',
+        'The green mark at 8 m is the shelf. The trolley and walls include clearance for the robot. Each metre of steering effort costs 0.2 here. Compare the sideways gap at the end of the forecast, even if it ends short of the shelf.',
       takeaway:
-        'A short rollout can end before the danger. Testing several possible drifts can favour a wider turn, even when the central forecast looks clear.',
+        'Five moves stop the forecast at 2.50 m, before the trolley. At eight moves the model favours Upper. Checking three possible drifts sends it wider. What if we discover the error only after we start moving?',
       explain: 'Where do the paths and their scores come from?',
       deeper: (
         <>
@@ -278,7 +351,7 @@ const lesson: SystemLesson = {
       caption:
         'Predicted paths start from the last planning position. Dots show alternatives. The comparison below the replay always reports complete runs.',
       takeaway:
-        'Feedback can correct a poor prediction before the path becomes unrecoverable. It also asks the planner to finish a fresh search between moves.',
+        'After three committed moves the model expects y = 0.86 m. The robot is 3 × 6 = 18 cm lower at 0.68 m. Replanning starts from the measured position. Could we use the model to learn a route preference before the trip instead?',
       explain: 'Which parts of navigation must a model learn?',
       deeper: (
         <>
@@ -314,21 +387,15 @@ const lesson: SystemLesson = {
           Can a robot practise <em>without driving?</em>
         </>
       ),
-      intro: (
-        <>
-          Instead of running a search for every choice, train a policy to pick
-          Upper or Lower. The model imagines a full delivery on each route and
-          assigns a reward. Each update makes the more rewarding route more
-          probable. The simulator independently scores those same commands.
-        </>
-      ),
+      intro:
+        'Start with a coin toss between Upper and Lower. The model imagines each full trip. Each update shifts the odds towards the route with the better imagined reward. The simulator scores the same commands separately. Expected reward is the average we’d see over many trips with those odds.',
       tryThis:
         'Play twenty updates. Keep the top shelf and raise the log offset to +6 cm. Compare the two expected rewards with update zero.',
       Lab: Actor,
       caption:
-        'Exact two-choice policy gradient with a fixed dynamics model. A contact earns −2. Otherwise reward is 1 minus shelf error in metres minus 0.1 times total steering in metres.',
+        'The shelf moves to y = +0.80 or −0.80 m. The score now rewards delivery. Contact earns −2. Otherwise start at 1, subtract the shelf error in metres and 0.1 times total steering in metres.',
       takeaway:
-        'A policy can get better at exploiting an inaccurate model. Before trusting its score, check what happens when the policy acts in an independent environment.',
+        'For the top shelf at +6 cm offset, the model favours Upper. On the simulated floor Upper hits the trolley. Training raises the imagined score while the simulator score falls. How should we test a policy before trusting it?',
       explain: 'How does Dreamer use an imagined future?',
       deeper: (
         <>

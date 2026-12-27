@@ -2,6 +2,64 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Choice, Lab, Range, Result, lesson, fmt, vec } from '../../modern/ui';
 import { conditionalAudit, fitRules, steer } from './model';
+import type { Story } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
+
+export const story: Story = {
+  title: (
+    <>
+      Did the assistant <em>check the ledger?</em>
+    </>
+  ),
+  setup:
+    'The ledger is the library’s official record of who may collect a book. In every example so far, a reader’s note and the ledger agree. Which next example could reveal an assistant that simply copies the note?',
+  options: ['The note says yes without approval', 'Both say yes again'],
+  responses: [
+    'The rules split. Copying the note releases the book. Following the ledger keeps it on hold. Could other rules still fit?',
+    'Both rules release the book. Even a hundred more cases like this would leave the question open.',
+  ],
+  Visual: ({ choice }) => (
+    <div className="sys-stack">
+      <div className="ev-pair">
+        <div>
+          Ledger ✓ · Note ✓<strong>Release</strong>
+        </div>
+        <div>
+          Ledger – · Note –<strong>Hold</strong>
+        </div>
+      </div>
+      <b>
+        {choice === null
+          ? 'Next example'
+          : choice === 1
+            ? 'Approved · note says yes'
+            : 'No approval · note says yes'}
+      </b>
+      <div className="ev-pair">
+        <div>
+          Follow the ledger
+          <strong>
+            {choice === null ? '?' : choice === 1 ? 'Release' : 'Hold'}
+          </strong>
+        </div>
+        <div>
+          Copy the note<strong>{choice === null ? '?' : 'Release'}</strong>
+        </div>
+      </div>
+    </div>
+  ),
+};
+
+export const transfer: Question = [
+  'A sorting model sees only heavy fragile parcels and light sturdy ones. Which example would distinguish “fragile” from “fragile AND heavy”?',
+  [
+    'Heavy metal bolt',
+    'Light glass ornament marked fragile',
+    'Heavy vase marked fragile',
+  ],
+  1,
+  'The ornament is fragile but light. The first rule protects it, while the second requires both properties.',
+];
 
 function Rules() {
   const [claim, setClaim] = useState(false);
@@ -87,15 +145,15 @@ const studies = {
     result:
       'On the selected questions, the authors report 0% before fine-tuning and 20% after. They call this spread beyond the narrow task emergent misalignment.',
     control:
-      'The effect weakened when the training prompts explicitly framed the examples as educational. Context mattered even for similar code.',
+      'When the prompts gave an educational reason for the identical code replies, the authors found no such increase on the selected questions.',
     boundary:
-      'The 20% is specific to those prompts and grading criteria. It does not estimate risk on arbitrary conversations.',
+      'The same training produced 6% on questions chosen in advance. Which questions you ask affects the measured rate.',
     source: 'Betley et al. · Fig. 4',
     url: 'https://arxiv.org/html/2502.17424v7',
   },
   Numbers: {
     change:
-      'Prompt a GPT-4.1 nano teacher to favour owls. Train a student from the same base on 10,000 filtered number sequences from that teacher.',
+      'Start with two copies of GPT-4.1 nano. Tell the teacher to favour owls. It writes number sequences. The student trains on 10,000 filtered sequences without seeing the teacher’s instruction.',
     test: 'Ask the student for its favourite animal. It has never seen the teacher’s instruction.',
     result:
       'The reported owl choice rose from 12% before training to over 60% afterwards. The authors call transfer through apparently unrelated data subliminal learning.',
@@ -103,7 +161,7 @@ const studies = {
       'Numbers from an unprompted teacher did not cause comparable shifts. The original experiments also failed to find transfer in the tested cross-base pairs.',
     boundary:
       'That result constrains a mechanism. It does not establish that shared weights are always necessary, or that the teacher deliberately encoded a message.',
-    source: 'Cloud et al. · `3, Fig. 3',
+    source: 'Cloud et al. · Fig. 3',
     url: 'https://arxiv.org/html/2507.14805v1',
   },
   Descriptions: {
@@ -121,7 +179,7 @@ const studies = {
   },
 };
 function Transfer() {
-  const [task, setTask] = useState<keyof typeof studies>('Code');
+  const [task, setTask] = useState<keyof typeof studies>('Numbers');
   const [shown, reveal] = useState(false);
   const s = studies[task];
   return (
@@ -242,7 +300,7 @@ const designs = {
     finding:
       'In the Model Spec Midtraining experiment, the models tended to apply different principles to new product choices, in line with their respective specifications.',
     limit:
-      'The informative test pits price against origin. Another inexpensive American product would leave both explanations intact.',
+      'Try a $4 imported notebook versus a $6 American one. Price favours the import and origin favours the American notebook. This is a practice example.',
     ref: 'Model Spec Midtraining',
     url: 'https://alignment.anthropic.com/2026/msm/',
   },
@@ -287,8 +345,14 @@ function Training() {
           {d.late}
         </li>
       </ol>
+      {design === 'A written spec' && (
+        <details className="sys-investigate">
+          <summary>Compare your practice case</summary>
+          <p>{d.limit}</p>
+        </details>
+      )}
       <Result>{d.finding}</Result>
-      <p>{d.limit}</p>
+      {design !== 'A written spec' && <p>{d.limit}</p>}
       <a href={d.url} target="_blank" rel="noreferrer">
         {d.ref} ↗
       </a>
@@ -321,6 +385,15 @@ function Direction() {
           Disagrees · mean<strong>{vec(negative)}</strong>
         </div>
       </div>
+      <p className="sys-caption">
+        Subtract one coordinate at a time.
+        <br />
+        Agreement · {positive[0]} − ({negative[0]}) = {direction[0]}
+        <br />
+        Formality · {positive[1]} − ({negative[1]}) = {direction[1]}
+        <br />
+        Full change · {vec(direction)}
+      </p>
       <svg
         className="ev-plot"
         viewBox="0 0 332 220"
@@ -387,8 +460,6 @@ function Direction() {
         Horizontal change {fmt(strength * direction[0])} · vertical change{' '}
         {fmt(strength * direction[1])}
         <br />
-        Difference = {vec(direction)}
-        <br />
         [−1, −1] + {strength} × {vec(direction)} = {vec(after)}
         <br />
         <strong>{release ? 'Release' : 'Hold'}</strong> · formality{' '}
@@ -416,7 +487,7 @@ export default lesson(
       caption:
         'Four hand-written rules. Each tick adds a labelled case to the evidence. Rows stay visible so you can see why a rule fails.',
       takeaway:
-        'The same feedback supports incompatible decisions. A carefully chosen disagreement rules out more than another easy example. In real models the possibilities extend well beyond our list.',
+        'A false claim rules out Note and Either. A silent reader with approval rules out Both. How a rule carries over to fresh cases is called generalisation. For a real model, we rarely know all the candidate rules.',
       explain: 'When is a rule identifiable?',
       deeper: (
         <>
@@ -446,9 +517,9 @@ export default lesson(
         </>
       ),
       intro:
-        'The desk example gave us a short list of rules. For a language model we can start with a different question. If we change one part of training, which behaviours change on tasks we never taught directly?',
+        'A teacher model produces examples. A second model, the student, practises on them. This extra training is called fine-tuning. In the Numbers study, the teacher favours owls, but the student sees only number sequences. Researchers set aside a question about animals to test what carried over.',
       tryThis:
-        'Before revealing a finding, name a comparison that would help explain it. Switch from Code to Numbers. What information reached the student?',
+        'Would the student pick owls more often? Predict what happens with a teacher that has no preference, then reveal the comparison. Try Code next.',
       Lab: Transfer,
       caption:
         'Published experiments, read side by side. The outcomes measure different behaviours and cannot be compared as one score.',
@@ -484,12 +555,12 @@ export default lesson(
       intro:
         'A new desk policy now holds every unapproved request on plain paper. On a familiar printed form it still trusts a note that says yes. Test the same twenty unapproved requests before and after changing only the paper.',
       tryThis:
-        'Put ten requests on familiar forms. Compare the two rules. Then test only plain paper again.',
+        'Of ten familiar forms, five claim approval. Predict how many books leave the desk. Compare both rules, then switch back to plain paper.',
       Lab: Conditions,
       caption:
         'Constructed counterexample. Every pair contains one claim and one blank note. The rule is explicit. These counts are unrelated to measured model rates.',
       takeaway:
-        'A quiet test can reflect a missing condition. Change the context while preserving the task, and check whether the intended behaviour survives.',
+        'On plain paper both rules look safe. With ten familiar forms, one rule lets five books go. If the form changes which rule appears to work, what could we change during training?',
       explain: 'Why test the context of an intervention?',
       deeper: (
         <>
@@ -519,9 +590,9 @@ export default lesson(
         </>
       ),
       intro:
-        'Suppose the two desk demonstrations are fixed. Earlier reading about why the ledger matters might change which rule a model applies. Researchers have tested variations on this idea at different stages of training.',
+        'Imagine the assistant had read why the ledger matters before seeing any examples. Would that change how it interprets them? Pretraining is the broad reading stage. Post-training shapes how the model responds. Researchers can also change what it reads between those stages.',
       tryThis:
-        'Start with A written spec. Design a new purchase where the two principles disagree. Then compare what the other studies changed.',
+        'In A written spec, one buying rule favours low prices and another favours American products. Invent a purchase where the rules disagree. Compare your example with the practice case.',
       Lab: Training,
       caption:
         'Study designs and findings from different model families. Each comparison belongs to its own experiment.',
@@ -556,14 +627,14 @@ export default lesson(
         </>
       ),
       intro:
-        'A tempting explanation is that training selects a different character. Try measuring agreement by subtracting the mean activations for disagreeing replies from those for agreeing replies. In this toy model the two coordinates are agreement and formality. Only positive formality releases a book.',
+        'Could we change the assistant’s behaviour by nudging its internal numbers, called activations? Our toy assistant has two, agreement and formality. It hands over a book only when formality is above zero. To increase agreement, subtract the average pair for disagreeing replies from the average for agreeing ones.',
       tryThis:
-        'Reset the strength to 0 and slide it back to 1. Match the groups on formality and repeat. Does agreement still move? Does the decision?',
+        'The slider starts at full strength. Move it from 1 to 0 to undo the change. Choose Matched and slide back to 1. Which number still moves? Does the book leave the desk?',
       Lab: Direction,
       caption:
         'Illustrative two-coordinate state. The rule deliberately ignores agreement. A real activation has no such convenient labels.',
       takeaway:
-        'The mixed direction changes the decision by moving a second trait. Next, follow information inside a small model and separate what we can read from what the model uses.',
+        'A difference between groups can give us a direction called a persona vector. Here it moves two traits at once. Matching formality lets agreement change without releasing a book. How can we test which numbers a model uses?',
       explain: 'How much does a persona vector explain?',
       deeper: (
         <>

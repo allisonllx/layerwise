@@ -1,7 +1,8 @@
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { Equation } from '../../../components/equation';
 import { useState } from 'react';
-import type { SystemLesson } from '../../systems/types';
+import type { Story, SystemLesson } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
 import { Range, Choice, Playback } from '../../systems/controls';
 import { Robot } from '../ui';
 import { aggregate, drive, ensemble, moves, recovery, straight } from './model';
@@ -140,6 +141,21 @@ function Steering({ dagger = false }: { dagger?: boolean }) {
             : data.map((p) => sign(p.y) + ' → ' + sign(p.a)).join('  ·  ')}
         </b>
       </div>
+      {dagger && data.length > 1 && (
+        <details className="sys-investigate">
+          <summary>Inspect the driver’s labels</summary>
+          {Array.from({ length: (data.length - 1) / moves }, (_, run) => (
+            <p key={run} className="sys-caption">
+              Run {run + 1} · offset → steer (cm)
+              <br />
+              {data
+                .slice(1 + run * moves, 1 + (run + 1) * moves)
+                .map((p) => sign(p.y) + ' → ' + sign(p.a))
+                .join('  ·  ')}
+            </p>
+          ))}
+        </details>
+      )}
       <Range
         label="Test drift per step"
         value={drift}
@@ -192,7 +208,7 @@ function Chunks() {
         onChange={setChange}
       />
       <Range
-        label="Preference for older plans · m"
+        label="Weight older plans more"
         value={decay}
         min={0}
         max={2}
@@ -243,12 +259,43 @@ function Chunks() {
           )
           .join(' + ')}
         <br />
-        <strong>Command {command.toFixed(2)} cm</strong> · true target{' '}
+        <strong>Target position {command.toFixed(2)} cm</strong> · true target{' '}
         {sign(target)} cm
       </div>
     </div>
   );
 }
+
+export const story: Story = {
+  title: (
+    <>
+      Will a perfect copy <em>stay on the line?</em>
+    </>
+  ),
+  setup:
+    'A librarian drives straight down the centre of an aisle. The robot copies every steering command perfectly. Its wheels drift 2 cm towards the top shelf on each move. The only instruction it learnt was “go straight”. Where will it be after eight moves?',
+  options: ['Still on the centre line', '16 cm above the line'],
+  responses: [
+    'Going straight adds no sideways correction. The offset grows from 2 cm to 4 cm and keeps growing. The driver never had to show how to get back.',
+    'Eight small slips add up to 8 × 2 = 16 cm. The robot copied the commands perfectly. Which extra example could keep the next slip from making things worse?',
+  ],
+  Visual: ({ choice }) => (
+    <div>
+      <Aisle path={choice === null ? [0] : drive(straight, 2).path} />
+      <p className="sys-caption">
+        {choice === null
+          ? 'Start at the first mark. Each gap is one move.'
+          : 'Dashed line · driver. Solid line · robot. Each dot marks a step.'}
+      </p>
+    </div>
+  ),
+};
+export const transfer: Question = [
+  'A different controller has three equally trusted targets for the same tick. Two plans say +6 cm, the newest says −3 cm. Which lane position does their vote request?',
+  ['+3 cm', '+6 cm', '−3 cm'],
+  0,
+  'Each plan gets one vote. The mean is (6 + 6 − 3) ÷ 3 = 3 cm. A new reading can change the command immediately without replacing the older plans.',
+];
 
 const lesson: SystemLesson = {
   chapters: [
@@ -260,23 +307,15 @@ const lesson: SystemLesson = {
           Why can a perfect copy <em>drift away?</em>
         </>
       ),
-      intro: (
-        <>
-          Our robot has a book to return. Now that it can estimate its position,
-          how should it steer? A driver shows it by remote control, or
-          teleoperation. We pair each observed offset from the centre with the
-          sideways move the driver requested. Behaviour cloning fits a policy, a
-          rule for choosing an action from an observation. Our clone simply
-          copies the nearest example.
-        </>
-      ),
+      intro:
+        'The librarian drives by remote control, or teleoperation. We record pairs such as “2 cm above centre → steer 2 cm down”. Learning a rule for choosing moves from these examples is behaviour cloning. Our rule, called a policy, finds the closest recorded offset and copies its move.',
       tryThis:
-        'Play the straight run with 2 cm of drift per move. Add recovery examples. Which error changes?',
+        'With drift at +2 cm, go to the end of Straight run. Switch to Recoveries too. Compare the final offset and the training error.',
       Lab: Steering,
       caption:
         'Synthetic steering log. Each move goes 25 cm forward. The dashed line is the centre. Training error is the mean absolute steering error on logged examples.',
       takeaway:
-        'A driver who stays on the line never shows how to get back. A small sideways bias takes the clone to unfamiliar offsets, where another missed correction lets the error grow.',
+        'Both policies copy every example perfectly. Only one knows to steer −2 cm at +2 cm. That cancels the next slip and holds the offset at 2 cm. How could we find the missing examples ourselves?',
       explain: 'How does a good fit hide a bad drive?',
       deeper: (
         <>
@@ -309,21 +348,15 @@ const lesson: SystemLesson = {
           Which mistakes should <em>the driver label?</em>
         </>
       ),
-      intro: (
-        <>
-          Collecting more straight runs gives the same example. Instead, let the
-          clone drive in simulation and ask the driver what they would do at
-          each offset it visits. Add those labels to the original log and fit
-          again. This loop is Dataset Aggregation, or DAgger.
-        </>
-      ),
+      intro:
+        'Let the clone drive in simulation. It visits 0, +2, +4 cm and so on. Ask the librarian how to steer at each of those offsets. Each answer is a label. Keep the old examples, add these labels and learn the rule again. Repeating this process is Dataset Aggregation (DAgger).',
       tryThis:
         'Compare None and +2 only. Reverse the test drift to −2 cm. Now add a second run in that direction.',
       Lab: Corrections,
       caption:
         'Eight expert labels per extra run, one before each move. An idealised driver requests a return to centre, capped at 4 cm. The driver never takes over during collection.',
       takeaway:
-        'The first pass teaches the robot to correct positive offsets. On the other side, zero is still its closest example. Collecting data under the learner’s policy can help, but the conditions you let it encounter still matter.',
+        'At −2 cm the nearest offset from the first run is 0, so the robot keeps going straight. The second run adds the missing −2 → +2 correction. We’ve taught it one move at a time. Could the driver show it a sequence instead?',
       explain: 'What exactly enters the dataset?',
       deeper: (
         <>
@@ -350,23 +383,15 @@ const lesson: SystemLesson = {
           Which plan gets to <em>steer now?</em>
         </>
       ),
-      intro: (
-        <>
-          So far each move shifted the robot by a few centimetres. Now the
-          controller wants a lane position to aim for. Can we plan several
-          targets ahead? Action Chunking with Transformers (ACT) learns to
-          predict a sequence of targets at once. Ask again every tick and
-          several plans overlap. Here the robot gets a new reading at tick 3.
-          Should it trust that reading immediately?
-        </>
-      ),
+      intro:
+        'Now ask for a lane position to aim for. A plan lists targets for the next three ticks, starting now. This sequence is an action chunk. Action Chunking with Transformers (ACT) learns to predict chunks. Request one every tick and the plans overlap. Which one should we trust when the reading changes?',
       tryThis:
         'At tick 3, favour older plans. Step forward twice. Switch to one bad reading and check how long its effect lasts.',
       Lab: Chunks,
       caption:
-        'Analytical example of ACT’s temporal ensemble. Each plan holds the latest absolute lane target for three ticks. The table shows six ticks of a scripted trace, with later columns for inspection. No network runs here.',
+        'Each row repeats the latest reading for three ticks. Read down the highlighted column to find the plans that can vote. Zero is a target and a dot means no vote. The example uses scripted readings.',
       takeaway:
-        'Temporal ensembling blends predictions for the same instant. It softens the first response to a bad reading, but can also delay a genuine correction. We still need a way to judge which route would actually deliver the book.',
+        'At tick 3, equal votes give (0 + 0 − 4) ÷ 3 ≈ −1.33 cm. Blending plans for the same instant is temporal ensembling. It softens a bad reading but can delay a real correction. How should we judge the whole trip?',
       explain: 'How does ACT train and combine plans?',
       deeper: (
         <>
@@ -378,6 +403,7 @@ const lesson: SystemLesson = {
             vote. Equal weights give (0 + 0 − 4) / 3 ≈ −1.33 cm.
           </p>
           <p>
+            Let m be the slider setting for how strongly to favour older plans.
             ACT numbers available votes from i = 0 for the oldest, assigns an
             unnormalised vote of exp(−mi), then divides each vote by the total.
             <Equation>{String.raw`w_i=\frac{e^{-mi}}{\sum_j e^{-mj}}`}</Equation>{' '}

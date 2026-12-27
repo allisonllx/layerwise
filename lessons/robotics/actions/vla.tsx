@@ -2,12 +2,13 @@
 import { useState } from 'react';
 import { Choice, Playback, Range } from '../../systems/controls';
 import type { SystemLesson } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
 import { Book } from '../ui';
 import {
   commands,
   decode,
   ground,
-  transfer,
+  transfer as scaleMoves,
   type Sign,
   type Scene,
   type Style,
@@ -252,9 +253,9 @@ function Tokens() {
       <div className="sys-result">
         {current ? (
           <>
-            Move {frame} · {signed(goal - current.x + current.delta)} mm left ÷{' '}
-            {commands - frame + 1} ≈ {signed(current.requested)} mm requested →
-            T{current.token} · {signed(current.delta)} mm
+            Move {frame} · {signed(goal - current.x + current.delta)} mm
+            remaining ÷ {commands - frame + 1} ≈ {signed(current.requested)} mm
+            requested → T{current.token} · {signed(current.delta)} mm
           </>
         ) : (
           'No tokens yet. Decode the first move.'
@@ -265,8 +266,9 @@ function Tokens() {
         {Math.abs(goal - cursor)} mm
       </div>
       <p className="sys-caption">
-        Tokens T0 to T{Number(levels) - 1} span −50 to +50 mm in steps of{' '}
-        {spacing} mm. Each cell shows the decoded move in mm.
+        {Number(levels)} tokens span −50 to +50 mm. That gives{' '}
+        {Number(levels) - 1} gaps of 100 ÷ {Number(levels) - 1} = {spacing} mm
+        each. T0 means −50 mm and T{(Number(levels) - 1) / 2} means stay still.
       </p>
     </div>
   );
@@ -276,7 +278,7 @@ function Experts() {
   const [style, setStyle] = useState<Style>('Steady');
   const [limit, setLimit] = useState(40);
   const [context, setContext] = useState('Source only');
-  const { sequence, end, assumed } = transfer(
+  const { sequence, end, assumed } = scaleMoves(
     style,
     limit,
     context === 'New limit',
@@ -291,7 +293,7 @@ function Experts() {
         onChange={setStyle}
       />
       <Choice
-        label="Scale given to the expert"
+        label="Scale given to the expert · source is 50 mm"
         options={['Source only', 'New limit']}
         value={context}
         onChange={setContext}
@@ -338,6 +340,13 @@ function Experts() {
   );
 }
 
+export const transfer: Question = [
+  'A third robot moves 60 mm for a command of 1. What command would move the book 15 mm to the right?',
+  ['0.25', '0.40', '0.60'],
+  0,
+  'Divide the desired distance by the distance for a full command. A quarter of 60 mm is 15 mm. The same command on the original 50 mm scale would move only 12.5 mm.',
+];
+
 const vla: SystemLesson = {
   chapters: [
     {
@@ -363,7 +372,7 @@ const vla: SystemLesson = {
       caption:
         'A hand-coded feature matcher, with coordinates in millimetres along the shelf. The arrow shows the chosen bay. The robot still has to move the book.',
       takeaway:
-        'A subgoal such as “align with the right bay” can stay separate from the controller. Even with a perfect match, the robot needs a way to express physical actions.',
+        'The ring can move from right to left while the words stay the same. With both signs hidden, neither bay scores a match, so our rule holds the book. Once a bay is visible, how can we turn its position into a move?',
       explain: 'From two features to a VLA',
       deeper: (
         <>
@@ -398,21 +407,15 @@ const vla: SystemLesson = {
           Can a token mean <em>move right?</em>
         </>
       ),
-      intro: (
-        <>
-          Fix the ring at +120 mm. Slide the book sideways in four moves. RT-2
-          and the original OpenVLA express actions as tokens. Our decoder has a
-          small vocabulary of distances. It emits one token at a time, using
-          earlier choices to decide the next. This is autoregressive generation.
-        </>
-      ),
+      intro:
+        'Put the ring back at +120 mm. The book has four moves to get there. RT-2 and the original OpenVLA use action tokens, symbols for actions. Here each token means one distance. The decoder chooses the next token using the moves it already chose. This is autoregressive generation.',
       tryThis:
-        'Step through all four tokens from zero. Why is the last move larger? Keep the last frame and try eleven tokens, then move the start by 5 mm.',
+        'Play all four tokens from zero. Why is the last move larger? At the last frame choose eleven tokens, then start at +5 mm. Can a smaller spacing still miss?',
       Lab: Tokens,
       caption:
         'Rule-based decoder. At each step divide the remaining displacement by the moves left. Round to the nearest token, breaking ties away from zero. The book previews a prefix before execution.',
       takeaway:
-        'More tokens can make smaller distances representable. The decoder still makes four serial choices. A different output head can predict a continuous chunk instead.',
+        'With five tokens, three +25 mm moves leave 45 mm. The nearest token is +50 mm, so the book overshoots by 5 mm. More tokens shrink the gaps. Could we ask for exact distances and get all four at once?',
       explain: 'What does a real token decoder learn?',
       deeper: (
         <>
@@ -446,21 +449,15 @@ const vla: SystemLesson = {
           Does the same command travel <em>as far?</em>
         </>
       ),
-      intro: (
-        <>
-          Return to zero. A continuous action expert like the one in π0 can
-          propose all four moves together, conditioned on the scene, instruction
-          and robot state. The source robot reads 1 as +50 mm. A second robot
-          reads 1 as its own travel limit. What happens if we copy the commands?
-        </>
-      ),
+      intro:
+        'An action expert is the part of a model such as π0 that can propose a whole sequence of continuous commands. A command of 1 means the full distance a robot can move in one step. On the original robot that’s 50 mm. What if we send its four commands to a robot with a 40 mm limit?',
       tryThis:
         'Give the expert the new limit. Then lower it to 30 mm. Compare Steady with Slow finish. Can both reach the same bay?',
       Lab: Experts,
       caption:
-        'Analytical endpoint with one target chunk per prompt. Steady requests 30 mm four times. Slow finish requests 40, 40, 25 and 15 mm. Values are rounded only for display.',
+        'These two example plans are fixed. Steady asks for 30 mm four times. Slow finish asks for 40, 40, 25 and 15 mm. A capped move loses the excess. The calculation uses unrounded values.',
       takeaway:
-        'A shared prompt cannot remove physical limits. To compare possible moves before acting, we need a prediction of what each move would change.',
+        'At a 30 mm limit, four steady moves reach 120 mm. Slow finish loses 10 mm on each of its first two moves. Knowing the limit helps us predict the shortfall. Can the robot learn what a command will do from experience?',
       explain: 'What does a continuous action expert add?',
       deeper: (
         <>

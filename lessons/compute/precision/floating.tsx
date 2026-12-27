@@ -34,17 +34,29 @@ function Fields({ format, input }: { format: FloatKind; input: number }) {
               '. '
             : ''}
           {sign ? 'Negative' : 'Positive'} sign.{' '}
+          {bits[1] === '01111' && (
+            <>In 01111, the ones contribute 8 + 4 + 2 + 1 = 15. </>
+          )}
           {normal
-            ? 'Exponent ' +
+            ? 'Exponent field ' +
               parseInt(bits[1], 2) +
-              ' minus its bias ' +
+              ' minus the format’s fixed offset ' +
               bias +
               ' gives ' +
               exp +
               '.'
             : 'Zero exponent field. The leading digit is 0 for this tiny number.'}{' '}
-          The fraction adds {mantissa} {mantissa === 1 ? 'part' : 'parts'} in{' '}
-          {2 ** f}.
+          {mantissa === 2 ** (f - 1) ? (
+            <>
+              The first fraction bit contributes one half. That’s {mantissa} of
+              the {2 ** f} equal parts.
+            </>
+          ) : (
+            <>
+              The fraction adds {mantissa} {mantissa === 1 ? 'part' : 'parts'}{' '}
+              in {2 ** f}.
+            </>
+          )}
         </p>
         <Equation>{String.raw`${sign ? '-' : ''}\left(${Number(normal)}+\frac{${mantissa}}{2^{${f}}}\right)\,2^{${exp}}=${value}`}</Equation>
       </div>
@@ -73,12 +85,26 @@ export function BitBudget() {
         onChange={choose}
       />
       <Fields format={fmt} input={x} />
+      <details className="sys-investigate">
+        <summary>How do I read those zeros and ones?</summary>
+        <p>
+          Try 1.5 in FP16. From right to left the exponent places double each
+          time, from 1 to 2, 4, 8 and 16. Add the places marked 1. Subtract 15,
+          the offset called the bias, to get zero. No doubling or halving is
+          needed.
+        </p>
+        <p>
+          The fraction places are halves, quarters, eighths and so on. Only the
+          first is set. Add that half to the implied leading 1. The sign bit 0
+          leaves the result positive.
+        </p>
+      </details>
       <table className="precision-table">
         <thead>
           <tr>
             <th>Format</th>
             <th>Stored</th>
-            <th>Step above |value|</th>
+            <th>Gap above magnitude</th>
           </tr>
         </thead>
         <tbody>
@@ -115,11 +141,15 @@ export function BitBudget() {
                     <span>{info.value}</span>
                     <span>{info.value + info.step}</span>
                   </div>
-                  <i
-                    style={{ left: (100 * (x - info.value)) / info.step + '%' }}
-                  >
-                    <b>{x}</b>
-                  </i>
+                  <div className="precision-track">
+                    <i
+                      style={{
+                        left: (100 * (x - info.value)) / info.step + '%',
+                      }}
+                    >
+                      <b>{x}</b>
+                    </i>
+                  </div>
                 </div>
               </>
             )}
@@ -172,6 +202,10 @@ export function EightBits() {
           ))}
         </tbody>
       </table>
+      <p className="sys-caption">
+        At its highest scale, 256, E4M3FN reserves the last fraction code for an
+        invalid number. Its largest value is (1 + 6/8) × 256 = 448.
+      </p>
       <Result>
         {x > 448
           ? 'E4M3FN clips here. E5M2 spends its extra exponent bit on reach.'
@@ -185,12 +219,13 @@ export function EightBits() {
 
 export function Microscale() {
   const [peak, set] = useState(6),
+    [index, select] = useState(1),
     [kind, choose] = useState<'MXFP4' | 'MXFP8'>('MXFP4');
   const xs = [...weights(1), ...weights(1), ...weights(1), ...weights(peak)];
   const k = kind === 'MXFP4' ? 'E2M1' : 'E4M3FN',
     result = microBlock(xs, k),
     { scale, exponent, lost, bytes, rows } = result;
-  const sample = rows[1];
+  const sample = rows[index];
   return (
     <Lab>
       <Choice
@@ -209,24 +244,39 @@ export function Microscale() {
       </div>
       <div>
         <p className="sys-caption">
-          Restored values · tan cells lost a nonzero weight
+          Pick a restored value. Tan cells lost a nonzero weight.
         </p>
         <ol className="precision-block">
           {rows.map((r, i) => (
-            <li
-              key={i}
-              data-lost={r.code === 0}
-              data-pick={i === 1}
-              aria-label={r.x + ' becomes ' + r.restored}
-            >
-              {r.restored}
+            <li key={i} data-lost={r.code === 0} data-pick={i === index}>
+              <button
+                aria-label={
+                  'Weight ' + (i + 1) + ', ' + r.x + ' becomes ' + r.restored
+                }
+                aria-pressed={i === index}
+                onClick={() => select(i)}
+              >
+                {r.restored}
+              </button>
             </li>
           ))}
         </ol>
       </div>
       <Result>
-        Weight 2 · {sample.x} ÷ {scale} → code {sample.code}. Multiply by{' '}
-        {scale} to recover <b>{sample.restored}</b>.<br />
+        <strong>
+          Weight {index + 1} · original {sample.x} → restored {sample.restored}
+        </strong>
+        <br />
+        {sample.x} ÷ {scale} = {sample.x / scale} → code {sample.code}. Multiply
+        by {scale} to recover <b>{sample.restored}</b>.
+        <br />
+        {kind === 'MXFP4' && Math.abs(sample.x / scale) === 0.25 && (
+          <>
+            The magnitude 0.25 is halfway between 0 and 0.5. The even code gives
+            0.
+            <br />
+          </>
+        )}
         {lost} of 32 vanish · {bytes - 1} bytes for codes + 1 for scale ={' '}
         {bytes} bytes.
       </Result>

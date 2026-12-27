@@ -1,6 +1,8 @@
 import { Equation } from '../../../components/equation';
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { useState } from 'react';
+import type { Story } from '../../systems/types';
+import type { Question } from '../../../components/prediction';
 import {
   Lab,
   Range,
@@ -11,6 +13,61 @@ import {
   fmt,
 } from '../../modern/ui';
 import { A, B, dot, traffic } from './model';
+
+export const story: Story = {
+  title: (
+    <>
+      How much for <em>the basket?</em>
+    </>
+  ),
+  setup:
+    'You want one apple, two pears and three plums. The table shows the price of one fruit at each stall. What would the whole basket cost at the market?',
+  options: ['$6', '$13'],
+  responses: [
+    'That buys one of each. For two pears you pay twice the pear price, and for three plums you pay three times the plum price.',
+    'Yes. The pears and plums each cost $6, plus $1 for the apple. To price the same basket at the farm, which numbers can you reuse?',
+  ],
+  Visual: ({ choice }) => (
+    <table className="mm-receipt">
+      <thead>
+        <tr>
+          <th>Fruit</th>
+          <th>Count</th>
+          <th>Farm</th>
+          <th>Market</th>
+        </tr>
+      </thead>
+      <tbody>
+        {['Apple', 'Pear', 'Plum'].map((name, i) => (
+          <tr key={name}>
+            <th>{name}</th>
+            <td>{A[0][i]}</td>
+            <td>${B[i][0]}</td>
+            <td>
+              {choice !== null && A[0][i] + ' × '}${B[i][1]}
+              {choice !== null && ' = $' + A[0][i] * B[i][1]}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+      {choice !== null && (
+        <tfoot>
+          <tr>
+            <th colSpan={3}>Market total</th>
+            <td>${dot(0, 1).sum}</td>
+          </tr>
+        </tfoot>
+      )}
+    </table>
+  ),
+};
+
+export const transfer: Question = [
+  'A 6 × 4 result uses 4 × 4 tiles. Each answer needs three terms, processed in pairs. What fraction of the issued arithmetic is useful?',
+  ['9/16', '3/4', 'All of it'],
+  0,
+  'Six of eight rows are real. Three of four term slots are real. Multiply those fractions to count work that passes both tests, (6/8) × (3/4) = 9/16.',
+];
 
 function Product() {
   const [row, setRow] = useState(0),
@@ -70,6 +127,16 @@ function Product() {
           (_, k) => (k ? ' + ' : '') + A[row][k] + ' × ' + B[k][col],
         )}{' '}
         = <strong>{sum}</strong>
+        <br />
+        Basket {row}, price list {col}.{' '}
+        {step === 2
+          ? 'That covers all three fruits.'
+          : 'Next, add ' +
+            A[row][step + 1] +
+            ' × ' +
+            B[step + 1][col] +
+            ' for the ' +
+            (step === 0 ? 'pears.' : 'plums.')}
       </Result>
       <Playback key={row + '-' + col} frame={step} max={2} onChange={seek} />
     </Lab>
@@ -90,7 +157,7 @@ function Tiles({ edges = false }: { edges?: boolean }) {
   return (
     <Lab>
       <Choice
-        label="Outputs per block · square tile side"
+        label="Square tile side · outputs per row"
         options={['1', '2', '4']}
         value={side}
         onChange={setSide}
@@ -165,16 +232,25 @@ function Tiles({ edges = false }: { edges?: boolean }) {
       </div>
       {edges ? (
         <p>
-          Writes · {m * n} valid, {height * width - m * n} masked. Each dot
-          product runs {cost.rounds} {cost.rounds === 1 ? 'pair' : 'pairs'}
-          {k % 2 ? ', with one zero-filled term.' : '.'}
+          {cost.rows} block {cost.rows === 1 ? 'row' : 'rows'} × {cost.cols}{' '}
+          across. {m * n} valid outputs, {height * width - m * n} skipped. Each
+          valid output needs {k} of {2 * cost.rounds} term slots.
+          <span className="mm-terms" aria-label="Term slots for one output">
+            {Array.from({ length: 2 * cost.rounds }, (_, i) => (
+              <span key={i} data-real={i < k}>
+                {i < k ? i + 1 : '×'}
+              </span>
+            ))}
+          </span>
         </p>
       ) : (
         <>
           <p>
-            One block reads {4 * size} values for {size * size}{' '}
-            {size === 1 ? 'output' : 'outputs'} in this step. It keeps the sums
-            while the inputs move along K.
+            Terms {kStep * 2 + 1} and {kStep * 2 + 2}. One block reads{' '}
+            {2 * size} from A and {2 * size} from B. Each value feeds {size}{' '}
+            {size === 1 ? 'output' : 'outputs'}. Across both steps and all
+            blocks that’s {4 * size} × 2 × {cost.rows * cost.cols} ={' '}
+            {cost.reads} reads.
           </p>
           <Playback frame={kStep} max={1} onChange={seek} />
         </>
@@ -190,10 +266,15 @@ function Tiles({ edges = false }: { edges?: boolean }) {
               {cost.useful} of {cost.issued}
             </strong>{' '}
             operations useful ({fmt((100 * cost.useful) / cost.issued)}%)
+            <br />
+            {m * n} outputs × {k} terms × 2 operations = {cost.useful}. The loop
+            runs {height * width} × {2 * cost.rounds} × 2 = {cost.issued}.
           </>
         ) : (
           <>
             <strong>{fmt(cost.intensity)}</strong> useful operations per byte
+            <br />
+            16 outputs × 4 terms × 2 operations = 128 operations.
           </>
         )}
       </Result>
@@ -250,19 +331,20 @@ export default lesson(
       ),
       intro: (
         <>
-          A model might represent each token with three numbers. To score a
-          feature, multiply those numbers by three weights and add the products.
-          Stack tokens in rows of A and features in columns of B. PyTorch writes
-          the whole calculation as <code>C = A @ B</code>.
+          Each row of A lists the apples, pears and plums in one basket. Each
+          column of B lists one stall’s prices in that same order. Multiply
+          matching entries and add them. That’s a <strong>dot product</strong>.
+          Doing this for every row and column gives the table of totals C, a
+          matrix product written <code>C = A @ B</code> in PyTorch.
         </>
       ),
       tryThis:
-        'Play the first score, then choose another cell of C in the same row. Which inputs can you keep?',
+        'Finish the market total in row 0, column 1. Predict the farm total in column 0. Pick that cell in C and step through to check.',
       Lab: Product,
       caption:
-        'Indices start at zero. The dark cells show the current pair. A dot in C marks an unselected score.',
+        'Count from zero. The dark cells show the current pair. A dot marks an unselected total. The third stall gives apples away.',
       takeaway:
-        'Moving across C changes the weights but keeps the same token. A block of GPU threads can share that token instead of fetching it for every score.',
+        'Across C the basket stays fixed. In a neural network the same row can hold measurements and the prices become weights. A team of GPU threads can fetch a row once and share it across several outputs.',
       explain: 'How does this scale to larger matrices?',
       deeper: (
         <p>
@@ -283,9 +365,9 @@ export default lesson(
         </>
       ),
       intro:
-        'C has M rows and N columns. Each score takes K terms. Here M = N = K = 4. Give a block a square of outputs, called a tile. It loads two terms at a time. Each value from A serves a whole row of the tile, and each value from B serves a column.',
+        'Scale up to four rows (M), four columns (N) and four pairs of numbers per answer (K). A team of GPU threads, called a block, takes a square of answers called a tile. We chose a loop that handles two pairs per step and keeps each running sum. Count one multiply and one add per pair.',
       tryThis:
-        'Switch from side 1 to 2. Step through the highlighted block and check how the total reads change.',
+        'Double the tile side. Does the block now read twice or four times as many inputs? Check both the highlighted block and the total for all 16 answers.',
       Lab: Tiles,
       caption:
         'Green marks the inputs for the gold output tile. We count 2 bytes per input, 4 per final sum and no reuse between blocks.',
@@ -311,12 +393,12 @@ export default lesson(
         </>
       ),
       intro:
-        'Real shapes rarely line up this neatly. This kernel runs whole tiles, supplies zero for missing inputs and masks out stores past the end of C. A masked store writes nothing. The arithmetic on those extra slots still costs work.',
+        'Try five rows and seven columns of answers, each with five terms. A 4 × 4 tile won’t divide those rows evenly. The loop still processes two terms per step. For a missing term it supplies zero without reading any bytes. It also skips writes outside C. We call these skipped memory accesses masking. The extra arithmetic still happens.',
       tryThis:
         'Set M, N and K to 4. Increase one at a time to 5. Which change adds an entire row of blocks?',
       Lab: () => <Tiles edges />,
       caption:
-        'Alternating colours separate tiles. Dots are valid outputs and crosses are discarded. K rounds up to a pair even for a single term.',
+        'Alternating colours separate tiles. Dots are valid outputs. The strip below shows the terms for one output in pairs. A cross marks unused work.',
       takeaway:
         'A smaller tile can waste less arithmetic while fetching more data. The GPU can also impose a fixed tile size inside a block. That’s where matrix instructions come in.',
       explain: 'How would a kernel handle a missing term?',

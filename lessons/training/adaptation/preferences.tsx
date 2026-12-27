@@ -113,8 +113,9 @@ function Reward() {
         symmetric
       />
       <p className="sys-caption">
-        Subtract half the gradient to get each new score. Step forward to use
-        the right column.
+        The chosen score’s gradient is its predicted preference minus 1, here{' '}
+        {fmt(r.confidence)} − 1 ≈ {fmt(r.confidence - 1)}. The other has the
+        opposite sign. Subtract half each gradient.
       </p>
       <div className="ad-update">
         <b>Reply</b>
@@ -128,12 +129,13 @@ function Reward() {
         <span>{fmt(r.five + 0.5 * r.gradient)}</span>
       </div>
       <Result>
-        Preferred score − other score = {fmt(r.margin)}
+        Gap ≈ {fmt(win === 1 ? r.four : r.five)} − (
+        {fmt(win === 1 ? r.five : r.four)}) ≈ {fmt(r.margin)}
         <br />
         Predicted preference for {answer} ·{' '}
         <strong>{(100 * r.confidence).toFixed(1)}%</strong>
         <br />
-        Pair loss {fmt(r.loss)} · generator unchanged
+        Pair loss ≈ −ln({fmt(r.confidence)}) ≈ {fmt(r.loss)} · writer unchanged
       </Result>
       <Playback frame={step} max={6} onChange={seek} />
     </Lab>
@@ -194,12 +196,17 @@ function Direct() {
         ))}
       </div>
       <p className="sys-caption">
-        A positive log ratio means this writer is more likely to give that reply
-        than the reference. Scale the difference by β.
+        Take the natural log of each division. A positive result means the
+        writer now favours that reply more than the reference did. Subtract the
+        rejected reply’s result from the chosen one and scale by β. This gives
+        the new gap, or margin.
       </p>
       <p>
         Margin = {beta} × ({fmt(answer === '4' ? r.ratio4 : r.ratio5)} − (
         {fmt(answer === '4' ? r.ratio5 : r.ratio4)})) ≈ {fmt(r.margin)}
+        <br />
+        As with the scorer, apply sigmoid to the margin. This pair gets{' '}
+        {(100 * r.confidence).toFixed(digits)}% confidence.
         <br />
         Pair loss {precise(r.loss)} · gradient {precise(r.gradient)}
         <br />
@@ -236,12 +243,12 @@ export default lesson(
         </>
       ),
       intro:
-        'A tutor gets two completed answers to the same question. They can mark the better one without giving either a score. Should that comparison teach a model to judge replies, or teach the writer to produce different replies?',
+        'Suppose two drafts come back and a tutor circles the better one. There’s no grade, just a choice. Could we use that mark to teach a judge to rank future drafts? Or could the writer itself learn? Keep the replies as short as possible, 4 or 5, so we can follow either update.',
       tryThis:
         'Choose 4, then send the same comparison down both paths. Which numbers stay fixed? Try a mistaken vote for 5.',
       Lab: Roles,
       caption:
-        'Two independent runs from a tie. Green marks the quantities being trained. Both use a step size of 0.5. The next two chapters reconstruct these updates.',
+        'Both runs start from a tie. The reference is a frozen copy of the original writer. Green marks the quantities being trained. Both use a step size of 0.5. The next two chapters reconstruct these updates.',
       takeaway:
         'A reward model gives a reply a score. A policy gives a reply a probability. A reference records how the writer behaved before training. Start with the scorer and leave the other two alone.',
       explain: 'Why keep a fixed reference?',
@@ -264,7 +271,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Give each reply one adjustable score. Subtract the rejected score from the chosen score. A gap of zero predicts a coin flip. Widen the gap and the scorer becomes more confident the tutor picked that reply. The sigmoid curve converts this gap to a probability.',
+        'Give each reply one adjustable score. Subtract the rejected score from the chosen score. A gap of zero predicts a coin flip. Widen the gap and the scorer becomes more confident the tutor picked that reply. Applying softmax to two scores is the same as applying a curve called sigmoid to their gap.',
       tryThis:
         'Take two steps. Raise both starting scores together. Does the predicted preference move? Now give the tutor the wrong label.',
       Lab: Reward,
@@ -302,14 +309,14 @@ export default lesson(
         </>
       ),
       intro:
-        'Keep the vote but put the scorer away. Direct preference optimisation (DPO) compares today’s writer with a frozen copy. Has the chosen reply gained more ground than the rejected one? Each gap slider sets the log odds of 4 over 5. Zero means a tie.',
+        'Keep the vote but put the scorer away. Direct preference optimisation (DPO) compares today’s writer with a frozen copy. Has the chosen reply gained more ground than the rejected one? Each gap slider sets the natural log of the chance of 4 divided by the chance of 5. These are log odds. Zero means a tie. We call the writer’s probabilities its policy.',
       tryThis:
         'Raise the policy gap to 2. Then move the reference to 2 as well. Compare gradients. Flip the label and check which way 4 moves.',
       Lab: Direct,
       caption:
-        'One offline pair, two possible tokens. The reference control changes the starting scenario. Its parameters stay fixed during the update. Displayed numbers are rounded.',
+        'One saved pair, two possible tokens. Only the writer changes during the update. The gradient on z is pair confidence minus 1, multiplied by β for a chosen 4 or −β for a chosen 5. Displayed numbers are rounded.',
       takeaway:
-        'DPO can learn from saved replies without sampling new ones. Next we’ll let the policy generate its own reply and learn from the reward it actually receives.',
+        'The same vote taught the judge to rank replies or moved the writer’s odds directly. A high pair confidence needn’t mean a high chance of writing the answer. It measures change relative to the reference. Next we’ll let the policy generate its own reply and learn from the reward it actually receives.',
       explain: 'How do the log ratios become a gradient?',
       deeper: (
         <>
