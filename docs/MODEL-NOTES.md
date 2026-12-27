@@ -4,9 +4,9 @@
 
 ## Follow a token through the transformer
 
-Start with a short introduction, then choose a token to follow through twelve connected steps. Its word stays the same while its numerical representation changes. The selected token stays with you as you navigate.
+Follow the canoe and cash examples through eleven chapters. The prediction chapter ends the forward pass. In [the classifier experiment](teaching/images/journeys/bank.png) you train a separate weight to see which representation distinguishes two meanings of the same word. The recap returns to both results.
 
-Each step follows the same rhythm:
+Use these controls during the forward pass.
 
 1. **Read the question** and the short “Watch for” cue.
 2. **Explore the animation** using Play, Pause, Replay, or the scrubber. Playback never advances the lesson; multi-operation steps also let you select individual stages.
@@ -47,7 +47,7 @@ Playback starts paused, supports scrubbing and complete-result shortcuts, and pa
 
 ## About the transformer model
 
-All numerical calculations run in the browser using deterministic, **untrained illustrative weights**.
+The Transformer uses deterministic, **untrained illustrative weights** throughout. The [one-weight classifier](../lessons/transformer/lib/bank.ts) runs in the browser and learns from just two labels. It cannot change the Transformer’s next-token distribution.
 
 | Setting | Value |
 | --- | --- |

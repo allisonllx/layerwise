@@ -10,14 +10,14 @@ Layerwise has eight interactive tracks covering neural networks, training, infer
 
 ## Chapter overview
 
-### 01 · Models and methods
+### 01 · Inside AI models
 
 Pick any lesson. If you’re new to neural networks, start with the CNN. You can see exactly which pixels contribute to a prediction.
 
 | Lesson | Question | Try it |
 | --- | --- | --- |
-| [01 · Transformer](https://learn-layerwise.vercel.app/transformer) | How does a model know which “bank” you mean? | Swap a word and follow the change through attention to the next prediction. |
-| [02 · CNN](https://learn-layerwise.vercel.app/cnn) | How can a network tell a T from an L? | Find an edge on a lighthouse, then train three filters to recognise letters. |
+| [01 · CNN](https://learn-layerwise.vercel.app/cnn) | How can a network tell a T from an L? | Find an edge on a lighthouse, then train three filters to recognise letters. |
+| [02 · Transformer](https://learn-layerwise.vercel.app/transformer) | How can context change a prediction? | Swap a clue and train a classifier on two meanings of “bank”. |
 | [03 · CLIP](https://learn-layerwise.vercel.app/clip) | How do pictures and words learn to match? | Compare image and text scores before and after a training step. |
 | [04 · Diffusion](https://learn-layerwise.vercel.app/diffusion) | How can random noise become a handwritten digit? | Follow a denoiser’s predictions as a digit takes shape. |
 | [05 · Mamba](https://learn-layerwise.vercel.app/mamba) | How does a model remember a clue after it disappears? | Move a starred letter and compare what two memory rules retain. |
@@ -147,7 +147,7 @@ A passenger wants to take a bicycle on the ferry. The [retrieval guide](docs/ret
 
 The lessons use small examples so you can inspect individual calculations. Systems timings and speedups come from illustrative models. They are not hardware benchmarks.
 
-- [Worked examples and teaching review](docs/teaching/README.md) walks through the revised figures, mathematical checks and optional questions across all eight tracks.
+- [Teaching walkthrough](docs/teaching/learning-journey.md) includes worked examples, screenshots, review findings and a [chapter checklist](docs/teaching/coverage.md) for all eight tracks.
 - [Model notes](docs/MODEL-NOTES.md) cover training examples, recorded data, assumptions and validation scripts.
 - [Training and alignment guide](docs/training/README.md) follows each loss, gradient and update.
 - [GPU programming guide](docs/compute/README.md) explains the kernel lab’s cost model and limitations.

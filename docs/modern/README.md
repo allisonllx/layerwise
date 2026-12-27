@@ -1,6 +1,6 @@
 # Modern LLMs
 
-Choose **Modern LLMs** at `/#modern` or open `/modern/position`. If queries, keys and values are new to you, start with `/transformer#attention`. The eight lessons span 29 chapters and follow two questions. What should a model keep from earlier tokens? What should it pass to later layers?
+Choose **Modern LLMs** at `/#modern` or open `/modern/position`. If queries, keys and values are new to you, start with `/transformer#attention`. The eight lessons span 34 numbered chapters with seven optional opening scenes and follow two questions. What should a model keep from earlier tokens? What should it pass to later layers?
 
 Every chapter has an experiment, a calculation you can inspect and a **Where is this used?** note. The examples use explicit vectors, synthetic scores and idealised cost counts. No trained model runs here. A rotation identity, path in an attention mask or reduction in stored bytes cannot predict task quality, retrieval accuracy or elapsed GPU time.
 
@@ -9,7 +9,7 @@ Every chapter has an experiment, a calculation you can inspect and a **Where is 
 1. **Position and order** · `/modern/position#rotation`\
    Slide the key and query by the same number of steps. With q = [1, 0.5], k = [0.5, 1] and the query rotated an extra angle a, the dot product is cos(a) + 0.75 sin(a). A gap of two means 60° here, for a score of about 1.15. The starting angle cancels. A single pair repeats, and the gap cannot determine the score without the content. Compare [sinusoids](https://arxiv.org/abs/1706.03762), [relative representations](https://arxiv.org/abs/1803.02155), [ALiBi](https://arxiv.org/abs/2108.12409) and [RoFormer](https://arxiv.org/abs/2104.09864).
 2. **Longer contexts** · `/modern/context#bands`\
-   With four frequency pairs and 8× extension, PI divides every frequency by eight. Fixed NTK-aware scaling divides successive pairs by 1, 2, 4 and 8. The YaRN view uses the continuous ramp in frequency space and omits attention temperature. The LongRoPE controls explore candidate factors and retained positions without search or tuning. See [PI](https://arxiv.org/abs/2306.15595), [YaRN including the NTK-aware derivation](https://arxiv.org/abs/2309.00071), [LongRoPE](https://arxiv.org/abs/2402.13753) and [Phi-3 Mini's published factors](https://huggingface.co/microsoft/Phi-3-mini-128k-instruct/blob/main/config.json).
+   With four frequency pairs and 8× extension, PI divides every frequency by eight. Fixed NTK-aware scaling divides successive pairs by 1, 2, 4 and 8. The YaRN view starts at 4×. Pair 2 mixes 0.01 with 0.0025 to give about 0.0038352 radians per step. It illustrates the continuous ramp in frequency space and explains attention scaling separately. The LongRoPE controls explore candidate factors and retained positions without search or tuning. See [PI](https://arxiv.org/abs/2306.15595), [YaRN including the NTK-aware derivation](https://arxiv.org/abs/2309.00071), [LongRoPE](https://arxiv.org/abs/2402.13753) and [Phi-3 Mini's published factors](https://huggingface.co/microsoft/Phi-3-mini-128k-instruct/blob/main/config.json).
 3. **Sharing attention memory** · `/modern/cache#groups`\
    At 4,096 tokens, 32 layers, width 128 and two bytes per scalar, one KV head needs 64 MiB. Eight, two and one KV heads use 512, 128 and 64 MiB. A 128-wide shared latent plus a 64-wide rotary key occupies 48 MiB. These are alternative layouts. They exclude allocation rounding, temporary activations and weights. See [MQA](https://arxiv.org/abs/1911.02150), [GQA](https://arxiv.org/abs/2305.13245) and [DeepSeek-V2](https://arxiv.org/abs/2405.04434). Continue at `/systems/inference#memory`.
 4. **Selective attention** · `/modern/reach#paths`\
@@ -25,7 +25,7 @@ Every chapter has an experiment, a calculation you can inspect and a **Where is 
 
 ## First reading
 
-The [current walkthrough](../teaching/README.md) includes the updated figures. The notes below describe the original review.
+The [current walkthrough](../teaching/learning-journey.md) includes the updated figures. The notes below describe the original review.
 
 A reader following the [track review process](../TRACKS.md) tried each of the 23 prompts in order. The review caught cases where the initial controls had already performed the requested change. The position, context, head-sharing and layer-reach experiments now start before that change. The sensor example identifies the key and count before introducing a different write rule. The depth experiment changes the update while it still has visible weight, then suppresses it with the query. Browser checks cover the missing learned slot and the changed AttnRes output.
 

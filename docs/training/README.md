@@ -1,6 +1,6 @@
 # Training and alignment
 
-Open `/#training` and start at `/training/gradients`. The nine lessons contain 28 chapters. You need basic algebra and a sense of what a next-token prediction is. The [Transformer lesson](../../lessons/transformer) explains where a real model’s scores come from.
+Open `/#training` and start at `/training/gradients`. The nine lessons contain 29 numbered chapters and five optional opening scenes. You need basic algebra and a sense of what a next-token prediction is. The [Transformer lesson](../../lessons/transformer) explains where a real model’s scores come from.
 
 ## Why follow two answers?
 
@@ -23,7 +23,7 @@ The chapters restart from specified values so counterfactuals are repeatable. No
 4. **Distributed training** · `/training/sharding#zero`
    Distinguish equal-worker averaging from the true example mean for uneven local counts. With four devices and one billion mixed-precision parameters, the example uses 16 GB per replica, then 7, 5.5 and 4 GB with increasing sharding. Full sharding with two gathers and a reduce-scatter sends 4.5 GB per worker. Temporary buffers, timing, receives and activations are outside these numbers. See [DDP](https://docs.pytorch.org/docs/2.9/notes/ddp.html), [ZeRO](https://arxiv.org/abs/1910.02054) and [FSDP](https://docs.pytorch.org/docs/2.9/distributed.fsdp.fully_shard.html).
 5. **Fine-tuning** · `/training/finetuning#lora`
-   Response-only loss keeps the prompt in context. Train two rank-one factors with a frozen base. Initialising both to zero makes both derivatives zero. Count the adapters in twelve layers and follow a query update against two stored documents. Quantise the base with NF4 and include scale storage. The tiny example isolates blockwise quantisation and does not simulate a full QLoRA runtime. See [TRL supervised fine-tuning](https://huggingface.co/docs/trl/en/sft_trainer), [LoRA](https://arxiv.org/abs/2106.09685), [QLoRA](https://arxiv.org/abs/2305.14314) and [bitsandbytes](https://github.com/bitsandbytes-foundation/bitsandbytes/blob/main/bitsandbytes/functional.py).
+   Response-only loss keeps the prompt in context. At `/training/finetuning#correction`, run four updates, then bypass the adapter. The chance of 4 returns from 90.6% to 50% on the same training example. In the next chapter examine the two factors of the rank-one correction. Initialising both to zero makes both derivatives zero. Count the adapters in twelve layers and follow a query update against two stored documents. Quantise the base with NF4 and include scale storage. The tiny example isolates blockwise quantisation and does not simulate a full QLoRA runtime. See [TRL supervised fine-tuning](https://huggingface.co/docs/trl/en/sft_trainer), [LoRA](https://arxiv.org/abs/2106.09685), [QLoRA](https://arxiv.org/abs/2305.14314) and [bitsandbytes](https://github.com/bitsandbytes-foundation/bitsandbytes/blob/main/bitsandbytes/functional.py).
 6. **Learning preferences** · `/training/preferences#dpo`
    A Bradley–Terry pair likelihood depends only on a score difference. For DPO take the preferred-minus-rejected log probability gap of the policy, subtract the same gap in the frozen reference, multiply by β and use negative log sigmoid. For equal gaps the preference confidence is 0.5 even if the answer probability is very different. Compare [InstructGPT, equation 1](https://arxiv.org/abs/2203.02155) and [DPO, equation 7](https://arxiv.org/abs/2305.18290).
 7. **From reward to gradient** · `/training/policy#rollout`
@@ -39,7 +39,7 @@ The [catalog](../../lib/training-catalog.ts) supplies the search index and stati
 
 ## Verification record
 
-See the [teaching review](../teaching/README.md) for current checks. The following record describes the initial track release.
+See the [teaching review](../teaching/learning-journey.md) for current checks. The following record describes the initial track release.
 
 The pre-track baseline passed 98 tests, lint, type checking and a production build. The final local run passed all 120 tests, including 22 training tests. Run from the repository folder with Node.js 22.13 or later and npm.
 

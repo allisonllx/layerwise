@@ -1,5 +1,9 @@
 # Teaching review and worked examples
 
+Start with the [current walkthrough and verification record](learning-journey.md) or [browse the chapter checklist](coverage.md). The examples, screenshots and counts below document the earlier review, before the new opening scenes and transfer exercises.
+
+## Previous review
+
 Layerwise has eight tracks. The walkthrough covered 61 chapters in the five original models, 189 chapters in the other seven tracks and both sandboxes. The delivery sandbox is a separate entry in the Robotics catalogue. The serving sandbox is a separate route. The 15 added chapters keep all previous chapter addresses available.
 
 ## Try these two changes first

@@ -27,7 +27,7 @@ Use the theme variables in the [reader styles](../components/lesson-reader.css) 
 
 | Track | Follow one example | What the figure needs to explain |
 | --- | --- | --- |
-| Models and methods | A patch of pixels in the CNN | Which nine products give one output, then how the filter moves across the image. |
+| Inside AI models | A patch of pixels in the CNN | Which nine products give one output, then how the filter moves across the image. |
 | Modern LLMs | The query “it” in a five-word phrase | How a positional gap changes a score, then how all five scores set one [attention share](teaching/images/position-relative.png). |
 | Inference systems | A reply waiting for the next decode step | Which work occupies the server, when a slot becomes available and how the wait changes latency. |
 | GPU programming | The value 2,049 in three formats | Why changing the fraction bits moves the [adjacent representable numbers](teaching/images/precision-bits.png). |
@@ -35,6 +35,12 @@ Use the theme variables in the [reader styles](../components/lesson-reader.css) 
 | Robotics and embodied AI | A robot passing a trolley | How an observation changes the plan and how the resulting motion changes the next observation. |
 | AI safety and interpretability | A reserved book at a library desk | Which action a permission allows and which consequences survive a [rollback](teaching/images/agents-rollback.png). |
 | Search and retrieval | A question about bicycles on a ferry | Where a relevant passage drops out and whether a later stage still has a chance to recover it. |
+
+## Where a lesson begins
+
+The newcomer route starts with a CNN and a letter. Follow it with context in a Transformer, bring words and images together in CLIP, then try generating images or following a memory over time. The library still lets readers enter at any chapter.
+
+In an [opening scene](teaching/images/journeys/mystery.png), let readers discover a constraint before naming the solution. Both choices can be reasonable. Show selection with the theme accent and explain the consequence in text. Keep the numbered steps and their URLs stable. A [transfer question](../components/prediction.tsx) later in the lesson asks for a prediction on different inputs.
 
 ## Build a chapter around a decision
 
@@ -50,6 +56,7 @@ Use the [model reader](../components/lesson-reader.tsx) when a walkthrough benef
 
 - **Choose the view by the question.** Use a timeline for contention, a matrix for permitted connections and a path for information flow. In [Hybrid layers](teaching/images/reach-paths.png), separate reach for one output from work across all outputs.
 - **Preserve identity.** A reshape moves a value without changing it. A calculation should reveal the inputs that produced a new value. Keep comparable axes and colour scales fixed when possible.
+- **Choose controls by purpose.** Select a pair, word or matrix cell directly. Give small numeric ranges labelled ticks. For continuous changes, label the slider, unit and live value. Check the selected text against its actual background in both themes.
 - **Keep playback predictable.** Start a trace at a meaningful frame. Pause, step, scrub, reset and replay should agree on that frame. Reserve room for changing labels. Playback ends within the chapter.
 - **Make prediction optional.** Use a [prediction question](../components/prediction.tsx) where two plausible outcomes reveal different mental models. Explain the result after either choice and keep navigation available.
 - **Show where numbers come from.** Distinguish invented inputs, learned weights, recorded values, simulated events and analytical estimates. Use [Equation](../components/equation.tsx) for authored maths with MathML. Derive labels and diagrams from the same state and round only for display.
