@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Choice, Range } from '../controls';
 import type { SystemLesson } from '../types';
+import type { Question } from '../../../components/prediction';
 import { residence, sectors, roofline } from './model';
 
 function Occupancy() {
@@ -23,6 +24,10 @@ function Occupancy() {
       />
       <div>
         <b>One streaming multiprocessor (SM)</b>
+        <p className="sys-caption">
+          One numbered group is a block. Its {threads} threads need {threads} ÷
+          32 = {warps} warp slots. Only whole groups fit.
+        </p>
         <div className="gpu-warps" aria-hidden="true">
           {Array.from({ length: 64 }, (_, i) => (
             <span
@@ -60,6 +65,11 @@ function Occupancy() {
           {blocks} {blocks === 1 ? 'block' : 'blocks'} · {blocks * warps}/64
           warps · {occupancy * 100}% occupancy
         </b>
+        <p>
+          Block limits ·{' '}
+          {limits.map((l) => l.label + ' ' + l.count).join(' · ')} blocks. The
+          smallest limit wins.
+        </p>
         <div>What stops block {blocks + 1} from fitting?</div>
         <strong>
           {limits
@@ -233,13 +243,11 @@ function Roof() {
         onChange={setIntensity}
         unit=" FLOP/B"
       />
-      <Range
-        label="Memory bandwidth"
-        min={1}
-        max={4}
-        value={bandwidth}
-        onChange={setBandwidth}
-        unit=" TB/s"
+      <Choice
+        label="Memory bandwidth · TB/s"
+        value={String(bandwidth)}
+        options={['1', '2', '3', '4']}
+        onChange={(v) => setBandwidth(Number(v))}
       />
       <div className="sys-result">
         <strong>
@@ -264,6 +272,13 @@ function Roof() {
     </div>
   );
 }
+
+export const transfer: Question = [
+  'A kernel performs 10 operations per byte. Memory supplies 2 trillion bytes per second and the chip can do 64 trillion operations per second. Which ceiling binds?',
+  ['Memory at 20 trillion', 'Arithmetic at 64 trillion'],
+  0,
+  'Each of the 2 trillion bytes buys 10 operations. The lower ceiling is 20 trillion operations per second. It’s an upper bound, even with all warp slots full.',
+];
 
 const lesson: SystemLesson = {
   chapters: [
@@ -291,7 +306,9 @@ const lesson: SystemLesson = {
           </p>
           <p>
             A thread needs private storage called registers. The whole block may
-            also need shared memory. Both come out of the SM’s limited supply.
+            also need shared memory. Our example SM has 65,536 registers and 64
+            KiB of shared memory. Up to 16 blocks and 64 warps can stay here at
+            once.
           </p>
         </>
       ),

@@ -106,7 +106,7 @@ export function Playback({
         max={max}
         value={frame}
         aria-label="Simulation step"
-        aria-valuetext={`Step ${frame + 1} of ${max + 1}`}
+        aria-valuetext={`Frame ${frame + 1} of ${max + 1}`}
         onChange={(e) => seek(e.target.valueAsNumber)}
       />
       <div>
@@ -146,7 +146,7 @@ export function Playback({
           <StepForward />
         </button>
         <span>
-          {frame + 1} / {max + 1}
+          Frame {frame + 1} / {max + 1}
         </span>
       </div>
     </div>

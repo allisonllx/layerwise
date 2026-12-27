@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Playback, Range } from '../controls';
-import type { SystemLesson } from '../types';
+import type { Story, SystemLesson } from '../types';
+import type { Question } from '../../../components/prediction';
 import { schedule, line, workload, pace, type Job, type Policy } from './model';
 
 function Race({ jobs, bypass = false }: { jobs: Job[]; bypass?: boolean }) {
@@ -16,11 +17,15 @@ function Race({ jobs, bypass = false }: { jobs: Job[]; bypass?: boolean }) {
       <p className="sys-caption">
         {bypass
           ? 'KV units / decode tokens, all ready at t = 0'
-          : 'Decode tokens remaining at arrival'}{' '}
+          : 'Reply length when each request joins'}{' '}
         ·{' '}
         {jobs
           .map((j) => j.id + ' ' + (bypass ? j.memory + '/' : '') + j.tokens)
           .join(' · ')}
+      </p>
+      <p className="sys-caption">
+        The highlighted column shows who runs now. The totals count the whole
+        schedule. Each has {demand} words to deliver.
       </p>
       {runs.map(({ steps, start, idle }, r) => {
         const step = steps[frame];
@@ -109,7 +114,10 @@ function Race({ jobs, bypass = false }: { jobs: Job[]; bypass?: boolean }) {
         {bypass ? (
           <>
             Bypassing saves C {runs[0].start.C - runs[1].start.C} ticks. B waits{' '}
-            {runs[1].start.B - runs[0].start.B} extra.
+            {runs[1].start.B - runs[0].start.B} extra.{' '}
+            {runs[1].start.B === runs[0].start.B
+              ? 'C releases its memory by the time A finishes.'
+              : 'After A finishes, C still holds two units. B needs three and only two are free.'}
           </>
         ) : (
           <>
@@ -124,7 +132,7 @@ function Race({ jobs, bypass = false }: { jobs: Job[]; bypass?: boolean }) {
         time after a run ends.
       </p>
       <details>
-        <summary>Count the idle slots and C’s wait</summary>
+        <summary>Count the idle slots and {bypass ? 'B' : 'C'}’s wait</summary>
         <p>
           Each run emits {jobs.map((j) => j.tokens).join(' + ')} = {demand}{' '}
           tokens. Each tick has two places to emit one. Subtract the letters
@@ -133,9 +141,10 @@ function Race({ jobs, bypass = false }: { jobs: Job[]; bypass?: boolean }) {
         {runs.map(({ steps, idle, start }, i) => (
           <p key={i}>
             <b>{bypass ? (i ? 'Allow bypass' : 'Strict order') : modes[i]}</b> ·
-            2 × {steps.length} − {demand} = {idle} idle. C starts at {start.C}{' '}
-            and arrived at {jobs[2].arrival}, so its wait is{' '}
-            {start.C - jobs[2].arrival} ticks.
+            2 × {steps.length} − {demand} = {idle} idle.{' '}
+            {bypass
+              ? `B arrives at ${jobs[1].arrival} and starts at ${start.B}. Wait = ${start.B - jobs[1].arrival} ticks.`
+              : `C arrives at ${jobs[2].arrival} and starts at ${start.C}. Wait = ${start.C - jobs[2].arrival} ticks.`}
           </p>
         ))}
       </details>
@@ -221,6 +230,54 @@ function Width() {
     </div>
   );
 }
+
+export const story: Story = {
+  title: (
+    <>
+      Who gets <em>the empty seat?</em>
+    </>
+  ),
+  setup:
+    'A server can write one word for each of two people per tick. A wants six words. B needs only two. Just as B finishes, C and D join the queue. What should we do with B’s slot?',
+  options: ['Leave it empty until A finishes', 'Give it to C immediately'],
+  responses: [
+    'A keeps getting one word per tick. B’s empty lane can’t write a second word for A because that word depends on the first. C waits four extra ticks.',
+    'C can make progress while A keeps the same pace. This assumes adding a request costs no time and both requests fit in memory.',
+  ],
+  Visual: ({ choice }) => {
+    const run = schedule(
+      workload(6, 2),
+      choice === 1 ? 'Continuous' : 'Static',
+    );
+    return (
+      <div className="serve-letter">
+        <small>One column per tick · each letter is one word</small>
+        {[0, 1].map((i) => (
+          <div key={i} className="serve-slots">
+            {run.steps.slice(0, choice === null ? 2 : 6).map((step, t) => (
+              <span key={t} data-wait={step.lanes[i] === null}>
+                {step.lanes[i] ?? '–'}
+              </span>
+            ))}
+            {choice === null && <span>?</span>}
+          </div>
+        ))}
+        <b>
+          {choice === null
+            ? 'C and D arrive now'
+            : 'C starts at tick ' + run.start.C}
+        </b>
+      </div>
+    );
+  },
+};
+
+export const transfer: Question = [
+  'A call costs 4 ms plus 1 ms per active stream. Can two people both receive a token every 5 ms if they share each call?',
+  ['Yes, the work is shared', 'No, they each wait 6 ms'],
+  1,
+  'Together they get two tokens every 6 ms, about 333 per second. Alone each could get one every 5 ms. A higher combined rate can still mean a longer individual wait.',
+];
 
 const lesson: SystemLesson = {
   chapters: [

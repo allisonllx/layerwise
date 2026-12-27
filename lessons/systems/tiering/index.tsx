@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
-import type { SystemLesson } from '../types';
+import type { Story, SystemLesson } from '../types';
+import type { Question } from '../../../components/prediction';
 import { Range, Playback, Choice } from '../controls';
 import { trace, traces, costs, price, paths } from './model';
 
@@ -160,6 +161,11 @@ function Transfer() {
       <LinkSpeed value={bandwidth} onChange={adjust} />
       <div>
         <b>{mib} MiB of KV</b> · one-way time to GPU
+        <p className="sys-caption">
+          Rebuilding costs 20 ms per 512 tokens here. For a fetch, 1 GiB is
+          1,024 MiB. Divide {mib} MiB by {bandwidth} × 1,024 MiB/s, convert
+          seconds to milliseconds and add 0.2 ms to start the transfer.
+        </p>
       </div>
       <Bar name="Recompute" pieces={[['build', rebuild]]} max={max} />
       <Bar name="Host → GPU" pieces={[['host', host]]} max={max} />
@@ -299,6 +305,44 @@ function Offload() {
     </div>
   );
 }
+export const story: Story = {
+  title: (
+    <>
+      Which file will <em>come back?</em>
+    </>
+  ),
+  setup:
+    'A help desk just answered questions about A, B, then A again. There’s space to keep work for two documents. Someone asks about C. Which document would you drop?',
+  options: ['A, the first one we loaded', 'B, the one unused for longest'],
+  responses: [
+    'That frees a slot, but the next reader asks about A and we must start over. Keeping the most recently used document would have worked this time.',
+    'This time the next reader asks about A, so you can reuse it. If they’d asked about B, the same rule would have cost us a fresh read.',
+  ],
+  Visual: ({ choice }) => (
+    <div className="serve-letter">
+      <small>Questions in arrival order</small>
+      <b>
+        A → B → A → <em>C</em> → {choice === null ? '?' : 'A'}
+      </b>
+      <small>Two slots just after C arrives</small>
+      <div className="serve-slots">
+        <span>{choice === null ? '?' : choice === 0 ? 'B' : 'A'}</span>
+        <span>C</span>
+      </div>
+      {choice !== null && (
+        <strong>{choice === 0 ? 'Rebuild A' : 'Reuse A'}</strong>
+      )}
+    </div>
+  ),
+};
+
+export const transfer: Question = [
+  'Writing A to the host costs 4 ms. Reading it back costs another 4 ms. Rebuilding it costs 7 ms. If it returns just once and transfers cannot overlap, should we save it?',
+  ['Yes, a read is faster', 'No, discard it'],
+  1,
+  'A read saves 3 ms against a rebuild, but we spent 4 ms on the write. The original question matters again. How often will the file return before we throw the copy away?',
+];
+
 const lesson: SystemLesson = {
   chapters: [
     {

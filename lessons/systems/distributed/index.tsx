@@ -2,6 +2,7 @@ import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import { Choice, Range, Playback } from '../controls';
 import type { SystemLesson } from '../types';
+import type { Question } from '../../../components/prediction';
 import { handoff, pipeline, pipelineCuts, placement, route } from './model';
 
 const letters = 'ABCDEF';
@@ -13,12 +14,11 @@ function Placement() {
   const duration = Math.max(replicas, shards);
   return (
     <div className="sys-stack">
-      <Range
+      <Choice
         label="Independent jobs"
-        min={1}
-        max={4}
-        value={jobs}
-        onChange={setJobs}
+        value={String(jobs)}
+        options={['1', '2', '3', '4']}
+        onChange={(v) => setJobs(Number(v))}
       />
       <Range
         label="Link per direction"
@@ -64,9 +64,9 @@ function Placement() {
         </div>
       ))}
       <div className="sys-caption">
-        Letters are jobs. Stripes mark an exchange of partial results (
-        {exchange.toFixed(2)} ms). Both timelines start together and use the
-        same scale.
+        Letters are jobs. Each stripe moves 8 MB in both directions at once. At{' '}
+        {link} GB/s per direction that costs 8 ÷ {link} + 0.1 ms of setup ={' '}
+        {exchange.toFixed(2)} ms per job.
       </div>
       <div className="sys-result">
         Two copies finish all jobs{' '}
@@ -443,6 +443,13 @@ function Handoff() {
   );
 }
 
+export const transfer: Question = [
+  'The local worker is busy for 9 ms. A free worker needs 11 ms to receive the cache. Both take 3 ms to decode. Which delivers the next word sooner?',
+  ['Stay local', 'Switch workers'],
+  0,
+  'Waiting costs 9 + 3 = 12 ms. Switching costs 11 + 3 = 14 ms if the copy cannot overlap work. More available compute doesn’t remove the cost of moving the conversation.',
+];
+
 const lesson: SystemLesson = {
   chapters: [
     {
@@ -467,8 +474,10 @@ const lesson: SystemLesson = {
           </p>
           <p>
             With <b>tensor parallelism</b>, each GPU holds half the rows of the
-            weight matrix. Both work on A for 4 ms. Then they exchange their
-            partial answers and add them together.
+            weight matrix and works for 4 ms. For an input [2, 3], suppose the
+            first output needs 2 × 1 + 3 × 2. GPU 0 gets 2 and GPU 1 gets 6.
+            They’re parts of the same number, so both GPUs exchange results and
+            add them to get 8.
           </p>
         </>
       ),
@@ -598,7 +607,7 @@ const lesson: SystemLesson = {
         'Send 8 tokens to A, then all 16. Watch the number of outlined tokens and the time the busier expert needs.',
       Lab: Experts,
       takeaway:
-        'Both settings send eight tokens across the link, but putting all the work on one GPU doubles the compute time. The other GPU waits at the synchronization point, called a barrier.',
+        'Sending 8 or 16 tokens to A sends eight tokens across the link, but putting all the work on one GPU doubles the compute time. The other GPU waits at the synchronization point, called a barrier.',
       caption:
         'The clock counts expert work. It excludes the time spent sending tokens.',
       explain: 'How do the GPUs exchange tokens?',

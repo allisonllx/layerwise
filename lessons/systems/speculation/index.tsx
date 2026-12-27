@@ -1,7 +1,8 @@
 import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import { Choice, Playback, Range } from '../controls';
-import type { SystemLesson } from '../types';
+import type { Story, SystemLesson } from '../types';
+import type { Question } from '../../../components/prediction';
 import { proposals, verify, estimate } from './model';
 
 function Round({ draft }: { draft: string[] }) {
@@ -162,6 +163,15 @@ function Cost() {
       <div className="sys-result">
         {current.tokens.toFixed(2)} expected tokens ÷ {current.cost.toFixed(2)}{' '}
         time units = <strong>{current.speed.toFixed(3)}×</strong> plain decode.
+        <p>
+          {current.tokens > current.cost
+            ? 'The extra words cover the work of guessing and checking.'
+            : current.tokens === current.cost
+              ? 'The accepted guesses just pay for themselves.'
+              : 'Even a fast draft can lose time. Here the extra words don’t cover the extra work.'}{' '}
+          The first mismatch cancels all later guesses, so keeping {k} requires{' '}
+          {k} consecutive {k === 1 ? 'match' : 'matches'}.
+        </p>
       </div>
       <p className="sys-caption">
         One ordinary target step costs 1 unit. Each guess adds draft time and
@@ -221,6 +231,44 @@ function Cost() {
     </div>
   );
 }
+export const story: Story = {
+  title: (
+    <>
+      Can we keep the <em>last word?</em>
+    </>
+  ),
+  setup:
+    'A fast model suggests “The cat sat by the …”. A slower model checks every guess, each time using the words to its left. It would replace “by” with “on”. What should we do with “the”?',
+  options: ['Keep it. It still sounds right.', 'Check it again after “on”'],
+  responses: [
+    '“The” fits here by luck. The slow model checked it after “by”. That check tells us nothing certain about the answer after “on”.',
+    'Yes. The check used the wrong prefix, meaning the words before this guess. Even if “the” wins again, we need a new check.',
+  ],
+  Visual: ({ choice }) => (
+    <div className="serve-letter">
+      <small>Draft</small>
+      <b>
+        The cat sat <em>by</em> the
+      </b>
+      <small>Verified so far</small>
+      <b>
+        The {verify(proposals.Late).output.join(' ')}{' '}
+        <strong>{choice === 0 ? 'the?' : '…'}</strong>
+      </b>
+      {choice !== null && (
+        <span>Next question · What follows “The cat sat on”?</span>
+      )}
+    </div>
+  ),
+};
+
+export const transfer: Question = [
+  'We draft three words. Only the first matches. Drafting and checking together cost two ordinary target steps. Did we save time?',
+  ['Yes, we keep a guess', 'No, it’s a tie', 'No, it’s slower'],
+  1,
+  'We get the first word plus the target’s replacement for the second. Two ordinary steps would also yield two words. A correct guess alone doesn’t guarantee a speedup.',
+];
+
 const lesson: SystemLesson = {
   chapters: [
     {

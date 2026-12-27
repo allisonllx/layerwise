@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Range, Playback, Choice } from '../controls';
 import type { SystemLesson } from '../types';
+import type { Question } from '../../../components/prediction';
 import {
   admission,
   append,
@@ -147,8 +148,8 @@ function Table() {
         {address ? (
           <>
             <strong>
-              Token {tokens - 1} → logical {address.logical} → P
-              {address.physical}, slot {address.offset}
+              {tokens} stored · index {tokens - 1} → logical {address.logical} →
+              P{address.physical}, slot {address.offset}
             </strong>
             <p>
               {tokens - 1} = {address.logical} × {width} + {address.offset}.
@@ -206,7 +207,8 @@ function Sharing() {
       />
       <div className="sys-caption">
         P numbers identify physical blocks. The ×2 marks two readers of the same
-        block.
+        block. Once a word changes, even matching words that follow have a
+        different history. Only the unbroken beginning counts.
       </div>
       {(
         [
@@ -266,6 +268,13 @@ function Sharing() {
     </div>
   );
 }
+
+export const transfer: Question = [
+  'Two prompts match for seven tokens and differ at token eight. With four slots per block and sharing of complete matching blocks only, how many blocks can they share?',
+  ['One', 'Two'],
+  0,
+  'The first four tokens fill one shared block. The next three match too, but token eight makes their second blocks different. Some allocators can copy a partial block before it changes.',
+];
 
 const lesson: SystemLesson = {
   chapters: [

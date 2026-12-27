@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Range, Choice } from '../controls';
 import type { SystemLesson } from '../types';
+import type { Question } from '../../../components/prediction';
 import { run, type Policy } from './model';
 
 type Run = ReturnType<typeof run>;
@@ -112,13 +113,19 @@ function Stall() {
       <div className="sys-caption">
         Time → Each column lasts one model call. Each 1 on top adds a token to
         your reply. The bottom row counts how many tokens of the new prompt the
-        server reads.
+        server reads. ◆ marks their first output.
       </div>
       <Trace name="Whole prompt first" result={whole} scale={scale} />
       <Trace name="Mix in chunks" result={mixed} scale={scale} />
       <div className="sys-result">
         Mixing cuts the longest gap by {whole.gap - mixed.gap} ms. The new user
         waits {mixed.ttft - whole.ttft} ms longer for a first token.
+        <p>
+          Before mixing, you wait through {whole.calls[0].end} ms of prompt work
+          and a 3 ms decode. With mixing, your first word arrives after{' '}
+          {mixed.calls[0].end} ms. The prompt spans{' '}
+          {mixed.calls.filter((call) => call.prompt > 0).length} calls.
+        </p>
       </div>
       <p className="sys-caption">
         Simulated · 2 ms per call + 1 ms per input token. Mixed calls reserve
@@ -135,7 +142,9 @@ function Budget() {
   const other: Policy =
     policy === 'Decode first' ? 'Prompt first' : 'Decode first';
   const alt = run(12, budget, other);
-  const mixedCount = priority.calls.filter((c) => c.prompt && c.decode).length;
+  const mixed = priority.calls.filter((c) => c.prompt && c.decode);
+  const mixedCount = mixed.length;
+  const first = mixed[0];
   const scale = Math.max(alt.duration, priority.duration);
   return (
     <div className="sys-stack">
@@ -191,6 +200,12 @@ function Budget() {
         </tbody>
       </table>
       <div className="sys-result">
+        {first && (
+          <p>
+            First mixed call · {first.decode} reply + {first.prompt} prompt at 1
+            ms each, plus 2 ms to start = <b>{first.end - first.start} ms</b>.
+          </p>
+        )}
         {mixedCount} mixed {mixedCount === 1 ? 'call' : 'calls'}. Seven output
         tokens in {priority.duration} ms → {Math.round(priority.rate)} tokens/s.
       </div>
@@ -201,6 +216,13 @@ function Budget() {
     </div>
   );
 }
+
+export const transfer: Question = [
+  'A server can take four input tokens per call. Two ongoing replies each use one slot every call. How many calls to finish a five-token prompt if replies always go first?',
+  ['Two', 'Three', 'Five'],
+  1,
+  'Two prompt tokens fit alongside the replies. The chunks are 2, 2 and 1, so the new reader waits until call three. A call with spare budget can still advance each reply only once in ordinary decoding.',
+];
 
 const lesson: SystemLesson = {
   chapters: [

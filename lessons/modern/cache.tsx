@@ -11,7 +11,180 @@ import {
   downProjection,
 } from './model';
 import { Equation } from '../../components/equation';
+import type { Story } from '../systems/types';
+import type { Question } from '../../components/prediction';
+import {
+  queryMatrix,
+  directKey,
+  directValue,
+  current,
+  readMira,
+} from './cache-model';
 import './order.css';
+import './cache-reach.css';
+
+export const story: Story = {
+  title: (
+    <>
+      How often should we <em>read Mira?</em>
+    </>
+  ),
+  setup:
+    'A model starts with “Mira waits” and writes four more words, one at a time. Each step needs the same two lists of numbers for Mira. You have room to keep one word’s lists. How would you spend it?',
+  options: ['Rebuild Mira at each step', 'Keep Mira’s two lists'],
+  responses: [
+    'That leaves the space free. But the four steps repeat the same calculation. In this model Mira can see only herself and the words before her, so adding words later can’t change her lists.',
+    'One calculation serves all four steps. In this model new words can read Mira, but Mira can’t read them. Her lists stay the same. What will it cost to do this for every word?',
+  ],
+  Visual: ({ choice }) => (
+    <div className="kv-scene">
+      <b>Mira waits …</b>
+      <div className="kv-steps">
+        {['at', 'the', 'train', 'station'].map((word, i) => (
+          <div key={word}>
+            <span>{word}</span>
+            <span data-reuse={choice === 1 && i > 0}>
+              {choice === null
+                ? '?'
+                : choice === 1 && i > 0
+                  ? 'Reuse'
+                  : 'Build'}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p>
+        {choice === null
+          ? 'Each word needs Mira’s numbers.'
+          : choice === 1
+            ? '1 calculation · 3 reads from memory'
+            : '4 calculations · no saved lists'}
+      </p>
+    </div>
+  ),
+};
+
+export const transfer: Question = [
+  'A different model stores 4 pairs of keys and values, each vector 64 numbers wide. A latent needs 480 numbers plus a 64-number rotary key. Which cache is smaller?',
+  ['Grouped keys and values', 'Latent and rotary key', 'Same size'],
+  0,
+  'The grouped cache uses 4 × 2 × 64 = 512 numbers. The latent alone looks smaller, but its separate position key brings the total to 544 per token per layer.',
+];
+
+const percent = (v: number) => (100 * v).toFixed(1) + '%';
+function Shares({ scaled, weights }: { scaled: number[]; weights: number[] }) {
+  const [a, b] = scaled.map(fmt);
+  const total = fmt(scaled.map(Math.exp).reduce((x, y) => x + y));
+  return (
+    <p className="sys-caption">
+      Softmax gives each word its share of the total. Here exp({a}) + exp({b}) ≈{' '}
+      {total}.<br />
+      Mira · exp({a}) ÷ {total} ≈ <b>{percent(weights[0])}</b>
+      <br />
+      waits · exp({b}) ÷ {total} ≈ <b>{percent(weights[1])}</b>
+    </p>
+  );
+}
+function Read() {
+  const [a, edit] = useState(2);
+  const [object, choose] = useState('Key');
+  const { h, q, tokens, scores, scaled, weights, output } = readMira(a, -1);
+  const query = object === 'Query';
+  const input = query ? current : h;
+  const M = query ? queryMatrix : object === 'Key' ? directKey : directValue;
+  const result = query ? q : object === 'Key' ? tokens[0].key : tokens[0].value;
+  return (
+    <Lab>
+      <div>
+        <b>Mira waits</b>
+        <p>
+          Mira’s hidden state is {vec(h)}. Keep “waits” fixed at {vec(current)}.
+          These three-number examples stand in for the layer’s inputs.
+        </p>
+      </div>
+      <Range
+        label="Mira’s first coordinate"
+        min={-2}
+        max={2}
+        value={a}
+        onChange={edit}
+      />
+      <div>
+        <Choice
+          label="Inspect a projection"
+          options={['Key', 'Value', 'Query']}
+          value={object}
+          onChange={choose}
+        />
+        <p className="sys-caption">
+          3 × 3 weights × {query ? 'waits' : 'Mira'} → {object.toLowerCase()} ·
+          multiply along each row and add
+        </p>
+        <Equation>{matrix(M) + column(input) + '=' + column(result)}</Equation>
+        <p>
+          The first row gives the first {object.toLowerCase()} coordinate.{' '}
+          {M[0]
+            .map(
+              (v, i) =>
+                v +
+                ' × ' +
+                (input[i] < 0 ? '(−' + Math.abs(input[i]) + ')' : input[i]),
+            )
+            .join(' + ')}{' '}
+          = <b>{result[0]}</b>.
+        </p>
+      </div>
+      <div>
+        <b>“waits” asks with q = {vec(q)}</b>
+        <p>
+          Multiply matching coordinates and add. For Mira that gives 1 × (
+          {tokens[0].key[0]}) + (−1) × (−1) + 2 × ({tokens[0].key[2]}) ={' '}
+          <b>{scores[0]}</b>.
+        </p>
+        <table className="ord-data">
+          <thead>
+            <tr>
+              <th>Token</th>
+              <th>Key</th>
+              <th>Score</th>
+              <th>÷ √3</th>
+              <th>Weight</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tokens.map(({ key }, i) => (
+              <tr key={i}>
+                <th>{i ? 'waits' : 'Mira'}</th>
+                <td>{vec(key)}</td>
+                <td>{scores[i]}</td>
+                <td>{fmt(scaled[i])}</td>
+                <td>{percent(weights[i])}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="sys-caption">
+          Each key has three coordinates, so divide by √3 to keep scores in
+          check. Use exp(x), the number e raised to x, to turn each scaled score
+          into a positive number.
+        </p>
+        <Shares scaled={scaled} weights={weights} />
+      </div>
+      <Result>
+        Mix the values in those proportions.
+        <br />
+        {percent(weights[0])} of {vec(tokens[0].value)} + {percent(weights[1])}{' '}
+        of {vec(tokens[1].value)} gives <strong>{vec(output)}</strong> after
+        rounding.{' '}
+        {scores[0] === scores[1]
+          ? 'A tie splits the weight evenly.'
+          : scores[0] > scores[1]
+            ? 'Mira gets more weight.'
+            : '“waits” puts more weight on itself.'}
+      </Result>
+    </Lab>
+  );
+}
 function Groups() {
   const [mode, choose] = useState('MHA'),
     [n, set] = useState(4),
@@ -23,6 +196,10 @@ function Groups() {
     24 + 44 * ((8 / count) * (i + 0.5) - 0.5);
   return (
     <Lab>
+      <p className="sys-caption">
+        Each wire connects one query to its store of keys and values. Head width
+        counts numbers per vector. Keep it fixed to isolate sharing.
+      </p>
       <Choice
         label="Sharing pattern"
         options={['MHA', 'MQA', 'GQA']}
@@ -148,15 +325,21 @@ const matrix = (rows: number[][]) =>
 const column = (v: number[]) => matrix(v.map((x) => [x]));
 function Latent() {
   const [a, set] = useState(2),
-    [b, move] = useState(0);
-  const h = [a, b, 1],
-    { c, key, value } = encodeKV(h);
+    [b, move] = useState(-1);
+  const { h, q, tokens, scores, scaled, weights, output } = readMira(
+    a,
+    b,
+    true,
+  );
+  const standard = readMira(a, b);
+  const { c, key, value } = encodeKV(h);
   return (
     <Lab>
       <div>
-        <b>Old token · three hidden coordinates</b>
+        <b>Mira’s hidden state h = {vec(h)}</b>
         <p className="sys-caption">
-          The first two can vary. The third stays at 1.
+          An illustrative 3 × 1 column from the layer below. Change the first
+          two coordinates. The last stays at 1.
         </p>
       </div>
       <div className="ml-pair">
@@ -176,63 +359,178 @@ function Latent() {
         />
       </div>
       <div className="ord-flow">
-        <div>Compress · add the first two, copy the third</div>
-        <Equation>{String.raw`${matrix(downProjection)}${column(h)}=${column(c)}`}</Equation>
-        <b>↓ Cache just {vec(c)} for content ↓</b>
+        <b>Compress once · c = D h</b>
+        <p>
+          Each row of the 2 × 3 matrix D makes one number. Add the first two
+          inputs, then copy the third.
+        </p>
+        <Equation>
+          {matrix(downProjection) + column(h) + '=' + column(c)}
+        </Equation>
+        <b>Store c = {vec(c)} for all heads</b>
+        <p>
+          When “waits” arrives, this head can use two 3 × 2 matrices to expand
+          Mira’s saved numbers.
+        </p>
         <div className="ord-fork">
-          {[
-            ['Key', keyProjection, key],
-            ['Value', valueProjection, value],
-          ].map(([name, M, v]) => (
-            <div key={String(name)}>
-              <b>{String(name)}</b>
-              <Equation>{String.raw`${matrix(M as number[][])}${column(c)}=${column(v as number[])}`}</Equation>
-            </div>
-          ))}
+          <div>
+            <b>Key · k = U c</b>
+            <Equation>
+              {matrix(keyProjection) + column(c) + '=' + column(key)}
+            </Equation>
+          </div>
+          <div>
+            <b>Value · v = V c</b>
+            <Equation>
+              {matrix(valueProjection) + column(c) + '=' + column(value)}
+            </Equation>
+          </div>
         </div>
+        <p className="sys-caption">
+          The top row of U gives {c[0]} + 2 × {c[1]} = {key[0]}.
+        </p>
+      </div>
+      <div>
+        <b>Compare one head · same query {vec(q)}</b>
+        <table className="ord-data">
+          <thead>
+            <tr>
+              <th>Mira</th>
+              <th>Standard</th>
+              <th>Latent</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>Cached</th>
+              <td>k, v · 6</td>
+              <td>c · 2</td>
+            </tr>
+            <tr>
+              <th>Key</th>
+              <td>{vec(standard.tokens[0].key)}</td>
+              <td>{vec(key)}</td>
+            </tr>
+            <tr>
+              <th>Value</th>
+              <td>{vec(standard.tokens[0].value)}</td>
+              <td>{vec(value)}</td>
+            </tr>
+            <tr>
+              <th>Weight</th>
+              <td>{percent(standard.weights[0])}</td>
+              <td>{percent(weights[0])}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          “waits” uses the same matrices on {vec(current)} to get its own key{' '}
+          {vec(tokens[1].key)} and value {vec(tokens[1].value)}. The query
+          scores Mira at {scores[0]} and “waits” at {scores[1]}. Divide both by
+          √3.
+        </p>
+        <Shares scaled={scaled} weights={weights} />
       </div>
       <Result>
-        The first key coordinate is {c[0]} + 2 × {c[1]} ={' '}
-        <strong>{key[0]}</strong>. Any inputs whose first two coordinates sum to{' '}
-        {c[0]} give this same key and value here.
+        Mixing {vec(value)} with {vec(tokens[1].value)} using the unrounded
+        weights gives <strong>{vec(output)}</strong>, shown to three decimal
+        places. Any first two inputs that add to {c[0]} give that same result
+        here.
       </Result>
     </Lab>
   );
 }
 function Absorption() {
-  const [x, edit] = useState(2),
+  const [x, edit] = useState(1),
     [y, change] = useState(-1);
   const c = [x, 1],
     q = [1, y, 2],
     r = latentScores(q, keyProjection, c);
+  const [edited, mark] = useState(0);
   const transposed = c.map((_, i) => keyProjection.map((row) => row[i]));
   return (
     <Lab>
+      <div>
+        <b>One old token, one new query</b>
+        <p>
+          x edits only the first entry of Mira’s stored pair. y edits only the
+          second entry of the query from “waits”. Keep all other entries and the
+          key matrix U fixed to isolate each effect.
+        </p>
+      </div>
       <div className="ml-pair">
         <div>
-          <Range label="Latent x" value={x} onChange={edit} min={-3} max={3} />
-          <b>Cached c = {vec(c)}</b>
+          <Range
+            label="Latent x"
+            value={x}
+            onChange={(v) => {
+              edit(v);
+              mark(0);
+            }}
+            min={-3}
+            max={3}
+          />
+          <b>
+            Cached c = [
+            <span className="kv-coordinate" data-focus={edited === 0}>
+              {x}
+            </span>
+            , 1]
+          </b>
         </div>
         <div>
-          <Range label="Query y" value={y} onChange={change} min={-3} max={3} />
-          <b>New q = {vec(q)}</b>
+          <Range
+            label="Query y"
+            value={y}
+            onChange={(v) => {
+              change(v);
+              mark(1);
+            }}
+            min={-3}
+            max={3}
+          />
+          <b>
+            New q = [1,{' '}
+            <span className="kv-coordinate" data-focus={edited === 1}>
+              {y}
+            </span>
+            , 2]
+          </b>
         </div>
       </div>
+      <p>
+        Both routes multiply a query coordinate, a matrix entry and a latent
+        coordinate. Only the grouping changes.
+      </p>
       <div className="ord-routes">
         <div>
-          <b>Expand each old key</b>
-          <Equation>{String.raw`${matrix(keyProjection)}${column(c)}=${column(r.key)}`}</Equation>
-          {vec(q)} · {vec(r.key)} = <b>{r.expanded}</b>
+          <b>First build k = U c</b>
+          <Equation>
+            {matrix(keyProjection) + column(c) + '=' + column(r.key)}
+          </Equation>
+          <p>Score q against k</p>
+          <span data-focus={edited === 1}>{vec(q)}</span> ·{' '}
+          <span data-focus={edited === 0}>{vec(r.key)}</span> ={' '}
+          <b>{r.expanded}</b>
         </div>
         <div>
-          <b>Transform the query once</b>
-          <Equation>{String.raw`${matrix(transposed)}${column(q)}=${column(r.absorbed)}`}</Equation>
-          {vec(r.absorbed)} · {vec(c)} = <b>{r.compressed}</b>
+          <b>First build q′ = Uᵀ q</b>
+          <Equation>
+            {matrix(transposed) + column(q) + '=' + column(r.absorbed)}
+          </Equation>
+          <p>Score q′ against c</p>
+          <span data-focus={edited === 1}>{vec(r.absorbed)}</span> ·{' '}
+          <span data-focus={edited === 0}>{vec(c)}</span> ={' '}
+          <b>{r.compressed}</b>
         </div>
       </div>
       <Result>
-        Same content score · <strong>{r.compressed}</strong>. The transformed
-        query {vec(r.absorbed)} works for every cached vector in this head.
+        Both scores equal <strong>{r.compressed}</strong>.{' '}
+        {edited === 0
+          ? 'Changing x changes the key. The transformed query stays fixed.'
+          : 'Changing y changes the transformed query. Mira’s key stays fixed.'}{' '}
+        With 1,000 saved pairs we can apply Uᵀ once to this query and skip 1,000
+        key expansions. We still need 1,000 comparisons.
       </Result>
       <details>
         <summary>Multiply matching coordinates</summary>
@@ -323,6 +621,42 @@ function Packing() {
 export default lesson(
   [
     {
+      id: 'read',
+      label: 'One attention head',
+      title: (
+        <>
+          What does “waits” <em>read from Mira?</em>
+        </>
+      ),
+      intro:
+        'Each word enters a layer with a list of numbers, its hidden state. It starts with a token embedding. Later layers have already mixed in context. An attention head uses three learned matrices to turn those states into a query (what to look for), keys (what to match) and values (what to pass on).',
+      tryThis:
+        'Inspect Mira’s key and value, then the query from “waits”. Which one stays fixed as you change Mira’s first number? Can you split the attention evenly?',
+      Lab: Read,
+      caption:
+        'Two tokens, one head, no positional terms. These weights were chosen for easy arithmetic. The output is a vector for “waits”, before the rest of the layer processes it.',
+      takeaway:
+        'The next word will bring its own query. We can save Mira’s key and value for it. That saved collection is the KV cache. But what if eight heads each need their own collection?',
+      explain: 'Which numbers does training change?',
+      deeper: (
+        <>
+          <p>
+            Training adjusts the embedding table and projection matrices to
+            improve next-token predictions. The matrices stay fixed while
+            generating text. The vectors they produce are activations, computed
+            for this input. Each head applies its own matrices to every token,
+            including “waits” itself.
+          </p>
+          <p>
+            For Mira’s attention weight, call the two scaled scores a and b in
+            reading order. Softmax gives Mira exp(a) ÷ (exp(a) + exp(b)). The
+            weights add to one. They describe this mixture, without telling us
+            how well the model understood the sentence.
+          </p>
+        </>
+      ),
+    },
+    {
       id: 'groups',
       label: 'Sharing heads',
       title: (
@@ -331,7 +665,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Each time a model writes another token, every attention head sends a query to match old keys and mix their values. Saving keys and values avoids recomputing them. But this KV cache grows with every token, every layer and every conversation.',
+        'Scale up from “Mira waits” to 4,096 tokens. With eight heads, we could save eight keys and eight values per token in every layer. Or several heads could share a set. Their queries could still put different weights on Mira.',
       tryThis:
         'Start with one set per head (MHA). Try one set for everyone (MQA), then share in groups (GQA). Which wires merge? Double the prompt length.',
       Lab: Groups,
@@ -366,12 +700,12 @@ export default lesson(
         </>
       ),
       intro:
-        'Multi-Head Latent Attention (MLA) turns a token’s hidden state into a short list called a latent vector. Each head learns its own matrices to expand that shared list into a content key and a value. Follow one old token through one head.',
+        'Instead of asking heads to share Mira’s entire key and value, let them share two numbers called a latent vector. In Multi-Head Latent Attention (MLA), training learns a common compression matrix D and separate expansion matrices U and V for each head. These stay fixed while Mira’s numbers depend on the input.',
       tryThis:
-        'Multiply each matrix row by the column beside it and add the products. Then change the first two coordinates from 2 and 0 to 1 and 1. What information did we lose?',
+        'Change Mira’s first two coordinates from 2 and −1 to 1 and 0. Why does the original output return even though her hidden state changed?',
       Lab: Latent,
       caption:
-        'Illustrative matrices stand in for learned projections. In this content-only example three numbers become two. The six expanded numbers show what a head could reconstruct.',
+        'We chose the standard matrices to equal U × D and V × D. That guarantees a match here. Real training has to discover what to preserve. We’ll account for position separately.',
       takeaway:
         'Compression can erase distinctions. Even if training finds a useful representation, rebuilding every key and value each time a token arrives could be expensive.',
       explain: 'Where does the query come from?',
@@ -400,9 +734,9 @@ export default lesson(
         </>
       ),
       intro:
-        'To compare a new query with a thousand old tokens, we could expand a thousand keys. Instead turn the key matrix sideways, swapping rows and columns. Apply that transpose to the query once, then compare directly with each cached latent.',
+        'Normally we multiply Mira’s latent c by a matrix U to build a key, then compare that key with q. What if we did the multiplication on the query side first? Swap the rows and columns of U to get its transpose Uᵀ. It turns the three-number query into a two-number query that can read c directly.',
       tryThis:
-        'The old latent’s first coordinate is x. Change it and watch the expanded key. Then change y, the second coordinate of the new query. Which calculation can be reused across old tokens?',
+        'Which intermediate vector changes when you edit just the saved token? Now change the query. Watch the highlighted inputs to both dot products.',
       Lab: Absorption,
       caption:
         'Both routes use the same key projection and the same dot product rule. We isolate the content score before adding position or scaling.',
@@ -440,9 +774,9 @@ export default lesson(
         'Return to eight heads and 4,096 tokens. Increase the latent width. At what width does the extra rotary key erase the saving over GQA?',
       Lab: Packing,
       caption:
-        'Illustrative widths for compressed decoding. The 64 rotary coordinates are cached once per token per layer. The count excludes weights, temporary tensors and allocator overhead.',
+        'Illustrative widths for compressed decoding. The 64 extra coordinates carry position. They are cached once per token per layer. The count excludes weights, temporary tensors and allocator overhead.',
       takeaway:
-        'The break-even width is 512 − 64 = 448 here. A compact cache can still be expensive to read if every query scans every token. Next we’ll restrict which tokens can interact.',
+        'At width 512 − 64 = 448 we break even. We can save Mira’s numbers once in several ways, but even a compact cache costs work if every new word reads the whole story. What happens if we keep only the latest words?',
       explain: 'How do the two matches combine?',
       deeper: (
         <>
@@ -469,6 +803,7 @@ export default lesson(
     <a href="/systems/sandbox#hardware">server sandbox</a>, which models GQA.
   </p>,
   [
+    ['Attention Is All You Need', '1706.03762'],
     ['Multi-query attention', '1911.02150'],
     ['Grouped-query attention', '2305.13245'],
     ['Llama 2', '2307.09288'],

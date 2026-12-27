@@ -4,6 +4,42 @@ import './flow.css';
 import { useState } from 'react';
 import { Lab, Range, Choice, Result, Bars, lesson, fmt } from './ui';
 import { capacity, route, dot, expertCost, sum, seq } from './model';
+import type { Story } from '../systems/types';
+import type { Question } from '../../components/prediction';
+
+export const story: Story = {
+  title: (
+    <>
+      Can we afford <em>four networks?</em>
+    </>
+  ),
+  setup:
+    'We can store four equally expensive networks, called experts. Our budget pays for two calls per word. A router scores how useful each expert might be. All four scores are positive. Who should run?',
+  options: ['Call everyone and weight the answers', 'Call just the top two'],
+  responses: [
+    'A small share still requires a whole answer. Even the last expert has to run, so our four calls cost twice the budget.',
+    'Two calls fit. But we’ve thrown away C and D’s opinions. What happens if just a tiny change puts a different expert in the top two?',
+  ],
+  Visual: ({ choice }) => (
+    <div className="flow-stories">
+      {[4, 3, 2, 1].map((score, i) => (
+        <div key={i}>
+          <b>Expert {'ABCD'[i]}</b>
+          <span>Score {score}</span>
+          {choice !== null && (
+            <strong>{choice === 0 || i < 2 ? 'Run' : 'Idle'}</strong>
+          )}
+        </div>
+      ))}
+    </div>
+  ),
+};
+export const transfer: Question = [
+  'A layer stores ten routed experts and one shared expert. Each token picks two routed experts. Two tokens pick disjoint pairs. How many distinct experts does this batch touch?',
+  ['Three', 'Five', 'Six'],
+  1,
+  'There are four different routed experts plus the same shared expert twice. The batch uses five distinct sets of weights in six calls. This is why a larger batch can change the memory traffic.',
+];
 const names = ['Expert A', 'Expert B', 'Expert C', 'Expert D'];
 function Route() {
   const [a, set] = useState(1),
@@ -270,7 +306,10 @@ function Latent() {
         values={[r.plainBytes / 1024, r.latentBytes / 1024]}
       />
       <p className="sys-caption">
-        Matrix work · millions of multiply-accumulates
+        Matrix work · millions of multiply-and-add pairs. Each expert uses three
+        matrices with 1,024 hidden features. At reduced width, count {k} × 3 ×{' '}
+        {width} × 1,024 pairs for the experts and 2 × 4,096 × {width} for the
+        conversions.
       </p>
       <Bars
         names={['Full', 'Latent']}
@@ -280,7 +319,12 @@ function Latent() {
         Send {(100 * r.latentBytes) / r.plainBytes}% of the original payload.
         Projection work is <strong>{fmt(r.latentMacs / r.plainMacs)}×</strong>{' '}
         the original, including {fmt((2 * 4096 * width) / 1e6)} million
-        operations to enter and leave the latent space.
+        multiply-and-add pairs to enter and leave the latent space.{' '}
+        {r.latentMacs < r.plainMacs
+          ? 'Sharing these conversions across enough narrow experts pays off in this count.'
+          : r.latentMacs === r.plainMacs
+            ? 'The savings exactly cover those conversions.'
+            : 'Work saved inside the experts falls short of that cost.'}
       </Result>
     </Lab>
   );
@@ -296,7 +340,7 @@ export default lesson(
         </>
       ),
       intro:
-        'A feed-forward network transforms every token. Could we store four such networks, called experts, but pay to run just two? A small router reads the token vector and predicts one score per expert. These raw scores are logits. We can edit A’s logit directly.',
+        'A feed-forward network transforms every token. Could we store four such networks, called experts, but pay to run just two? A small router reads the token vector and predicts one score per expert. These raw scores, or logits, can be negative. Try a closer race here. A and B start tied, and only A’s score can change.',
       tryThis:
         'Set Experts per token to 1. Move A just below B’s score of 1. Then allow two experts and compare the output.',
       Lab: Route,
@@ -357,7 +401,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Rather than spending a routing slot on the same common skill again and again, give it a shared expert that runs on every token. Here each expert has ten million weights. The rest of this example layer uses twenty million more on every token.',
+        'If every token needs a common skill, why make it compete for a slot? A shared expert runs on every token alongside those the router picked. Here each expert has ten million weights. The rest of this example layer uses twenty million more on every token.',
       tryThis:
         'Double the routed pool with selection fixed. Now add one shared expert. Which change affects both bars?',
       Lab: Budget,

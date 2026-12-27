@@ -1,7 +1,8 @@
 /* eslint-disable nextjs/no-html-link-for-pages */
 import { useState } from 'react';
 import { Choice, Playback, Range } from '../controls';
-import type { SystemLesson } from '../types';
+import type { Story, SystemLesson } from '../types';
+import type { Question } from '../../../components/prediction';
 import {
   generation,
   prompt as opening,
@@ -89,11 +90,12 @@ function Cache() {
         </div>
       </div>
       <div className="sys-result">
-        <strong>{pass.processed} positions processed so far</strong> ·{' '}
+        <strong>{pass.processed} positions built so far</strong> ·{' '}
         {other.processed} {cached ? 'without caching' : 'with caching'}
         <p>
           {pass.inputs.length - pass.reused} built this pass · {pass.stored}{' '}
-          stored for reuse
+          stored for reuse. The word “{pass.emitted}” is still a prediction. It
+          gets a key and value only if we make another pass.
         </p>
       </div>
       <Playback
@@ -108,8 +110,7 @@ function Cache() {
         <b>
           {built.join(' + ')} = {pass.processed}
         </b>
-        . “{pass.emitted}” is still a prediction. It gets its own key and value
-        only if we feed it back in.
+        . Rebuilding a position counts again. Reading a saved pair adds zero.
       </p>
     </div>
   );
@@ -177,6 +178,10 @@ function Memory() {
         64 MiB.
       </p>
       <p className="sys-caption">
+        We chose 32 layers. Each KV head stores two lists (a key and a value),
+        each with 128 numbers at two bytes apiece. A KiB is 1,024 bytes.
+      </p>
+      <p className="sys-caption">
         32 layers × 2 vectors × {heads} KV {heads === '1' ? 'head' : 'heads'} ×
         128 numbers × 2 bytes = {bytesPerToken.toLocaleString('en-US')} bytes
         per token.
@@ -226,6 +231,11 @@ function Latency() {
           </div>
         ))}
       </div>
+      <p className="sys-caption">
+        Assume 4 GB of weights at 1 TB/s, or {run.transferMs} ms per read. Math
+        and reads overlap, so we take the longer time. With {prompt} tokens we
+        wait {run.prefillMs} ms for this pass.
+      </p>
       <Range
         label="Queue delay"
         min={0}
@@ -267,7 +277,8 @@ function Latency() {
         </div>
       </div>
       <div className="sys-result">
-        <b>{run.ttft} ms to first token</b> ·{' '}
+        <b>{run.ttft} ms to first token</b> ({queue} waiting + {run.prefillMs}{' '}
+        prefill) ·{' '}
         {run.gap === null
           ? 'No gap yet'
           : run.gap.toFixed(1) + ' ms between tokens'}
@@ -306,6 +317,49 @@ function Latency() {
   );
 }
 
+export const story: Story = {
+  title: (
+    <>
+      What can we do <em>in advance?</em>
+    </>
+  ),
+  setup:
+    'You send “We took the canoe to the”. The reply appears one word at a time. Suppose the next word could be “bank” or “lake”. Can we work out the word after it while we’re still deciding?',
+  options: ['Yes, use the same prompt twice', 'Wait for the first word'],
+  responses: [
+    'The same prompt gives the same odds twice. For a continuation that depends on “bank”, we have to include “bank” in what the model reads.',
+    'Right. “Bank” becomes part of the next question. We could guess both branches in advance, but we’d pay for one we don’t use.',
+  ],
+  Visual: ({ choice }) => (
+    <div className="serve-letter">
+      <small>You</small>
+      <b>{opening.join(' ')} …</b>
+      <small>Two possible replies · illustrative</small>
+      {['bank', 'lake'].map((word, i) => (
+        <div key={word}>
+          <strong>{word}</strong> →{' '}
+          <span>
+            {choice === null
+              ? '?'
+              : choice === 0
+                ? 'same prompt again'
+                : i
+                  ? 'for a swim'
+                  : 'and tied it up'}
+          </span>
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+export const transfer: Question = [
+  'A prompt has 20 tokens. You stop when the third reply token appears. With reuse, how many positions have keys and values now?',
+  ['20', '22', '23'],
+  1,
+  'Prefill stored the 20 prompt positions and gave the first reply token. Two more passes processed the first and second reply tokens. The third has been chosen but hasn’t been fed back in.',
+];
+
 const lesson: SystemLesson = {
   chapters: [
     {
@@ -320,7 +374,9 @@ const lesson: SystemLesson = {
         <>
           <p className="lead">
             You type “We took the canoe to the” and pause. The model suggests
-            “bank”. How does it decide what to write next?
+            “bank”. We’ve scripted one possible reply so we can follow the work
+            a server does. The tiny untrained Transformer in the earlier lesson
+            would pick “cat”.
           </p>
           <p>
             A language model reads text in pieces called <b>tokens</b>. Here
@@ -415,7 +471,8 @@ const lesson: SystemLesson = {
         <>
           <p>
             Caching six words is easy. Now imagine the conversation has grown to
-            8,192 tokens and you have 1 GiB of GPU memory left for it.
+            8,192 tokens. The graphics processor (GPU) runs the model. It has 1
+            GiB of memory left for this conversation, enough for 1,024 MiB.
           </p>
           <p>
             Every attention layer keeps its own keys and values. Here the model
@@ -473,11 +530,11 @@ const lesson: SystemLesson = {
             prompt and a six-token reply.
           </p>
           <p>
-            In this example it takes 4 ms to read the weights. During prefill,
-            math for 500 tokens takes longer than that read. We call this{' '}
-            <b>compute-bound</b>. During decode, math for one token finishes
-            first. The GPU has to wait for the weights, so this pass is{' '}
-            <b>memory-bound</b>.
+            In this example it takes 4 ms to read the weights. At the starting
+            speed, the arithmetic for 500 tokens takes 10 ms. It sets the pace
+            for prefill. We call this <b>compute-bound</b>. During decode, math
+            for one token finishes first. The GPU has to wait for the weights,
+            so this pass is <b>memory-bound</b>.
           </p>
         </>
       ),

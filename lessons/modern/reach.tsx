@@ -2,8 +2,71 @@
 import { useState } from 'react';
 import { Equation } from '../../components/equation';
 import { Lab, Range, Choice, Result, lesson } from './ui';
-import { mask, seq, reach, sum, sparse, earliestRoute } from './model';
+import { mask, seq, reach, sum, sparse, top } from './model';
+import { clueRoute } from './cache-model';
+import type { Story } from '../systems/types';
+import type { Question } from '../../components/prediction';
 import './order.css';
+import './cache-reach.css';
+
+const sentence = [
+  'Start',
+  'Mira',
+  'waits',
+  'at',
+  'the',
+  'station.',
+  'Who',
+  'is',
+  'waiting',
+  'here?',
+];
+
+export const story: Story = {
+  title: (
+    <>
+      Who’s waiting <em>at the station?</em>
+    </>
+  ),
+  setup:
+    '“Mira waits at the station. Who is waiting here?” Imagine a reader who can look back at just four words, including the current one. The last three are already in view. Which extra slot lets the reader check the name?',
+  options: ['Keep the start marker', 'Keep the first name'],
+  responses: [
+    'The start marker and the name occupy different slots. Even if the model often pays close attention to the start, preserving it doesn’t preserve Mira’s own entry.',
+    'You know which word will matter because you’ve seen the question. A model processing the text in order may have to discard a word before the question arrives. What could it keep by default?',
+  ],
+  Visual: ({ choice }) => (
+    <div className="kv-scene">
+      <div className="rch-slots">
+        {sentence.map((word, j) => (
+          <div
+            key={j}
+            data-query={j === 9}
+            data-on={j >= 7 || j === choice}
+            data-off={choice !== null && j < 7 && j !== choice}
+          >
+            <small>{j}</small>
+            {word}
+          </div>
+        ))}
+      </div>
+      <p>
+        {choice === null
+          ? 'One spare slot · “is waiting here?” in view'
+          : choice === 1
+            ? 'Mira + is waiting here?'
+            : 'Start + is waiting here?'}
+      </p>
+    </div>
+  ),
+};
+
+export const transfer: Question = [
+  'A clue sits in slot 2. The question ends at slot 8. With width 3 including self, how many local layers are needed for any path from clue to question?',
+  ['Two', 'Three', 'Six'],
+  1,
+  'The gap is six slots. Each layer can bridge two, so 2 → 4 → 6 → 8 works. This path allows the clue to travel. It doesn’t guarantee the answer.',
+];
 
 function Window() {
   const [kind, choose] = useState('Window'),
@@ -22,18 +85,73 @@ function Window() {
         value={kind}
         onChange={choose}
       />
-      <div className="ml-pair">
-        {!full && (
-          <Range
-            label="Window including self"
-            min={1}
-            max={10}
-            value={w}
-            onChange={set}
-          />
-        )}
-        <Range label="Query row" min={0} max={9} value={row} onChange={read} />
+      {!full && (
+        <Range
+          label="Window including self"
+          min={1}
+          max={10}
+          value={w}
+          onChange={set}
+        />
+      )}
+      <div>
+        <p className="sys-caption">
+          {full ? (
+            'Full keeps every slot up to this word.'
+          ) : (
+            <>
+              Window keeps up to {w} recent {w === 1 ? 'slot' : 'slots'}. Keep
+              first adds one slot only when Start falls outside.{' '}
+              {sink && row >= w && (
+                <>
+                  {w} recent + Start = {w + 1}
+                  {w === 3 ? ' slots, as in the opening.' : ' slots.'}
+                </>
+              )}
+            </>
+          )}
+        </p>
+        <b>Choose a word to inspect its query</b>
+        <fieldset className="rch-slots" aria-label="Query word">
+          {sentence.map((word, j) => (
+            <button
+              type="button"
+              key={j}
+              aria-pressed={j === row}
+              data-on={rows[row][j]}
+              data-name={j === 1}
+              data-off={j <= row && !rows[row][j]}
+              data-future={j > row}
+              onClick={() => read(j)}
+            >
+              <small>{j}</small>
+              {word}
+            </button>
+          ))}
+        </fieldset>
+        <p className="sys-caption">
+          The selected word reads itself and the other tinted words. Crossed-out
+          words are out of reach. The outline marks Mira. Dotted slots lie
+          ahead.
+        </p>
       </div>
+      <Result>
+        “{sentence[row]}” reads {selected.length === 1 ? 'key' : 'keys'}{' '}
+        {selected.join(', ')}.{' '}
+        {row === 0 ? (
+          'The name hasn’t appeared yet.'
+        ) : rows[row][1] ? (
+          'Mira’s key and value are available directly.'
+        ) : (
+          <>
+            Mira fell out at slot {1 + w}.{' '}
+            {sink ? 'The extra slot restores Start alone.' : ''}
+          </>
+        )}
+        <br />
+        Across all ten rows, <strong>{sum(counts)} of 55</strong> possible pairs
+        remain.
+      </Result>
       <div className="ord-visibility">
         <div className="ord-mask" aria-hidden="true">
           <b />
@@ -52,7 +170,7 @@ function Window() {
           ))}
         </div>
         <div className="ord-legend">
-          <b>Query ↓ · key →</b>
+          <b>Rows ask ↓ · columns answer →</b>
           <span>
             <i />
             Allowed
@@ -70,14 +188,6 @@ function Window() {
           </span>
         </div>
       </div>
-      <Result>
-        Query {row} reads {selected.length === 1 ? 'key' : 'keys'}{' '}
-        {selected.join(', ')}.{' '}
-        {sink && row >= w
-          ? 'Position 0 stays available even outside the window. '
-          : ''}
-        Across all ten rows, <strong>{sum(counts)} of 55</strong> pairs remain.
-      </Result>
       <details>
         <summary>Count the allowed cells</summary>Row 0 has one possible key.
         Row 1 has two. This continues up to ten, giving 1 + 2 + … + 10 = 55.
@@ -97,7 +207,9 @@ function Paths() {
   );
   const r = reach(12, widths),
     counts = widths.map((v) => reach(12, [v]).edges);
-  const path = earliestRoute(12, widths);
+  const path = clueRoute(widths);
+  const first = r.history.map((row) => row.indexOf(true));
+  const direct = 12 - widths[layers - 1];
   return (
     <Lab>
       <Choice
@@ -114,7 +226,7 @@ function Paths() {
       </div>
       <div>
         <p>
-          <strong>Which inputs can reach token 11?</strong>
+          <strong>Which original inputs can reach “here?” at slot 11?</strong>
         </p>
         <div className="ord-paths">
           {r.history.map((row, i) => (
@@ -124,7 +236,12 @@ function Paths() {
                 {i ? (widths[i - 1] === 12 ? 'Full' : 'Local') : 'Input'}
               </div>
               {row.map((ok, j) => (
-                <span key={j} data-on={ok}>
+                <span
+                  key={j}
+                  data-on={ok}
+                  data-last={j === 11}
+                  data-first={j === first[i] && j !== 11}
+                >
                   {ok ? j : '·'}
                 </span>
               ))}
@@ -132,12 +249,38 @@ function Paths() {
           ))}
         </div>
         <p className="sys-caption">
-          Each column is one original input. A number marks a possible path to
-          token 11 by that layer. A dot means no path yet.
+          Read down to add layers. In each row trace backwards from 11 to the
+          original inputs. Numbers can reach it, dots can’t. The outlined number
+          is the earliest reachable input.
         </p>
       </div>
+      <div>
+        <b>Earliest input, one layer at a time</b>
+        {widths.map((v, i) => (
+          <p key={i}>
+            Layer {i + 1} ·{' '}
+            {v === 12 ? (
+              'all previous slots → 0'
+            ) : first[i] === 0 ? (
+              'already at 0'
+            ) : (
+              <>
+                {first[i]} − ({v} − 1){' '}
+                {first[i] < v - 1
+                  ? 'would pass the start, so stop at 0'
+                  : '= ' + first[i + 1]}
+              </>
+            )}
+          </p>
+        ))}
+      </div>
       <div className="ord-hops">
-        <b>A route from input {path[0]} to output 11</b>
+        <b>
+          {path[0] === 1
+            ? 'Follow Mira forwards'
+            : 'Mira is out of reach · follow the earliest input'}{' '}
+          · {path[0]} to 11
+        </b>
         <div>
           {path.map((j, i) => (
             <span key={i}>
@@ -158,9 +301,22 @@ function Paths() {
         </p>
       </div>
       <Result>
+        The final layer reads{' '}
+        {direct === 11 ? 'only slot 11' : <>slots {direct}–11</>} directly from
+        the preceding row of hidden states.{' '}
+        {first[layers] < direct ? (
+          <>
+            Inputs {first[layers]}–{direct - 1} need an intermediate step.{' '}
+          </>
+        ) : (
+          ''
+        )}
         After {layers} {layers === 1 ? 'layer' : 'layers'},{' '}
         <strong>{r.history[layers].filter(Boolean).length} of 12</strong> inputs
-        could influence token 11.
+        could influence token 11.{' '}
+        {first[layers] <= 1
+          ? 'Mira at 1 has a path.'
+          : 'Mira at 1 still has no path.'}
         <br />
         Allowed pairs for the whole prompt, layer by layer ·{' '}
         {counts.join(' + ')}
@@ -187,7 +343,9 @@ function Paths() {
 function Sparse() {
   const [strength, set] = useState(4),
     [anti, change] = useState(-4),
-    [k, count] = useState(1);
+    [count, setCount] = useState('1');
+  const k = Number(count);
+  const words = ['Mira', 'waits', 'at', 'the', 'train', 'station'];
   const keys = [
       [strength, 1],
       [anti, 1],
@@ -197,74 +355,124 @@ function Sparse() {
       [1, 1],
     ],
     r = sparse(keys, [1, 0], k);
+  const rank = top(r.pools, 3).indexOf(0) + 1;
   const winner = Math.floor(r.best / 2),
     visited = r.ids.includes(winner);
   return (
     <Lab>
       <div>
-        <b>One query, six older keys</b>
+        <b>Six words → three blocks</b>
         <p className="sys-caption">
-          The query [1, 0] reads each vector’s first coordinate. Pair adjacent
-          keys and average their coordinates. The same query scores each pair’s
-          average.
+          Each word has a made-up key with two coordinates. Draw a boundary
+          every two words. Each group is a block.
         </p>
+        <div className="rch-grid">
+          {r.pools.map((_, i) => (
+            <div key={i} data-visit={r.ids.includes(i)}>
+              <b>Block {'ABC'[i]}</b>
+              {[2 * i, 2 * i + 1].map((j) => (
+                <span key={j} data-star={j === r.best}>
+                  {words[j]}
+                  {j === r.best ? ' ★' : ''}
+                  <br />[{keys[j].join(', ')}]
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
+      <p>
+        Use the query [1, 0]. Mira scores 1 × ({strength}) + 0 × 1 = {strength}.
+        “waits” scores {anti}. Only the first coordinate counts. Edit just that
+        coordinate for either key in A.
+      </p>
       <div className="ml-pair">
         <Range
-          label="A · first key score"
+          label="Mira · first coordinate"
           min={0}
           max={6}
           value={strength}
           onChange={set}
         />
         <Range
-          label="A · second key score"
+          label="waits · first coordinate"
           min={-6}
           max={3}
           value={anti}
           onChange={change}
         />
       </div>
-      <Range
-        label="Blocks retrieved"
-        min={1}
-        max={3}
-        value={k}
-        onChange={count}
-      />
-      <table className="ord-data ord-blocks">
-        <thead>
-          <tr>
-            <th>Block</th>
-            <th>First</th>
-            <th>Second</th>
-            <th>Mean</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {r.pools.map((v, i) => (
-            <tr key={i} data-visit={r.ids.includes(i)}>
-              <th>{'ABC'[i]}</th>
-              {[2 * i, 2 * i + 1].map((j) => (
-                <td key={j}>
-                  {j === r.best ? <b>{r.scores[j]} ★</b> : r.scores[j]}
-                </td>
-              ))}
-              <td>{v}</td>
-              <td>{r.ids.includes(i) ? 'Read' : 'Skip'}</td>
+      <div>
+        <b>1 · Score three summaries</b>
+        <p>
+          Average each pair of keys before the query arrives. A’s summary is [(
+          {strength} + ({anti})) ÷ 2, 1] = [{r.pools[0]}, 1]. Its score is{' '}
+          {r.pools[0]}. A ranks <b>{rank} of 3</b> because we sort from highest
+          score to lowest, with earlier blocks first on ties.
+        </p>
+        <table className="ord-data ord-blocks">
+          <thead>
+            <tr>
+              <th>Block</th>
+              <th>Summary key</th>
+              <th>Score</th>
+              <th>Action</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p>
-        Block A · ({strength} + {anti < 0 ? '(' + anti + ')' : anti}) ÷ 2 ={' '}
-        {r.pools[0]}
-      </p>
+          </thead>
+          <tbody>
+            {r.pools.map((v, i) => (
+              <tr key={i} data-visit={r.ids.includes(i)}>
+                <th>{'ABC'[i]}</th>
+                <td>
+                  [{v}, {(keys[2 * i][1] + keys[2 * i + 1][1]) / 2}]
+                </td>
+                <td>{v}</td>
+                <td>{r.ids.includes(i) ? 'Read' : 'Skip'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Choice
+        label="Open the highest-scoring blocks"
+        options={['1', '2', '3']}
+        value={count}
+        onChange={setCount}
+      />
+      <div>
+        <b>2 · Score individual keys in those blocks</b>
+        <p>
+          {r.ids
+            .flatMap((i) => [2 * i, 2 * i + 1])
+            .map((j) => words[j] + ' ' + r.scores[j])
+            .join(' · ')}
+        </p>
+        <p className="sys-caption">
+          Only these scores enter the usual scaling, softmax and value mixture.
+        </p>
+      </div>
       <Result>
-        ★ Best key · {r.scores[r.best]} in block {'ABC'[winner]}.{' '}
-        <strong>{visited ? 'It survives.' : 'The mean hid it.'}</strong> The
-        search scores 3 summaries and reads {2 * k} of 6 individual keys.
+        ★ {words[r.best]} scores {r.scores[r.best]} in {'ABC'[winner]}.{' '}
+        <strong>
+          {visited ? 'Its block opens.' : 'Its block stays closed.'}
+        </strong>{' '}
+        {visited
+          ? ''
+          : r.ids.some((i) => r.pools[i] === r.pools[winner])
+            ? 'An earlier block wins the tie. '
+            : 'The other key pulled the mean down. '}
+        {r.ids.includes(0) ? (
+          'Mira is available. '
+        ) : (
+          <>
+            Mira is skipped. A ranks {rank} of 3.{' '}
+            {rank === k + 1
+              ? 'One more block would include her.'
+              : 'One more block would open C. We need all three for Mira.'}
+          </>
+        )}
+        <br />3 summary scores + {2 * k} individual scores = {3 + 2 * k} dot
+        products. Reading all six directly costs 6.
       </Result>
     </Lab>
   );
@@ -280,14 +488,14 @@ export default lesson(
         </>
       ),
       intro:
-        'Imagine ten tokens. Token 0 marks the start and token 1 gives a name we need at the end. A sliding window lets us discard older keys and values as we go. How long can we still read that name directly?',
+        'Mira waits at the station. Who is waiting here? Give each word one slot, plus a start marker at 0. To prepare an answer, “here?” at 9 sends a query. It can compare with earlier keys and read their values, but a sliding window keeps only the most recent slots.',
       tryThis:
-        'Leave the width at three. Move from query 3 to 4. Which key drops out? At row 9, try Keep first. Did you recover the name?',
+        'At width three, select “at” (3), then “the” (4). Which word drops out? Return to “here?” and compare Keep first with Full. Can either read Mira directly?',
       Lab: Window,
       caption:
         'Each row shows the keys available to one query. The window includes the query’s own position. “Keep first” also saves key and value 0.',
       takeaway:
-        'Some heads give the first token a large share of attention even when it carries little meaning. Keeping this “attention sink” can help streaming models. It cannot bring back the discarded key for the name.',
+        'Some heads give the start marker a large weight. Remove it and softmax redistributes that weight among the remaining words. Keeping this “attention sink” can stabilise the mixture, even if the name is gone. Could another word have passed the name along?',
       explain: 'When does a mask save time or memory?',
       deeper: (
         <>
@@ -315,14 +523,14 @@ export default lesson(
         </>
       ),
       intro:
-        'Even when the name falls outside the window, another token might have already read it. In the next layer that token can pass it on. Follow the final position in a twelve-token prompt as we stack layers.',
+        'Add two words. “Mira waits at the train station. Who is still waiting here?” With Start at 0, Mira stays at 1 and “here?” moves to 11. At width four it reads 8 through 11. But 8 itself can read back to 5 in the layer below.',
       tryThis:
-        'Use width four and three layers. Count how far each hop can move. Then switch to Hybrid, where every third layer reads all available keys.',
+        'Width four includes self, leaving three steps per hop. Does a third layer reach Mira? Try Hybrid, where every third layer reads the full prefix.',
       Lab: Paths,
       caption:
-        'The grid tracks which inputs can influence a single output. The arrows below it trace one possible route, starting at the input and moving forward one layer per arrow.',
+        'The grid shows the receptive field, all inputs that could influence one output. A row describes the result if we stop at that depth. Computation runs forwards from inputs to outputs.',
       takeaway:
-        'A width-four window includes the current token, leaving three steps for each hop. A full layer can reach the start immediately. Both describe possible routes. Neither guarantees that a particular detail survives.',
+        'A path gives the model a chance to pass Mira’s name along. The information could still fade at every hop. What if we saved all the old entries but picked just a few to read directly?',
       explain: 'How do layer order and cache size matter?',
       deeper: (
         <>
@@ -350,14 +558,14 @@ export default lesson(
         </>
       ),
       intro:
-        'What if we still have the old keys but want to avoid reading every one? Keep a summary of each block. Look at those cheap summaries first, then open only the blocks that seem promising.',
+        '“Who is still waiting here?” To find Mira, group the first six words of the sentence in pairs. We’ll compare the question with one summary per pair, then read individual words only in the most promising pairs. This is one way to make attention sparse.',
       tryThis:
-        'Find the star. Why does its block get skipped? Raise the second score in A from −4 to 0. Reset that score to −4. How many blocks must you open now?',
+        'Why does “waits” hide Mira? Change its first coordinate from −4 to 0. Put it back at −4. Can opening just one extra block rescue her?',
       Lab: Sparse,
       caption:
-        'Highlighted rows are opened. The star marks the highest individual score. Skipped scores appear for inspection only. Ties favour earlier entries.',
+        'Outlined blocks open. The star shows the best individual match in an exhaustive check, hidden from the selector. Ties favour earlier entries. Dot products exclude selection overhead and the cost of creating summaries.',
       takeaway:
-        'Averaging can bury a good match. Opening more blocks reduces the risk but costs more reads. Here we still store all the old keys. Could a model replace that whole list with one evolving state?',
+        'Mira can vanish from a window, travel indirectly across layers, or stay in memory but lose the search. Even opening every block only gives the model access to the name. Could we replace the growing collection with a single evolving state?',
       explain: 'Does this search actually save work?',
       deeper: (
         <>

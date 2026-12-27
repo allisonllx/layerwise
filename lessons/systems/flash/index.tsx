@@ -2,7 +2,8 @@ import { Equation } from '../../../components/equation';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Choice, Playback, Range } from '../controls';
-import type { SystemLesson } from '../types';
+import type { Story, SystemLesson } from '../types';
+import type { Question } from '../../../components/prediction';
 import { traffic, stream, reference, tilePlan } from './model';
 
 const size = (bytes: number) =>
@@ -30,7 +31,7 @@ function Matrix() {
         </div>
         <div className="flash-summary">
           <span>
-            One input
+            Queries
             <br />
             <b>{n} × 64</b>
             <br />
@@ -52,8 +53,8 @@ function Matrix() {
         A separate probability matrix costs another {size(matrix)}.
       </p>
       <div className="sys-caption">
-        One unmasked attention head · 64 channels · two bytes per element. The
-        narrow input is widened for visibility.
+        One unmasked attention head · 64 numbers per query, key or value · two
+        bytes per number. The narrow input is widened for visibility.
       </div>
     </div>
   );
@@ -213,14 +214,21 @@ function TilePlanner({
   tokens,
   tile,
   setTile,
+  keys,
+  setKeys,
+  budget,
+  setBudget,
+  plan,
 }: {
   tokens: number;
   tile: string;
   setTile: (value: string) => void;
+  keys: number;
+  setKeys: (value: number) => void;
+  budget: string;
+  setBudget: (value: string) => void;
+  plan: ReturnType<typeof tilePlan>;
 }) {
-  const [keys, setKeys] = useState(64);
-  const [budget, setBudget] = useState('64');
-  const plan = tilePlan(tokens, Number(tile), keys, Number(budget));
   const margin = Math.abs(plan.bytes / 1024 - Number(budget));
 
   return (
@@ -324,8 +332,9 @@ function TilePlanner({
             <p>
               Each query, key and value has 64 channels at two bytes each. Each
               query also keeps 64 weighted sums, a maximum and a weight sum at
-              four bytes each. Each score needs four bytes and its weight reuses
-              that space.
+              four bytes each. Here scores use four bytes on chip for
+              arithmetic, up from two bytes in the stored square. Each weight
+              reuses that space.
             </p>
           </div>
         </details>
@@ -347,6 +356,9 @@ function TilePlanner({
 function Traffic() {
   const [tile, setTile] = useState('64');
   const [tokens, setTokens] = useState('1024');
+  const [keys, setKeys] = useState(64);
+  const [budget, setBudget] = useState('64');
+  const plan = tilePlan(Number(tokens), Number(tile), keys, Number(budget));
   const { fused, baseline, groups, matrix, vector } = traffic(
     Number(tokens),
     Number(tile),
@@ -406,7 +418,14 @@ function Traffic() {
           ' of keys and values',
       )}
       <p className="sys-result">
-        The fused loop requests{' '}
+        {plan.fits ? (
+          'The fused loop requests '
+        ) : (
+          <>
+            This {tile} × {keys} tile needs {size(plan.bytes)}, beyond the{' '}
+            {budget} KiB budget. If it fit, the loop would request{' '}
+          </>
+        )}
         <b>
           {size(Math.abs(fused - baseline))}{' '}
           {fused > baseline ? 'more' : 'less'}
@@ -418,10 +437,69 @@ function Traffic() {
         rows = {groups} passes over the keys and values. Cache hits can reduce
         off-chip traffic. No timings are measured.
       </div>
-      <TilePlanner tokens={Number(tokens)} tile={tile} setTile={setTile} />
+      <TilePlanner
+        tokens={Number(tokens)}
+        tile={tile}
+        setTile={setTile}
+        keys={keys}
+        setKeys={setKeys}
+        budget={budget}
+        setBudget={setBudget}
+        plan={plan}
+      />
     </div>
   );
 }
+
+export const story: Story = {
+  title: (
+    <>
+      Twice the words. <em>Twice the space?</em>
+    </>
+  ),
+  setup:
+    'Six words each compare themselves with all six words, including themselves. We store one score per comparison. If a second sentence brings us to twelve words, how large is the table?',
+  options: ['Twice as large', 'Four times as large'],
+  responses: [
+    'The new words need rows. They also need columns, because the original six can now compare themselves with the new six. Those two changes multiply.',
+    'Yes. We doubled both sides of the square. But what if we only need the weighted answer from each row? Could we skip storing this whole table?',
+  ],
+  Visual: ({ choice }) => (
+    <div className="serve-square">
+      {Array.from({ length: 144 }, (_, i) => {
+        const row = Math.floor(i / 12),
+          col = i % 12;
+        return (
+          <i
+            key={i}
+            data-zone={
+              row < 6 && col < 6
+                ? 'old'
+                : choice === null
+                  ? 'hidden'
+                  : row >= 6 && col >= 6
+                    ? 'new'
+                    : 'cross'
+            }
+          />
+        );
+      })}
+      <b>6 × 6 = 36{choice !== null && ' → 12 × 12 = 144'}</b>
+      <span>
+        {choice === null
+          ? 'Each square is one comparison.'
+          : 'Green · original. Gold · new with new. Red · across sentences.'}
+      </span>
+    </div>
+  ),
+};
+
+export const transfer: Question = [
+  'A new tile raises the running maximum by 2. What happens to the contribution of all earlier tiles?',
+  ['Scale only the numerator', 'Scale both totals by e⁻²', 'Discard them'],
+  1,
+  'Subtracting two more from every old score multiplies every old weight by the same factor. Both the weighted values and the sum of weights shrink together. The previous mixture alone would be unchanged.',
+];
 
 const lesson: SystemLesson = {
   chapters: [
@@ -436,14 +514,16 @@ const lesson: SystemLesson = {
       intro: (
         <>
           <p>
-            Let’s look at one attention head. Here each token can see every
-            other token. A causal language model would hide future tokens.
+            Zoom in on a single attention head, one way for a token to gather
+            clues from others. Here each token can see every other token. A
+            causal language model would hide future tokens.
           </p>
           <p>
             Compare one token’s <b>query</b> with every token’s <b>key</b> and
-            you get a row of scores. Stack those rows to make a square. Softmax
-            turns each row into weights that add up to one. We use them to mix
-            the corresponding <b>values</b>.
+            you get a row of scores. A query describes what to look for. A key
+            advertises a match. Stack those rows to make a square. Softmax turns
+            each row into weights that add up to one. We use them to mix the
+            corresponding <b>values</b>.
           </p>
           <p>
             If separate GPU programs handle these steps, one program can write
@@ -493,8 +573,14 @@ const lesson: SystemLesson = {
             haven’t seen the whole row.
           </p>
           <p>
-            Start with scores 1 and 0. Subtract the maximum of 1, then raise the
-            number <i>e</i> to each result. The raw weights are{' '}
+            Imagine giving the first value twice the weight of the second.
+            Weights of 2 and 1 produce the same average as 4 and 2. Scaling them
+            together is harmless.
+          </p>
+          <p>
+            Now start with scores 1 and 0. Subtract the maximum of 1 and raise{' '}
+            <i>e</i> (about 2.718) to each result. Subtracting one divides both
+            weights by <i>e</i>. The raw weights are{' '}
             <Equation inline>{String.raw`e^0=1`}</Equation> and{' '}
             <Equation inline>{String.raw`e^{-1}\approx0.368`}</Equation>. The
             higher score gets more say.
@@ -507,7 +593,9 @@ const lesson: SystemLesson = {
           <p>
             For numerical stability we measure scores relative to the largest
             one so far. When a bigger score arrives, all previous weights shrink
-            by the same factor. We can apply it to both totals at once.
+            by the same factor. For example, going from 1 to 2 subtracts one
+            more from both old scores. Multiply both totals by 0.368 before
+            adding the next pair.
           </p>
         </>
       ),

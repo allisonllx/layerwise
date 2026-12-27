@@ -16,6 +16,14 @@ import { swiglu, seq, silu } from './model';
 import { normalise, functions, activate, decoder } from './flow';
 import './flow.css';
 
+import type { Question } from '../../components/prediction';
+
+export const transfer: Question = [
+  'Imagine a branch where both gate multipliers are zero and there are no biases. What leaves the whole block?',
+  ['A zero vector', 'The vector that entered that branch'],
+  1,
+  'Multiplying by zero removes both features. The branch adds zero, so the residual stream still carries its input, including any clue from attention.',
+];
 function Branches() {
   const [word, set] = useState('canoe');
   const [share, mix] = useState(0.75);
@@ -52,10 +60,10 @@ function Branches() {
         <div>
           <b>Feed-forward</b> · read just “bank”
           <br />
-          RMS rescaling · divide by {fmt(normalise(r.mid, false).divisor)} →{' '}
-          {vec(r.copy)}
+          Rescale a copy · divide by √((1² + ({fmt(r.mid[1])})²) ÷ 2) ≈{' '}
+          {fmt(normalise(r.mid, false).divisor)} → {vec(r.copy)}
           <br />
-          Keep only positive second values
+          Only the positive part of coordinate two goes into the update
         </div>
         <span>
           {vec(r.mid)} + {vec(r.update)} = <b>{vec(r.out)}</b>
@@ -367,7 +375,7 @@ export default lesson(
         </>
       ),
       intro:
-        '“We took the canoe to the bank.” Attention can bring the clue “canoe” into the vector for “bank”. A second network then works on that token alone. Each branch adds its answer to a running vector called the residual stream.',
+        '“We took the canoe to the bank.” Give “bank” two numbers, [1, 0]. The first marks the word and the second has room for a clue. Attention adds +1 for “canoe” or −1 for “cash”, scaled by its share. A second network works on “bank” alone. Each branch adds its update to this running vector, the residual stream.',
       tryThis:
         'Swap canoe for cash. The second branch ignores negative clues. Why does a negative value still reach the next block?',
       Lab: Branches,
@@ -410,7 +418,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Scale up a vector before a matrix multiplication and the result grows too. A gate can then behave differently even when the vector points the same way. Try dividing by a typical size, the root mean square (RMS). LayerNorm also moves the centre to zero first.',
+        'Why rescale a copy? Multiply the inputs to a matrix by two and its output doubles. A gate can then behave differently even when the vector points the same way. Try dividing by a typical size, the root mean square (RMS). LayerNorm also moves the centre to zero first.',
       tryThis:
         'Set Offset to 0 and double Scale. Then raise Offset to 3. Compare the first bar of each chart.',
       Lab: Norm,
@@ -479,7 +487,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Zoom out to the whole feed-forward branch. Give it two numbers, x and y. One matrix forms a sum and a difference. Another passes x and y straight to SiLU. Pair each feature with its multiplier, then mix the products back into two outputs.',
+        'Zoom out to the whole feed-forward branch. Call its two rescaled inputs x and y. One matrix forms a sum and a difference. Another passes x and y straight to SiLU. Pair each feature with its multiplier, then mix the products back into two outputs.',
       tryThis:
         'Set x to zero. Can you have a nonzero sum and still send zero through channel one? Now set x equal to y and inspect channel two.',
       Lab: Gate,

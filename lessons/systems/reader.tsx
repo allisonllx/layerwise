@@ -11,6 +11,7 @@ import {
 import {
   ArrowRight,
   ArrowLeft,
+  BookOpen,
   Layers,
   MoveRight,
   RotateCcw,
@@ -21,7 +22,7 @@ import { ThemePicker, useReaderTheme } from '../../components/lesson-reader';
 import { Prediction } from '../../components/prediction';
 import { predictions } from './predictions';
 import { implementation } from './implementation';
-import type { SystemLesson } from './types';
+import type { Story, SystemLesson } from './types';
 
 import { modern, type ModernSlug } from '../../lib/modern-catalog';
 import { compute, type ComputeSlug } from '../../lib/compute-catalog';
@@ -37,11 +38,116 @@ type Slug =
   | SystemSlug
   | ModernSlug
   | ComputeSlug;
+// Link to the specific idea needed here, even for readers arriving mid-lesson.
+const refreshers: Record<string, readonly [string, string]> = {
+  'position/absolute': [
+    '/transformer#embeddings',
+    'How a word becomes a vector',
+  ],
+  'position/rotation': [
+    '/transformer#projections',
+    'Where queries and keys come from',
+  ],
+  'context/stretch': [
+    '/modern/position#rotation',
+    'Rotate one pair of coordinates',
+  ],
+  'cache/read': ['/transformer#value-mixture', 'How attention mixes values'],
+  'cache/groups': [
+    '/systems/inference#memory',
+    'Count the bytes in one cache entry',
+  ],
+  'reach/window': [
+    '/transformer#mask-softmax',
+    'Which tokens can see one another?',
+  ],
+  'state/linear': ['/mamba#state', 'What goes into a running memory?'],
+  'experts/route': ['/modern/block#branches', 'Follow the feed-forward branch'],
+  'depth/residual': ['/modern/block#norm', 'Rescale a vector with RMSNorm'],
+  'inference/generation': [
+    '/transformer#prediction',
+    'How a model scores the next token',
+  ],
+  'paging/holes': [
+    '/systems/inference#cache',
+    'What gets stored in a KV cache?',
+  ],
+  'chunking/stall': [
+    '/systems/inference#generation',
+    'Prefill and decode in one sentence',
+  ],
+  'flash/matrix': ['/transformer#value-mixture', 'Build one attention output'],
+  'distributed/placement': [
+    '/compute/gemm#product',
+    'How one dot product fills a cell',
+  ],
+  'execution/mapping': ['/systems/gpu#occupancy', 'Threads, blocks and warps'],
+  'precision/fragments': [
+    '/compute/gemm#tiles',
+    'Follow a tile through a multiplication',
+  ],
+  'quantization/integers': [
+    '/compute/precision#bits',
+    'How a number fits in bits',
+  ],
+  'gradients/prediction': [
+    '/transformer#prediction',
+    'See the scores before training',
+  ],
+  'memory/checkpoints': [
+    '/training/gradients#backward',
+    'Why the backward pass needs earlier values',
+  ],
+  'finetuning/correction': [
+    '/training/gradients#slope',
+    'Why the score changes in this direction',
+  ],
+  'relative/critic': [
+    '/training/policy#advantage',
+    'Reward, baseline and advantage',
+  ],
+  'imitation/cloning': [
+    '/training/gradients#prediction',
+    'How a correct label guides learning',
+  ],
+  'generation/sampling': [
+    '/diffusion#reverse-step',
+    'Watch one denoising step',
+  ],
+  'vla/grounding': ['/clip#encoders', 'How words and images meet'],
+  'alignment/proxy': [
+    '/training/evaluation#shortcut',
+    'How a checker can be fooled',
+  ],
+  'readouts/lens': [
+    '/transformer#residual',
+    'Follow the running vector for one word',
+  ],
+  'circuits/induction': [
+    '/transformer#attention',
+    'What information can attention move?',
+  ],
+  'contrastive/pairs': [
+    '/clip#contrastive-learning',
+    'Compare three pictures and captions',
+  ],
+  'graph/traversal': [
+    '/retrieval/vectors#exact',
+    'Find the nearest vector by hand',
+  ],
+  'lab/trace': ['/retrieval/ranking#reranking', 'Why the shortlist matters'],
+};
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
-function lessonModule(load: () => Promise<{ default: SystemLesson }>) {
+function lessonModule(
+  load: () => Promise<
+    { default: SystemLesson } & Pick<SystemLesson, 'story' | 'transfer'>
+  >,
+) {
   return lazy(async () => {
-    const { default: lesson } = await load();
+    const { default: content, story, transfer } = await load();
+    const lesson = { ...content, story, transfer };
     return {
       default: function Loaded({ slug }: { slug: Slug }) {
         return <Reader slug={slug} lesson={lesson} />;
@@ -136,12 +242,17 @@ function Reader({ slug, lesson }: { slug: Slug; lesson: SystemLesson }) {
   const reader = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const { theme, selectTheme } = useReaderTheme(reader);
-  const [index, setIndex] = useState(0);
-  const { chapters, sources } = lesson;
-  const ids = useMemo(() => chapters.map((ch) => ch.id), [chapters]);
-  useLessonLink(ids, setIndex);
+  const { chapters, sources, story, transfer } = lesson;
+  // A story is an optional prologue. Numbered chapters retain their own IDs and indices.
+  const first = story ? -1 : 0;
+  const [index, setIndex] = useState(first);
+  const ids = useMemo(
+    () => [...(story ? ['story'] : []), ...chapters.map((ch) => ch.id)],
+    [chapters, story],
+  );
+  useLessonLink(ids, (i) => setIndex(i + first));
   function go(i: number) {
-    replaceLessonStep(ids, i);
+    replaceLessonStep(ids, i - first);
     setIndex(i);
   }
   useLayoutEffect(() => {
@@ -184,8 +295,10 @@ function Reader({ slug, lesson }: { slug: Slug; lesson: SystemLesson }) {
   const position = catalog.findIndex((item) => item.id === slug);
   const { title } = catalog[position];
   const next = catalog[position + 1];
-  const chapter = chapters[index];
-  const question = predictions[slug + '/' + chapter.id];
+  const chapter = chapters[Math.max(0, index)];
+  const key = slug + '/' + chapter.id;
+  const question = predictions[key];
+  const refresher = refreshers[key];
   const code =
     slug in implementation ? implementation[slug as SystemSlug] : null;
   const experiment =
@@ -207,6 +320,17 @@ function Reader({ slug, lesson }: { slug: Slug; lesson: SystemLesson }) {
             <h1>{title}</h1>
           </div>
           <div className="chapbar">
+            {story && (
+              <button
+                className="open-story"
+                aria-label="Opening story"
+                title="Opening story"
+                aria-current={index < 0 ? 'step' : undefined}
+                onClick={() => go(-1)}
+              >
+                <BookOpen size={19} />
+              </button>
+            )}
             {chapters.map(({ label, id }, i) => (
               <button
                 key={id}
@@ -225,7 +349,9 @@ function Reader({ slug, lesson }: { slug: Slug; lesson: SystemLesson }) {
             <label className="sys-picker">
               <span>Chapters</span>
               <span>
-                {pad(index + 1)} / {pad(chapters.length)}
+                {index < 0
+                  ? 'Story'
+                  : pad(index + 1) + ' / ' + pad(chapters.length)}
               </span>
               ⌄
               <select
@@ -233,6 +359,7 @@ function Reader({ slug, lesson }: { slug: Slug; lesson: SystemLesson }) {
                 value={index}
                 onChange={(e) => go(Number(e.target.value))}
               >
+                {story && <option value={-1}>Opening story</option>}
                 {chapters.map(({ label, id }, i) => (
                   <option key={id} value={i}>
                     {pad(i + 1)} · {label}
@@ -264,185 +391,264 @@ function Reader({ slug, lesson }: { slug: Slug; lesson: SystemLesson }) {
               {pad(position + 1)} / {pad(catalog.length)}　{title}
             </span>
           </div>
-          <section
-            className="sys-page"
-            data-current
-            data-chapter={chapter.id}
-            key={chapter.id}
-          >
-            <article>
-              <div className="over chapter">
-                <span>
-                  {pad(index + 1)} / {pad(chapters.length)}
-                </span>
-                {chapter.label}
-              </div>
-              <h2 ref={heading} tabIndex={-1}>
-                {chapter.title}
-              </h2>
-              {isRetrieval ||
-              isSafety ||
-              isRobotics ||
-              isTraining ||
-              isCompute ||
-              typeof chapter.intro === 'string' ? (
-                <p className="lead">{chapter.intro}</p>
-              ) : (
-                chapter.intro
-              )}
-              {question && <Prediction question={question} />}
-              <div className="tip">
-                <MoveRight />
-                {chapter.tryThis}
-              </div>
-            </article>
-            <div className="work">
-              <div className="panel">
-                <div className="panelhead">
-                  <div className="over">{chapter.label}</div>
-                  <small>Fig. {pad(index + 1)}</small>
+          {story && index < 0 ? (
+            <Opening
+              story={story}
+              heading={heading}
+              begin={() => go(0)}
+              label={chapter.label}
+            />
+          ) : (
+            <section
+              className="sys-page"
+              data-current
+              data-chapter={chapter.id}
+              key={chapter.id}
+            >
+              <article>
+                <div className="over chapter">
+                  <span>
+                    {pad(index + 1)} / {pad(chapters.length)}
+                  </span>
+                  {chapter.label}
                 </div>
-                <div className="sys-lab">
-                  <chapter.Lab />
+                <h2 ref={heading} tabIndex={-1}>
+                  {chapter.title}
+                </h2>
+                {isRetrieval ||
+                isSafety ||
+                isRobotics ||
+                isTraining ||
+                isCompute ||
+                typeof chapter.intro === 'string' ? (
+                  <p className="lead">{chapter.intro}</p>
+                ) : (
+                  chapter.intro
+                )}
+                {question && <Prediction question={question} />}
+                <div className="tip">
+                  <MoveRight />
+                  {chapter.tryThis}
                 </div>
-              </div>
-              <div className="caption">{chapter.caption}</div>
-            </div>
-            <div className="under">
-              <p className="sys-takeaway">{chapter.takeaway}</p>
-              <div className="buttons">
-                {index > 0 && (
-                  <button
-                    className="back"
-                    aria-label="Previous chapter"
-                    onClick={() => go(index - 1)}
-                  >
-                    <ArrowLeft />
-                  </button>
-                )}
-                {last ? (
-                  <a
-                    className="continue"
-                    href={
-                      next
-                        ? root + next.id
-                        : isRetrieval
-                          ? '/#retrieval'
-                          : isSafety
-                            ? '/#safety'
-                            : isRobotics
-                              ? '/#robotics'
-                              : isTraining
-                                ? '/#training'
-                                : isCompute
-                                  ? '/#compute'
-                                  : isModern
-                                    ? '/systems/inference'
-                                    : '/systems/sandbox'
-                    }
-                  >
-                    {next
-                      ? 'Next · ' + next.title
-                      : isRetrieval
-                        ? 'Back to search and retrieval'
-                        : isSafety
-                          ? 'Back to AI safety'
-                          : isRobotics
-                            ? 'Back to robotics'
-                            : isTraining
-                              ? 'Back to training'
-                              : isCompute
-                                ? 'Back to GPU programming'
-                                : isModern
-                                  ? 'Next · Inference systems'
-                                  : 'Try the server sandbox'}{' '}
-                    <ArrowRight size={18} />
-                  </a>
-                ) : (
-                  <button className="continue" onClick={() => go(index + 1)}>
-                    {chapter.next ?? chapters[index + 1].label}
-                    <ArrowRight />
-                  </button>
-                )}
-              </div>
-              <div className="sys-notes">
-                <details>
-                  <summary>{chapter.explain}</summary>
-                  <div>{chapter.deeper}</div>
-                </details>
-                {code ? (
-                  <details>
-                    <summary>Read the code · {code.title}</summary>
-                    <div>
-                      <a href={code.url} target="_blank" rel="noreferrer">
-                        {code.source} ↗
-                      </a>
-                      <p>{code.trace}</p>
-                      <p>{code.difference}</p>
-                    </div>
-                  </details>
-                ) : (
-                  <details>
-                    <summary>Where is this used?</summary>
-                    <div>{lesson.practice}</div>
-                  </details>
-                )}
-                <details>
-                  <summary>Sources and further reading</summary>
-                  <div>
-                    {sources.map(([name, url]) => (
-                      <a key={url} href={url} target="_blank" rel="noreferrer">
-                        {name} ↗
-                      </a>
-                    ))}
+              </article>
+              <div className="work">
+                <div className="panel">
+                  <div className="panelhead">
+                    <div className="over">{chapter.label}</div>
+                    <small>Fig. {pad(index + 1)}</small>
                   </div>
-                </details>
-                {last &&
-                  next &&
-                  ['batching', 'inference', 'paging', 'chunking'].includes(
-                    slug,
-                  ) && (
-                    <a
-                      className="sys-experiment"
-                      href={'/systems/sandbox#' + experiment}
+                  <div className="sys-lab">
+                    <chapter.Lab />
+                  </div>
+                </div>
+                <div className="caption">{chapter.caption}</div>
+                <p className="sys-takeaway">{chapter.takeaway}</p>
+                {last && transfer && (
+                  <Prediction label="Try another case" question={transfer} />
+                )}
+              </div>
+              <div className="under">
+                <div className="buttons">
+                  {index > first && (
+                    <button
+                      className="back"
+                      aria-label="Previous chapter"
+                      onClick={() => go(index - 1)}
                     >
-                      Server sandbox ·{' '}
-                      {experiment === 'memory'
-                        ? 'Make the queue fit in memory'
-                        : experiment === 'rush'
-                          ? 'Replay a rush of requests'
-                          : 'Trace a pause in a reply'}{' '}
-                      →
+                      <ArrowLeft />
+                    </button>
+                  )}
+                  {last ? (
+                    <a
+                      className="continue"
+                      href={
+                        next
+                          ? root + next.id
+                          : isRetrieval
+                            ? '/#retrieval'
+                            : isSafety
+                              ? '/#safety'
+                              : isRobotics
+                                ? '/#robotics'
+                                : isTraining
+                                  ? '/#training'
+                                  : isCompute
+                                    ? '/#compute'
+                                    : isModern
+                                      ? '/systems/inference'
+                                      : '/systems/sandbox'
+                      }
+                    >
+                      {next
+                        ? 'Next · ' + next.title
+                        : isRetrieval
+                          ? 'Back to search and retrieval'
+                          : isSafety
+                            ? 'Back to AI safety'
+                            : isRobotics
+                              ? 'Back to robotics'
+                              : isTraining
+                                ? 'Back to training'
+                                : isCompute
+                                  ? 'Back to GPU programming'
+                                  : isModern
+                                    ? 'Next · Inference systems'
+                                    : 'Try the server sandbox'}{' '}
+                      <ArrowRight size={18} />
+                    </a>
+                  ) : (
+                    <button className="continue" onClick={() => go(index + 1)}>
+                      {chapter.next ?? chapters[index + 1].label}
+                      <ArrowRight />
+                    </button>
+                  )}
+                </div>
+                <div className="sys-notes">
+                  {refresher && (
+                    <a className="sys-refresher" href={refresher[0]}>
+                      {' '}
+                      <BookOpen size={16} aria-hidden /> {refresher[1]}
                     </a>
                   )}
-                {slug === 'evaluation' && last && (
-                  <a className="sys-experiment" href="/safety/alignment">
-                    Explore AI safety · Set a reward for the library desk →
-                  </a>
-                )}
-                {slug === 'gpu' && last && (
-                  <a className="sys-experiment" href="/compute/tuning#lab">
-                    Compare tiles in the kernel lab →
-                  </a>
-                )}
-                {slug === 'flash' && last && (
-                  <a
-                    className="sys-experiment"
-                    href="/compute/cooperation#fusion"
-                  >
-                    Count the cost of writing an intermediate tensor →
-                  </a>
-                )}
-                {last && (
-                  <button className="inspect" onClick={() => go(0)}>
-                    Restart lesson <RotateCcw />
-                  </button>
-                )}
+                  <details>
+                    <summary>{chapter.explain}</summary>
+                    <div>{chapter.deeper}</div>
+                  </details>
+                  {code ? (
+                    <details>
+                      <summary>Read the code · {code.title}</summary>
+                      <div>
+                        <a href={code.url} target="_blank" rel="noreferrer">
+                          {code.source} ↗
+                        </a>
+                        <p>{code.trace}</p>
+                        <p>{code.difference}</p>
+                      </div>
+                    </details>
+                  ) : (
+                    <details>
+                      <summary>Where is this used?</summary>
+                      <div>{lesson.practice}</div>
+                    </details>
+                  )}
+                  <details>
+                    <summary>Sources and further reading</summary>
+                    <div>
+                      {sources.map(([name, url]) => (
+                        <a
+                          key={url}
+                          href={url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {name} ↗
+                        </a>
+                      ))}
+                    </div>
+                  </details>
+                  {last &&
+                    next &&
+                    ['batching', 'inference', 'paging', 'chunking'].includes(
+                      slug,
+                    ) && (
+                      <a
+                        className="sys-experiment"
+                        href={'/systems/sandbox#' + experiment}
+                      >
+                        Server sandbox ·{' '}
+                        {experiment === 'memory'
+                          ? 'Make the queue fit in memory'
+                          : experiment === 'rush'
+                            ? 'Replay a rush of requests'
+                            : 'Trace a pause in a reply'}{' '}
+                        →
+                      </a>
+                    )}
+                  {slug === 'evaluation' && last && (
+                    <a className="sys-experiment" href="/safety/alignment">
+                      Explore AI safety · Set a reward for the library desk →
+                    </a>
+                  )}
+                  {slug === 'gpu' && last && (
+                    <a className="sys-experiment" href="/compute/tuning#lab">
+                      Compare tiles in the kernel lab →
+                    </a>
+                  )}
+                  {slug === 'flash' && last && (
+                    <a
+                      className="sys-experiment"
+                      href="/compute/cooperation#fusion"
+                    >
+                      Count the cost of writing an intermediate tensor →
+                    </a>
+                  )}
+                  {last && (
+                    <button className="inspect" onClick={() => go(first)}>
+                      Restart lesson <RotateCcw />
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+          )}
         </main>
       </div>
     </div>
+  );
+}
+
+function Opening({
+  story,
+  heading,
+  label,
+  begin,
+}: {
+  story: Story;
+  heading: React.Ref<HTMLHeadingElement>;
+  label: string;
+  begin: () => void;
+}) {
+  const [choice, choose] = useState<0 | 1 | null>(null);
+  return (
+    <section className="sys-page opening" data-current data-chapter="story">
+      <article>
+        <div className="over chapter">
+          <BookOpen size={17} />
+          Opening story
+        </div>
+        <h2 ref={heading} tabIndex={-1}>
+          {story.title}
+        </h2>
+        <div className="lead">{story.setup}</div>
+      </article>
+      <div className="work">
+        <div className="story-figure">
+          <story.Visual choice={choice} />
+        </div>
+      </div>
+      <div className="under">
+        <fieldset className="answers" aria-label="Try either possibility">
+          {([0, 1] as const).map((i) => (
+            <button
+              key={i}
+              aria-pressed={choice === i}
+              onClick={() => choose(i)}
+            >
+              <span>{i ? 'B' : 'A'}</span>
+              {story.options[i]}
+            </button>
+          ))}
+        </fieldset>
+        <div className="story-response" aria-live="polite">
+          {choice !== null && story.responses[choice]}
+        </div>
+        <div className="buttons">
+          <button className="continue" onClick={begin}>
+            {label}
+            <ArrowRight />
+          </button>
+        </div>
+      </div>
+    </section>
   );
 }

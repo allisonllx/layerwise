@@ -141,7 +141,11 @@ export function Controls({
           <p className="sys-caption">
             {(parameters / 1e9).toFixed(2)}B matrix parameters · {shape.layers}{' '}
             layers · width {shape.d} · MLP {shape.ff} · {shape.heads} query
-            heads and {shape.kv} KV heads · {kvBytes / 1024} KiB of KV per token
+            heads and {shape.kv} KV heads.
+            <br />
+            One token stores {shape.layers} layers × {shape.kv} heads ×{' '}
+            {shape.d / shape.heads} numbers × 2 vectors (key and value) × 2
+            bytes = {kvBytes / 1024} KiB.
           </p>
           <Choice
             label="Weight storage"

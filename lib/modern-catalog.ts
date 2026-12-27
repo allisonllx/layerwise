@@ -8,8 +8,11 @@ export const modern = [
     keywords: 'absolute learned sinusoidal relative bias RoFormer T5',
     concepts: [
       ['Absolute positions', 'absolute'],
+      ['Sinusoidal positions', 'waves'],
       ['Relative bias', 'relative'],
-      ['RoPE', 'rotation'],
+      ['Heads and buckets', 'biases'],
+      ['Rotary embeddings · RoPE', 'rotation'],
+      ['A full head', 'frequencies'],
     ],
   },
   {
@@ -24,6 +27,7 @@ export const modern = [
       ['NTK-aware scaling', 'base'],
       ['YaRN', 'bands'],
       ['LongRoPE', 'longrope'],
+      ['Checking the clues', 'clues'],
     ],
   },
   {
@@ -35,6 +39,7 @@ export const modern = [
     keywords:
       'multi head latent attention multi query grouped query KV cache DeepSeek',
     concepts: [
+      ['One attention head', 'read'],
       ['MHA, MQA and GQA', 'groups'],
       ['Latent attention · MLA', 'latent'],
       ['Matrix absorption', 'absorption'],
@@ -75,7 +80,8 @@ export const modern = [
     question: 'What happens between attention layers?',
     description:
       'Change the scale of a hidden vector, then trace two branches of a gated feed-forward network.',
-    keywords: 'layernorm pre norm normalization Llama MLP activation ReLU GELU SiLU GEGLU residual stream',
+    keywords:
+      'layernorm pre norm normalization Llama MLP activation ReLU GELU SiLU GEGLU residual stream',
     concepts: [
       ['Residual stream', 'branches'],
       ['RMSNorm', 'norm'],

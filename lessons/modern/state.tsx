@@ -4,6 +4,50 @@ import './flow.css';
 import { useState } from 'react';
 import { Lab, Range, Playback, Result, lesson, fmt, vec } from './ui';
 import { linear, delta, dot } from './model';
+import type { Story } from '../systems/types';
+import type { Question } from '../../components/prediction';
+
+export const story: Story = {
+  title: (
+    <>
+      Is the room <em>getting colder?</em>
+    </>
+  ),
+  setup:
+    'A sensor sends two temperatures. The display keeps their sum and how many arrived. Can it tell you the latest temperature?',
+  options: ['Yes, divide the sum by the count', 'No, I’d need the order'],
+  responses: [
+    'Both rooms average 4°C. One is warming up and the other is cooling down. The average answers a different question.',
+    'Exactly. Keeping 8 and 2 is enough for the average, but the order has gone. What should we store if the last reading matters?',
+  ],
+  Visual: ({ choice }) => (
+    <div className="flow-stories">
+      {[
+        [2, 6],
+        [6, 2],
+      ].map(([a, b], i) => (
+        <div key={i}>
+          <small>Room {i + 1}</small>
+          <b>
+            {a}° → {b}°
+          </b>
+          <span>Sum {a + b} · count 2</span>
+          {choice !== null && (
+            <strong>
+              {choice === 0 ? 'Mean ' + (a + b) / 2 : 'Last ' + b}°C
+            </strong>
+          )}
+        </div>
+      ))}
+    </div>
+  ),
+};
+export const transfer: Question = [
+  'Two events use exactly the same key. You write the second value at full strength. Can a later read along this key recover the first value?',
+  ['Yes, if we keep every coordinate', 'No, the correction replaced it'],
+  1,
+  'For a unit key the correction brings the prediction all the way to the latest value. Even perfect retention before that correction can’t give two answers at one address.',
+];
 function Linear() {
   const [frame, step] = useState(2),
     [q, ask] = useState(1);
@@ -41,7 +85,7 @@ function Linear() {
         Each marked sensor also adds one to its count.
       </p>
       <Range
-        label="Query share for A"
+        label="Weight per A reading"
         value={q}
         min={0}
         max={1}
@@ -55,9 +99,9 @@ function Linear() {
         <thead>
           <tr>
             <th style={{ width: '17%' }}>Key</th>
-            <th style={{ width: '19%' }}>Share</th>
-            <th>Share × total</th>
-            <th>Share × count</th>
+            <th style={{ width: '19%' }}>Weight</th>
+            <th>Weight × total</th>
+            <th>Weight × count</th>
           </tr>
         </thead>
         <tbody>
@@ -91,7 +135,7 @@ function Linear() {
             {frame === 2 && q === 1
               ? 'The two readings 2 and 6 give 4. We’ve lost which came last.'
               : frame === 2 && q === 0.5
-                ? 'A has two readings. Equal shares still give A twice as much influence as B.'
+                ? 'A has two readings. Equal weights per reading still give A twice as much influence as B.'
                 : 'Divide the combined weighted total by the combined weighted count.'}
           </>
         )}
@@ -180,8 +224,10 @@ function Update({ fine = false }: { fine?: boolean }) {
   return (
     <Lab>
       <p>
-        Start with <b>A = 2</b> and <b>B = 8</b>. Write <b>6</b> along the key{' '}
-        {vec(key)}.
+        Start at <b>[2, 8]</b>. Retention sets how much survives before we
+        compute the error. The key is a direction of length one. Turn it from A
+        (0°) toward B (90°) to see what happens when the sensors share a
+        direction. Write <b>6</b> along <b>{vec(key)}</b>.
       </p>
       <div className="flow-state">
         <MemoryPath faded={r.faded} next={r.next} />
@@ -288,8 +334,8 @@ function Update({ fine = false }: { fine?: boolean }) {
             : 'The key reaches both sensors, so a correction can change both.'}
       </Result>
       <p className="sys-caption">
-        The angle turns the unit key from A at 0° to B at 90°. Its coordinates
-        are cosine and sine. Displayed values are rounded.
+        The key’s two numbers are the cosine and sine of its angle. At 45° the
+        target is a mixture, so neither sensor alone has to read 6.
       </p>
     </Lab>
   );
@@ -305,9 +351,9 @@ export default lesson(
         </>
       ),
       intro:
-        'A sensor sends a reading every minute. To answer “what’s the average so far?” you only need a total and a count. Now use two sensors, A and B. The query sets how much each reading counts. Give A a share of 0.7 and each B reading gets the remaining 0.3.',
+        'Treat each reading like a token. Its key marks a sensor, A or B. Its value is the temperature. To answer a question about averages, we can store just a total and count for each sensor. A query says how much weight to give each reading. Set A to 0.7 and each reading from B gets 0.3.',
       tryThis:
-        'On reading three, set the share to 0.5. Do A and B have equal influence? Reset and set A’s share to 0. Can you read B yet?',
+        'On reading three, set the weight per reading to 0.5. Do A and B have equal influence? Reset and set A’s weight to 0. Can you read B yet?',
       Lab: Linear,
       caption:
         'Dark green marks the current reading. Pale green marks earlier ones. The model only keeps two totals and two counts. The last reading belongs to both sensors.',
@@ -339,7 +385,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Suppose we need the latest reading. Rewind. A was 2 and now reports 6. Keep a prediction for each sensor instead of a total and count. First choose how much memory survives. Then read along the key and write a fraction β of the difference between 6 and that prediction.',
+        'Now we want the latest reading. Start again with A at 2 and B at 8. The key [1, 0] points at A, which now reports 6. Keep both old values and the error is 6 − 2 = 4. Adding half the error moves A to 4. The write rate β sets that fraction.',
       tryThis:
         'Leave retention at 1. Try write rates of 0, 0.5 and 1. Now halve retention. Why did B fall even though we only wrote to A?',
       Lab: Update,
@@ -378,7 +424,7 @@ export default lesson(
       caption:
         'The controls stand in for learned, input-dependent gates. Values of zero and one include limiting cases.',
       takeaway:
-        'A separate gate per coordinate makes forgetting more selective. It cannot prevent interference from an overlapping key.',
+        'Separate gates let us forget one room’s old reading while keeping another’s. But if one write touches both rooms, changing the write also changes what we can recall. Next, follow that recalled information through the rest of a block.',
       explain: 'How does this relate to Mamba?',
       deeper: (
         <p>

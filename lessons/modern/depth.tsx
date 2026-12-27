@@ -14,6 +14,48 @@ import {
 } from './ui';
 import { depth, add, balance, streams, sum, norm, times } from './model';
 
+import type { Story } from '../systems/types';
+import type { Question } from '../../components/prediction';
+
+export const story: Story = {
+  title: (
+    <>
+      Was the clue <em>ever there?</em>
+    </>
+  ),
+  setup:
+    'A layer is looking for evidence of a river in the word “bank”. One number tracks this clue. It starts at zero. By the time the layer reads it, it’s zero again. What can we conclude?',
+  options: [
+    'No earlier layer found a clue',
+    'An earlier clue could have been cancelled',
+  ],
+  responses: [
+    'Look at the first history. A layer added a clue and a later layer cancelled it. The final number alone can’t rule that out.',
+    'Yes. Both histories finish at zero. Could the next layer choose which earlier update to read before we add them together?',
+  ],
+  Visual: ({ choice }) => (
+    <div className="flow-stories">
+      {[1, 0].map((s, i) => (
+        <div key={i}>
+          <small>History {i + 1} · clue coordinate</small>
+          <b>0 → {choice === null ? '?' : s} → 0</b>
+          {choice !== null && (
+            <strong>
+              {s ? 'Add 1, then subtract 1' : 'Both updates zero'}
+            </strong>
+          )}
+        </div>
+      ))}
+    </div>
+  ),
+};
+export const transfer: Question = [
+  'Suppose each new stream takes half of A and half of B. Could you recover the original gap from the two outputs?',
+  ['Yes, the mean survives', 'No, they’re identical'],
+  1,
+  'Starting with 1 and 5 gives 3 and 3. So does starting with 2 and 4. Even a mixer whose rows and columns all sum to one can erase a distinction.',
+];
+
 function sources(x: number, signal = 1) {
   return [
     [1, 0],
@@ -25,7 +67,7 @@ function sources(x: number, signal = 1) {
   ];
 }
 function Accumulate() {
-  const [n, set] = useState(5);
+  const [n, set] = useState(1);
   const withClue = sources(3);
   const without = sources(3, 0);
   const left = withClue.slice(0, n + 1).reduce(add);
@@ -41,9 +83,9 @@ function Accumulate() {
         <thead>
           <tr>
             <th>Stage</th>
-            <th>With clue</th>
+            <th>Early clue</th>
             <th>Sum</th>
-            <th>No clue</th>
+            <th>No early clue</th>
             <th>Sum</th>
           </tr>
         </thead>
@@ -71,7 +113,7 @@ function Accumulate() {
         {n === 0
           ? 'Both histories start at the token embedding.'
           : n < 4
-            ? 'Only the first sum still contains the clue in coordinate two.'
+            ? 'Only the first sum still contains the original clue in coordinate two.'
             : 'The fourth update cancelled the clue. The next branch sees the same sum in both cases.'}
       </Result>
       <p className="sys-caption">
@@ -82,14 +124,15 @@ function Accumulate() {
   );
 }
 function Residual({ blocks = false }: { blocks?: boolean }) {
+  const [selectedUpdate, selectUpdate] = useState(2);
   const [size, set] = useState(2),
     [q, turn] = useState(2),
     [scale, grow] = useState(3);
   const rows = sources(scale),
     width = blocks ? size : 1;
   const r = depth(rows, [q, 1], width);
-  const second = width === 1 ? 2 : 1;
-  const key = norm(r.groups[second]);
+  const inspected = Math.ceil(selectedUpdate / width);
+  const key = norm(r.groups[inspected]);
   const source = (i: number) => {
     if (!i) return 'E';
     const first = (i - 1) * width + 1,
@@ -141,9 +184,9 @@ function Residual({ blocks = false }: { blocks?: boolean }) {
         </>
       )}
       <p className="sys-caption">
-        The query is [{q}, 1]. For each score, apply RMSNorm to the source and
-        take its dot product with the query. Softmax converts those scores into
-        shares.
+        The query [{q}, 1] sets how much to favour each coordinate. We rescale
+        each source to a typical size (RMSNorm) before scoring. A bigger score
+        earns a larger share. Select a source to see why.
       </p>
       <table
         className="flow-table"
@@ -160,8 +203,18 @@ function Residual({ blocks = false }: { blocks?: boolean }) {
         </thead>
         <tbody>
           {r.groups.map((row, i) => (
-            <tr key={i}>
-              <th>{source(i)}</th>
+            <tr key={i} data-mark={i === inspected}>
+              <th>
+                <button
+                  className="flow-source"
+                  aria-pressed={i === inspected}
+                  onClick={() =>
+                    selectUpdate(i === 0 ? 0 : (i - 1) * width + 1)
+                  }
+                >
+                  {source(i)}
+                </button>
+              </th>
               <td>{vec(row)}</td>
               <td>{fmt(r.scores[i])}</td>
               <td className="flow-share">
@@ -173,6 +226,24 @@ function Residual({ blocks = false }: { blocks?: boolean }) {
           ))}
         </tbody>
       </table>
+      <div className="flow-inspected" aria-live="polite">
+        <b>{source(inspected)} · follow one row</b>
+        <p>
+          Rescale {vec(r.groups[inspected])} to {vec(key)} for scoring. Multiply
+          matching coordinates and add.
+        </p>
+        <p>
+          {fmt(key[0])} × {q} + {fmt(key[1])} × 1 ≈{' '}
+          <b>{fmt(r.scores[inspected])}</b>
+        </p>
+        <p>
+          Softmax gives this row {fmt(Math.exp(r.scores[inspected]))} out of{' '}
+          {fmt(sum(r.scores.map((x) => Math.exp(x))))} after exponentiating all
+          scores. Use {(100 * r.weights[inspected]).toFixed(1)}% of the{' '}
+          <em>original</em> {vec(r.groups[inspected])} →{' '}
+          {vec(times(r.groups[inspected], r.weights[inspected]))}.
+        </p>
+      </div>
       <Result>
         Add the last column → <strong>{vec(r.out)}</strong> for the next layer.{' '}
         {blocks ? (
@@ -184,19 +255,6 @@ function Residual({ blocks = false }: { blocks?: boolean }) {
           <>Ordinary addition sends {vec(rows.reduce(add))}.</>
         )}
       </Result>
-      <details className="sys-investigate">
-        <summary>Follow {source(second)} from value to contribution</summary>
-        <p>
-          RMSNorm maps {vec(r.groups[second])} to {vec(key)}. Multiply its
-          coordinates by the query and add.
-        </p>
-        <Equation>{String.raw`${q}\cdot ${fmt(key[0])}+1\cdot ${fmt(key[1])}\approx ${fmt(r.scores[second])}`}</Equation>
-        <p>
-          Exponentiate this score and divide by the sum of all exponentials. Use
-          that fraction of the original vector.
-        </p>
-        <Equation>{String.raw`\frac{e^{${fmt(r.scores[second])}}}{${fmt(sum(r.scores.map((x) => Math.exp(x))))}}\cdot ${vec(r.groups[second])}\approx ${vec(times(r.groups[second], r.weights[second]))}`}</Equation>
-      </details>
     </Lab>
   );
 }
@@ -218,6 +276,11 @@ function Streams() {
         value={kind}
         onChange={choose}
       />
+      <p>
+        Start with A = 1 and B = 2. The slider changes just the first entry in
+        the original mixer. Constrained rescales rows and columns, so all four
+        entries can change together.
+      </p>
       <Range
         label="Contribution of A to A · raw"
         value={gain}
@@ -321,9 +384,9 @@ export default lesson(
         </>
       ),
       intro:
-        'An attention branch or an expert sends an update back to the residual stream. Imagine one update writes a clue as +1 in the second coordinate. A later update subtracts one. Can the next layer tell this history from one in which neither happened?',
+        'Follow “bank” through five updates, written Δ1 to Δ5. Start at [1, 0]. The first number tracks another feature and the second tracks the river clue. Add each pair of numbers to the running total, coordinate by coordinate. Only the first history adds a clue at Δ1. Both receive the same new information at Δ5.',
       tryThis:
-        'Reset and step through the updates. At which point do the running sums become indistinguishable?',
+        'After the first update, the two totals differ. Step forward. Which update makes them indistinguishable again?',
       Lab: Accumulate,
       caption:
         'Both paths use invented two-number vectors. Add the coordinates separately, so [1, 0] plus [0, 1] gives [1, 1]. Each branch receives the preceding sum.',

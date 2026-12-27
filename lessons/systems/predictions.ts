@@ -20,12 +20,6 @@ export const predictions: Partial<Record<string, Question>> = {
     0,
     'For 2 + 2 we want more probability on 4. For 2 + 3 we want less. The height of the curve is the same at even odds, but its tilt reverses.',
   ],
-  'finetuning/lora': [
-    'Both adapter matrices start at zero. Can a larger learning rate get the first update moving here?',
-    ['Yes', 'No'],
-    1,
-    'Each factor’s gradient contains the other factor. With both zero, the optimiser has zero to multiply by the learning rate. A nonzero starting A gives B a signal.',
-  ],
   'preferences/dpo': [
     'Both models give the chosen answer 90%. Has the writer gained ground on the reference?',
     ['They are level', 'Yes'],
