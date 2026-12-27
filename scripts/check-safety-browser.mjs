@@ -1,3 +1,4 @@
+import { checkOpening } from './check-opening.mjs';
 // Optional Chromium suite. Supply Playwright via NODE_PATH as in check-systems-browser.mjs.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -158,8 +159,10 @@ async function journey(theme, width, height) {
       issues.push([page.url(), msg.text().slice(0, 300)]);
   });
   // Wait for a visible theme change before interacting with the server-rendered library.
-  await page.addInitScript(() =>
-    localStorage.getItem('layerwise.reading-theme') || localStorage.setItem('layerwise.reading-theme', 'playbook'),
+  await page.addInitScript(
+    () =>
+      localStorage.getItem('layerwise.reading-theme') ||
+      localStorage.setItem('layerwise.reading-theme', 'playbook'),
   );
   await page.goto(base);
   await page.locator('.lesson-library.playbook').waitFor();
@@ -202,9 +205,10 @@ async function journey(theme, width, height) {
     await page.waitForURL(base + '/safety/' + item.id);
     await page.locator('.systems.' + theme + ' h2:focus').waitFor();
     assert.equal(await page.locator('h1').textContent(), item.title);
+    const hasStory = await checkOpening(page, item.concepts[0][1]);
     assert.equal(
       await page.locator('.sys-picker option').count(),
-      item.concepts.length,
+      item.concepts.length + Number(hasStory),
     );
     for (const [index, [label, step]] of item.concepts.entries()) {
       const tag = theme + ' ' + item.id + ' ' + step;

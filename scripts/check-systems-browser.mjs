@@ -1,3 +1,4 @@
+import { checkOpening } from './check-opening.mjs';
 // Optional review tool. Supply Playwright via NODE_PATH without changing application dependencies.
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
@@ -26,7 +27,7 @@ async function checkLayout(page, tag) {
   const issues = await page.evaluate(() =>
     Array.from(
       document.querySelectorAll(
-        '.reader,header,main,.panel,.sys-lab *,.sys-notes *',
+        '.reader,header,main,.panel,.sys-lab *,.sys-notes *,.story-figure *',
       ),
     )
       .filter(
@@ -153,6 +154,15 @@ async function trainingChecks(page, step) {
     await lab.getByRole('button', { name: 'Answer only' }).click();
     assert.match(await result.innerText(), /1 target/);
   }
+  if (step === 'correction') {
+    await lab.locator('[title="Step forward"]').click();
+    assert.match(await lab.innerText(), /62\.2%/);
+    await lab.getByRole('button', { name: 'Bypassed' }).click();
+    assert.match(await result.innerText(), /1 adapter update · loss 0\.693/);
+    assert.match(await lab.innerText(), /50\.0%/);
+    await lab.getByRole('button', { name: 'Connected' }).click();
+    assert.match(await lab.innerText(), /62\.2%/);
+  }
   if (step === 'lora') {
     await lab.locator('[title="Step forward"]').click();
     assert.match(await result.innerText(), /62.2%/);
@@ -269,6 +279,35 @@ async function modernChecks(page, step) {
     assert.match(await row.nth(0).innerText(), /29\.5%/);
     assert.match(await row.nth(3).innerText(), /36(\.0)?%/);
   }
+  if (step === 'stretch') {
+    await change('Extension', 'ArrowLeft');
+    for (let i = 0; i < 4; i++) await change('Token gap', 'ArrowRight');
+    assert.match(await lab.innerText(), /1\.283/);
+    assert.match(await lab.innerText(), /1\.667/);
+  }
+  if (step === 'bands') {
+    assert.match(
+      await lab.innerText(),
+      /0\.17803 × 0\.01 \+ 0\.82197 × 0\.0025 ≈ 0\.0038352 rad per step/,
+    );
+    await pick('Pair 0');
+    assert.match(await lab.innerText(), /Original share γ = 1/);
+    await pick('Pair 3');
+    assert.match(await lab.innerText(), /Original share γ = 0/);
+    assert.match(await lab.innerText(), /0\.00025 rad per step/);
+  }
+  if (step === 'latent') {
+    assert.match(await lab.innerText(), /Store c = \[1, 1\]/);
+    await change('Second coordinate', 'End');
+    assert.match(await lab.innerText(), /Store c = \[4, 1\]/);
+    assert.match(await lab.innerText(), /4 \+ 2 × 1 = 6/);
+  }
+  if (step === 'absorption') {
+    assert.match(await lab.innerText(), /Both scores equal 6/);
+    await change('Latent x', 'Home');
+    await change('Query y', 'End');
+    assert.match(await lab.innerText(), /Both scores equal -10/);
+  }
   if (step === 'paths') {
     assert.match(await lab.innerText(), /42 \+ 42 \+ 42 = 126/);
     await pick('Hybrid');
@@ -303,7 +342,7 @@ async function modernChecks(page, step) {
   }
   if (step === 'linear') {
     await lab.locator('[title="Reset"]').click();
-    await change('Query share for A', 'Home');
+    await change('Weight per A reading', 'Home');
     assert.match(await result.innerText(), /no matching key/);
   }
   if (step === 'balance') {
@@ -354,9 +393,20 @@ async function run(width) {
       await page.waitForFunction(
         () => document.activeElement?.tagName === 'H2',
       );
+      const hasStory = await checkOpening(
+        page,
+        item.concepts[0][1],
+        async () => {
+          await checkLayout(page, tag + ' story');
+          await page.locator('.reader').evaluate((e) => e.scrollTo(0, 0));
+          await page.screenshot({
+            path: directory + '/' + width + '-' + item.id + '-story.png',
+          });
+        },
+      );
       assert.equal(
         await page.locator('.tools option').count(),
-        item.concepts.length,
+        item.concepts.length + Number(hasStory),
       );
       for (const [index, [, step]] of item.concepts.entries()) {
         tag = width + '-' + item.id + '-' + step;
@@ -378,13 +428,13 @@ async function run(width) {
           if (height > original.height) await page.setViewportSize(original);
         }
         if (!process.env.QUICK) {
-          const predictions = page.locator('.predict .answers button');
-          if (await predictions.count()) {
+          for (const prediction of await page.locator('.predict').all()) {
+            const predictions = prediction.locator('.answers button');
             for (const choice of await predictions.all()) {
               await choice.click();
               assert.equal(await choice.getAttribute('aria-pressed'), 'true');
-              assert.ok(await page.locator('.predict .explain').isVisible());
-              assert.equal(await page.locator('.predict .good').count(), 1);
+              assert.ok(await prediction.locator('.explain').isVisible());
+              assert.equal(await prediction.locator('.good').count(), 1);
             }
             await checkLayout(page, tag + ' prediction');
           }
@@ -392,6 +442,22 @@ async function run(width) {
           if (prefix === '/training/') await trainingChecks(page, step);
           if (prefix === '/compute/') await computeChecks(page, step);
           if (prefix === '/modern/') await modernChecks(page, step);
+          if (step === 'traffic') {
+            const lab = page.locator('.sys-lab');
+            const result = lab.locator('.sys-result').first();
+            await lab.getByRole('button', { name: '128', exact: true }).click();
+            assert.match(
+              await result.innerText(),
+              /97 KiB, beyond the 64 KiB budget/,
+            );
+            const planner = lab.locator('summary').first();
+            await planner.click();
+            await lab
+              .getByRole('button', { name: /128 queries, 16 keys/ })
+              .click();
+            assert.match(await result.innerText(), /The fused loop requests/);
+            await planner.click();
+          }
           await exercise(page, tag);
         }
         console.log('checked', tag);
@@ -428,7 +494,7 @@ async function run(width) {
       await page.locator('.under .inspect').click();
       assert.equal(
         await chapter.getAttribute('data-chapter'),
-        item.concepts[0][1],
+        hasStory ? 'story' : item.concepts[0][1],
       );
       await page.locator('.tools select').selectOption('1');
       await page.locator('.back').click();
@@ -752,6 +818,7 @@ async function library() {
     await page.waitForLoadState('networkidle');
     await page.locator(active).waitFor();
     if (path === '/systems/inference') {
+      await checkOpening(page, 'generation');
       const lab = page.locator('.sys-lab');
       await lab.locator('[title="Step forward"]').click();
       assert.equal(
@@ -841,6 +908,8 @@ async function library() {
   await page.locator('a[href="/systems/inference#latency"]').click();
   await page.locator('[data-chapter="latency"]').waitFor();
   await page.locator('a.continue').click();
+  await page.locator('.sys-picker').waitFor();
+  await checkOpening(page, 'slots');
   await page.locator('[data-chapter="slots"]').waitFor();
   await page.locator('a[href="/#systems"]').click();
   await page.locator('#systems').waitFor();
@@ -855,6 +924,30 @@ async function library() {
   await page.locator('[data-chapter="online"]').waitFor();
   await page.locator('.sys-lab').scrollIntoViewIfNeeded();
   await page.screenshot({ path: directory + '/mobile-flash.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await search.fill('models and methods');
+  assert.deepEqual(
+    await page
+      .locator('#models .library-start')
+      .evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
+    ['/cnn', '/transformer', '/clip', '/diffusion', '/mamba'],
+  );
+  await page.getByRole('link', { name: 'Start with a picture' }).click();
+  await page.locator('[data-current][data-chapter="first-look"]').waitFor();
+  // Enter at a chapter, adjust with the keyboard and revisit the underlying idea.
+  await page.goto(base + '/modern/position#rotation');
+  await page.locator('[data-chapter="rotation"] h2:focus').waitFor();
+  const gap = page.getByRole('slider', { name: 'Gap', exact: true });
+  await gap.press('End');
+  const value = await gap.inputValue();
+  for (const theme of ['Playbook', 'Journal']) {
+    await page.getByRole('button', { name: theme, exact: true }).click();
+    await page.locator('.lesson-reader.' + theme.toLowerCase()).waitFor();
+    assert.equal(await gap.inputValue(), value);
+  }
+  await page.locator('a[href="/transformer#projections"]').click();
+  await page.locator('[data-current][data-chapter="projections"]').waitFor();
   console.log('Library, search, chapters and next lesson passed');
   await page.close();
 }

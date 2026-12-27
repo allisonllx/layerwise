@@ -1,3 +1,4 @@
+import { checkOpening } from './check-opening.mjs';
 // Optional Playwright verification, same NODE_PATH and BASE_URL as check-systems-browser.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -23,7 +24,10 @@ const button = (name) => lab.getByRole('button', { name, exact: true });
 const slider = (name) => lab.getByRole('slider', { name, exact: true });
 const capture = async (name) => {
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: shots + '/' + name + '.png' });
+  await page.screenshot({
+    caret: 'initial',
+    path: shots + '/' + name + '.png',
+  });
 };
 
 async function layout(tag) {
@@ -157,9 +161,10 @@ try {
         timeout: 120000,
       });
       await page.locator('.systems.' + theme.toLowerCase()).waitFor();
+      const hasStory = await checkOpening(page, entry.concepts[0][1]);
       assert.equal(
         await page.locator('.sys-picker option').count(),
-        entry.concepts.length,
+        entry.concepts.length + Number(hasStory),
       );
       for (const [j, [, id]] of entry.concepts.entries()) {
         if (j) await page.locator('button.continue').click();
