@@ -205,8 +205,10 @@ export default function LessonList({
           </>
         ) : (
           <>
-            Follow a word, an image or a memory through a model. Choose any
-            lesson or jump straight to a concept.
+            New here? <a href="/cnn#first-look">Start with a picture</a> and see
+            how a CNN recognises a letter. A Transformer looks for clues in
+            words instead. CLIP brings the two together. Then try generating an
+            image with Diffusion, or follow a memory through Mamba.
           </>
         )}
       </p>

@@ -9,14 +9,14 @@ import {
 
 import { pages, playbookTitles, more, predictions } from './chapters';
 import { bankExamples, examples, runModel } from './lib/transformer';
-import { Figure, MathNote } from './experiments';
+import { Figure, MathNote, BankProbe } from './experiments';
 import Architecture from './architecture';
 import River from './river';
 import Calculations from './lesson';
 import '../../components/calculations.css';
 
 const models = bankExamples.map(runModel);
-const inspectorAt = [null, null, 0, null, 5, 6, 7, 9, 11, null];
+const inspectorAt = [null, null, 0, null, 5, 6, 7, 9, 11, null, null];
 const chapterForStep = [2, 2, 4, 4, 4, 4, 5, 6, 7, 7, 7, 8];
 
 const calculationLinks = transformerStepIds.map((slug, i) => ({
@@ -152,6 +152,9 @@ function Lesson({ restart }: { restart: () => void }) {
   const [example, choose] = useState(0);
   const [token, selectToken] = useState(6);
   const [position, move] = useState(1);
+  const [steps, train] = useState(0);
+  const [after, setAfter] = useState(true);
+  const probe = { rows: models, steps, train, after, setAfter };
   const words = bankExamples[example],
     model = models[example];
   const inspector = (step: number, close: () => void, theme: string) => (
@@ -165,6 +168,10 @@ function Lesson({ restart }: { restart: () => void }) {
   );
   return (
     <LessonReader
+      nextModel={{
+        href: '/clip',
+        label: 'Next · Bring words and pictures together in CLIP',
+      }}
       continueWith={{
         href: '/systems/inference#generation',
         label: 'Follow the next token through an inference server',
@@ -185,9 +192,11 @@ function Lesson({ restart }: { restart: () => void }) {
         />
       )}
       figure={(chapter, _active, inspect) =>
-        chapter === 1 || chapter === 9 ? (
+        chapter === 9 ? (
+          <BankProbe {...probe} />
+        ) : chapter === 1 || chapter === 10 ? (
           <Architecture
-            recap={chapter === 9}
+            recap={chapter === 10}
             clue={words[3]}
             inspect={inspect}
           />
@@ -206,9 +215,13 @@ function Lesson({ restart }: { restart: () => void }) {
           />
         )
       }
-      note={(chapter) => (
-        <MathNote chapter={chapter} model={model} position={position} />
-      )}
+      note={(chapter) =>
+        chapter === 10 ? (
+          <BankProbe {...probe} recap />
+        ) : (
+          <MathNote chapter={chapter} model={model} position={position} />
+        )
+      }
       inspectorAt={inspectorAt}
       calculations={inspector}
       calculationLinks={calculationLinks}

@@ -441,3 +441,76 @@
     flex-shrink: 0;
   }
 }
+.lesson-reader .bank-probe {
+  display: grid;
+  gap: 15px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.lesson-reader .bank-probe .note {
+  margin: 4px 0 0;
+}
+.lesson-reader .bank-options {
+  border: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lesson-reader .bank-options legend {
+  margin-bottom: 8px;
+}
+.lesson-reader .bank-options button {
+  min-height: 40px;
+  padding: 7px 10px;
+  flex: 1;
+  font-size: 14px;
+}
+.lesson-reader .bank-options button[aria-pressed='true'],
+.lesson-reader
+  .bank-options
+  button:not([aria-pressed]):first-child:not(:disabled) {
+  color: white;
+  background: var(--accent);
+}
+.lesson-reader .bank-table {
+  display: grid;
+  grid-template-columns: 1fr repeat(3, max-content);
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(13px, 3.3vw, 15px);
+}
+.lesson-reader .bank-table > div {
+  display: contents;
+}
+.lesson-reader .bank-table strong {
+  color: var(--accent);
+  text-align: right;
+}
+.lesson-reader .bank-probe .math {
+  margin: 0;
+}
+.lesson-reader .bank-recap {
+  display: grid;
+  gap: 6px;
+  padding: 14px 0;
+  line-height: 1.45;
+  font-size: 15px;
+}
+.lesson-reader .bank-recap button {
+  color: var(--accent);
+  justify-self: start;
+  text-decoration: underline;
+}
+.lesson-reader .bank-recap small {
+  color: var(--muted);
+}
+@media (max-width: 450px) {
+  .lesson-reader .bank-table {
+    gap: 8px 5px;
+    overflow-wrap: anywhere;
+  }
+  .lesson-reader .bank-probe .math summary {
+    font-size: 14px;
+  }
+}

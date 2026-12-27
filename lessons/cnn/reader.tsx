@@ -121,6 +121,10 @@ function Lesson({ restart }: { restart: () => void }) {
   const [run, setRun] = useState<'hand' | 'trained' | null>(null);
   return (
     <LessonReader
+      nextModel={{
+        href: '/transformer',
+        label: 'Next · How does a Transformer find clues in words?',
+      }}
       continueWith={{
         href: '/training/gradients#backward',
         label: 'See how an error changes a weight',

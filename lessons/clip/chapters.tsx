@@ -46,7 +46,7 @@ export const pages = [
       <br />
       that <em>guess?</em>
     </>,
-    'For the cat picture, the three captions split 100% between them. “Cat” gets just 25.6%.',
+    'A similarity of 0.742 doesn’t mean 74.2%. For the cat picture, multiply each caption’s score by 5 to accentuate the gaps. Softmax raises e (about 2.718) to each result and divides by the total. “Cat” gets just 25.6%.',
     'That small share costs the model a penalty of 1.363. We call this penalty the loss. We work it out for each of the six guesses and take the average.',
     'Slide from 10% to 90%. Watch the penalty fall.',
     'Cross-entropy loss',
@@ -72,7 +72,7 @@ export const pages = [
       <em>new cat?</em>
     </>,
     'The model has seen the same three pictures 40 times. Can it recognize a cat it’s never seen before?',
-    'We saved this orange cat for the test. With the weights fixed after 40 updates, the model ranks the captions you give it. Using a trained model this way is called inference.',
+    'We saved this orange cat for the test. Whatever step you tried, we now jump to the weights after 40 updates and freeze them. The model ranks the captions you give it. Using a trained model this way is called inference.',
     'Remove “cat”, then add it back.',
     'Inference · fixed weights',
     'What if none of the captions fit? One of them will still come first.',
@@ -105,6 +105,12 @@ export const predictions: Partial<
     ['Yes, one is enough', 'No, it takes a few more'],
     1,
     'After one update, “cat” rises to 34.0%. “Bicycle” still has 55.3%. Try two more updates.',
+  ],
+  7: [
+    'Two photos show the same kind of bird. Both have the caption “a gull”. Can the words alone tell us which caption belongs to which photo?',
+    ['Yes, after enough training', 'No, the texts are identical'],
+    1,
+    'The text encoder gives the same vector to both captions. Each picture must tie on those two scores, even though the training pairs mark only one match per row.',
   ],
   6: [
     'What changes if you remove “cat”?',

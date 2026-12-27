@@ -65,7 +65,7 @@ export const pagesFor = ({ model, channel, row, col, cell }: Experiment) =>
         Why keep <em>just one?</em>
       </>,
       'Slide the filter over by one pixel and you can still catch the very same edge. That’s why several squares next to each other can have high numbers.',
-      'For this task, knowing roughly where the edge is will do. We split each map into 2 × 2 squares and keep just the largest number in each one. That’s max pooling.',
+      'Each filter makes its own map, also called a channel. We only need a rough location, so we split each map into 2 × 2 squares and keep just the largest number in each one. That’s max pooling.',
       'Pick a group of four and find the number that made it into the smaller map.',
       'Four numbers become one',
       'We found the edge of the lighthouse. Now let’s try to spot the thin white lines that make up a letter.',
@@ -79,7 +79,7 @@ export const pagesFor = ({ model, channel, row, col, cell }: Experiment) =>
       'Give the middle pixel a weight of +1 and subtract the average of its two neighbors. That gives us −0.5 on each side. Repeat that row three times to spot a vertical stroke. Turn the filter a quarter turn to spot a horizontal one.',
       'Choose Corner. Compare the foot of the L with the bend. Which white pixels line up with the three +1s?',
       'One patch, three filters',
-      'The corner filter looks for a line that comes down and turns right. Even a straight line can match part of that pattern.',
+      'The corner filter looks for a line that comes down and turns right. For the letters we’ll slide one pixel at a time again.',
     ],
     [
       'Shared features',
@@ -172,6 +172,12 @@ export const pagesFor = ({ model, channel, row, col, cell }: Experiment) =>
   ] as const;
 
 export const predictions = {
+  15: [
+    'Four filters each give a 6 × 6 map on a new picture. After pooling separate 2 × 2 squares, how many numbers reach the list?',
+    ['9', '36', '144'],
+    1,
+    'Each map shrinks to 3 × 3. Four maps give 4 × 9 = 36 numbers, however many labels we want to score.',
+  ],
   3: [
     'What would the rightward filter give us on a patch of pure white?',
     ['A big positive number', 'Zero'],

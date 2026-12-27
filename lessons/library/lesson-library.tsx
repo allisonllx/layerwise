@@ -17,8 +17,8 @@ import LessonList from './lesson-list';
 const tracks = {
   models: {
     id: 'models',
-    title: 'Models and methods',
-    description: 'See models read text and create images.',
+    title: 'Inside AI models',
+    description: 'Follow an image or a word from input to prediction.',
     count: lessons.length,
   },
   modern: {
@@ -73,6 +73,7 @@ export default function LessonLibrary() {
   const visible = lessons.filter((l) =>
     [
       tracks.models.title,
+      'models and methods',
       l.title,
       l.question,
       l.kind,

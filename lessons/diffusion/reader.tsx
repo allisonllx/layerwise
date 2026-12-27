@@ -52,6 +52,10 @@ function Lesson({ restart }: { restart: () => void }) {
   const e = useExperiment();
   return (
     <LessonReader
+      nextModel={{
+        href: '/mamba',
+        label: 'Next · What can Mamba carry from one step to the next?',
+      }}
       continueWith={{
         href: '/robotics/generation#sampling',
         label: 'See how a robot denoises a route',

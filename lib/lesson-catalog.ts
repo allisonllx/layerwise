@@ -8,6 +8,7 @@ export const transformerChapterIds = [
   'value-mixture',
   'residual',
   'prediction',
+  'meaning',
   'recap',
 ];
 export const transformerStepIds = [
@@ -90,25 +91,6 @@ export const clipStepIds = [
 ];
 export const lessons = [
   {
-    id: 'transformer',
-    title: 'Inside a Transformer',
-    kind: 'Model',
-    href: '/transformer',
-    steps: transformerChapterIds.length,
-    question: 'How does a Transformer use context?',
-    description:
-      'Swap one word in a sentence and see how attention changes what the model predicts next.',
-    unit: 'One token',
-    scope: 'Forward pass · illustrative weights',
-    prerequisites: ['Basic arithmetic'],
-    concepts: [
-      { name: 'Embeddings', step: 'embeddings' },
-      { name: 'Self-attention', step: 'attention' },
-      { name: 'Causal masking', step: 'mask-softmax' },
-      { name: 'Residual connections', step: 'residual' },
-    ],
-  },
-  {
     id: 'cnn',
     title: 'Inside a CNN',
     kind: 'Model',
@@ -128,6 +110,25 @@ export const lessons = [
       { name: 'Test the filters', step: 'filter-test' },
       { name: 'Training', step: 'training' },
       { name: 'Softmax', step: 'softmax' },
+    ],
+  },
+  {
+    id: 'transformer',
+    title: 'Inside a Transformer',
+    kind: 'Model',
+    href: '/transformer',
+    steps: transformerChapterIds.length,
+    question: 'How does a Transformer use context?',
+    description:
+      'Swap a clue, then train a small classifier on the two meanings of “bank”.',
+    unit: 'One token',
+    scope: 'Frozen model · train a readout',
+    prerequisites: ['Basic arithmetic'],
+    concepts: [
+      { name: 'Embeddings', step: 'embeddings' },
+      { name: 'Self-attention', step: 'attention' },
+      { name: 'Causal masking', step: 'mask-softmax' },
+      { name: 'Residual connections', step: 'residual' },
     ],
   },
   {

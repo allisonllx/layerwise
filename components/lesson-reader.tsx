@@ -31,6 +31,7 @@ import { Prediction, type Question } from './prediction';
 type ReaderProps = {
   title: string;
   continueWith: { href: string; label: string };
+  nextModel?: { href: string; label: string };
   stepIds: readonly string[];
   pages: readonly (readonly [
     string,
@@ -157,6 +158,7 @@ export function ThemePicker({
 export default function LessonReader({
   title,
   continueWith,
+  nextModel,
   stepIds,
   pages,
   playbookTitles,
@@ -429,6 +431,15 @@ export default function LessonReader({
                           </button>
                         </div>
                         {note(i)}
+                        {i === pages.length - 1 && nextModel && (
+                          <Link
+                            className="related-lesson"
+                            href={nextModel.href}
+                            prefetch={false}
+                          >
+                            {nextModel.label} <ArrowRight size={17} />
+                          </Link>
+                        )}
                         {i === pages.length - 1 && (
                           <Link
                             className="related-lesson"

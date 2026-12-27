@@ -1,3 +1,4 @@
+import { fitBank } from './lib/bank';
 import { Equation } from '../../components/equation';
 import { useState } from 'react';
 import { ArrowDown, LockKeyhole } from 'lucide-react';
@@ -18,6 +19,138 @@ type Props = {
   position: number;
   move: (i: number) => void;
 };
+
+export function BankProbe({
+  rows,
+  steps,
+  train,
+  after,
+  setAfter,
+  recap = false,
+}: {
+  rows: Model[];
+  steps: number;
+  train: (n: number) => void;
+  after: boolean;
+  setAfter: (v: boolean) => void;
+  recap?: boolean;
+}) {
+  const inputs = rows.map((m) => (after ? m.finalNorm : m.x)[6][0]) as [
+    number,
+    number,
+  ];
+  const { money, weight, midpoint, x } = fitBank(inputs, steps);
+  const first = rows[0].blockOutput[6];
+  const mean = first.reduce((s, v) => s + v, 0) / first.length;
+  const divisor = Math.sqrt(
+    first.reduce((s, v) => s + (v - mean) ** 2, 0) / first.length + 1e-5,
+  );
+  if (recap)
+    return (
+      <div className="bank-recap">
+        <b>Frozen next-word prediction · “cat” both times</b>
+        <div>
+          Meaning classifier · {after ? 'after the block' : 'before attention'}{' '}
+          · {steps ? 'step ' + steps : 'untrained'}
+        </div>
+        <div aria-live="polite">
+          Canoe → {share(1 - money[0])} river · Cash → {share(money[1])} money
+        </div>
+        {(!after || !steps) && (
+          <button
+            onClick={() => {
+              setAfter(true);
+              train(1);
+            }}
+          >
+            Try one step after the block
+          </button>
+        )}
+        <small>
+          These are the two training examples. We haven’t tested a new sentence.
+        </small>
+      </div>
+    );
+  return (
+    <div className="bank-probe">
+      <fieldset className="bank-options">
+        <legend>First coordinate of “bank”</legend>
+        <button aria-pressed={!after} onClick={() => setAfter(false)}>
+          Before attention
+        </button>
+        <button aria-pressed={after} onClick={() => setAfter(true)}>
+          After the block
+        </button>
+      </fieldset>
+      <p className="note">
+        {after ? (
+          <>
+            For “canoe”, the block’s first number is {num(first[0])}. The final
+            normalisation subtracts the mean of all twelve numbers and divides
+            by their spread. ({num(first[0])} − {num(mean)}) ÷ {num(divisor)} ≈{' '}
+            {inputs[0].toFixed(5)}.
+          </>
+        ) : (
+          <>
+            Before attention, “bank” occupies the same position in both
+            sentences. Its first number is {inputs[0].toFixed(5)} both times.
+          </>
+        )}
+      </p>
+      <div className="bank-table" aria-live="polite">
+        <b>Clue → label</b>
+        <b>Input</b>
+        <b>Zoom</b>
+        <b>P(money)</b>
+        {['canoe → river', 'cash → money'].map((label, i) => (
+          <div key={label}>
+            <span>{label}</span>
+            <span>{inputs[i].toFixed(5)}</span>
+            <span>{num(x[i])}</span>
+            <strong>{share(money[i])}</strong>
+          </div>
+        ))}
+      </div>
+      <p className="note">
+        Zoom uses the unrounded numbers. It subtracts the midpoint and magnifies
+        the difference 1,000 times. P(money) is the classifier’s chance of the
+        financial meaning. River gets the rest.
+      </p>
+      <div className="bank-options">
+        <button disabled={steps >= 20} onClick={() => train(steps + 1)}>
+          Train one step
+        </button>
+        <button onClick={() => train(0)} disabled={!steps}>
+          Reset
+        </button>
+      </div>
+      <div aria-live="polite">
+        <b>
+          Step {steps} of 20 · weight {weight.toFixed(3)}
+        </b>
+        <p className="note">
+          {!steps
+            ? 'The weight starts at zero, so both sentences get even odds.'
+            : !after
+              ? 'The inputs are identical. The labels pull in opposite directions and the weight stays at zero.'
+              : 'The gap is tiny, but it’s consistent. The same weight now pushes the two guesses in opposite directions.'}{' '}
+          Switching inputs repeats the same number of steps from zero.
+        </p>
+      </div>
+      <details className="math">
+        <summary>How does the weight change the odds?</summary>
+        <div>
+          Subtract the midpoint ({midpoint.toFixed(6)}) and multiply by 1,000 to
+          magnify the gap. The two inputs become {x[0].toFixed(3)} and{' '}
+          {x[1].toFixed(3)}. Multiply each by the weight. Softmax compares that
+          score for money with zero for river. Each step subtracts the average
+          of (probability − label) × magnified input from the weight. River’s
+          label is 0 and money’s is 1.
+        </div>
+      </details>
+    </div>
+  );
+}
 
 function Sentence({
   words,

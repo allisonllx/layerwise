@@ -158,7 +158,7 @@ export const chapters: Record<ChapterId, Chapter> = {
     ),
     play: 'Change one input and compare',
     lead: 'In our game, the star meant “replace the letter”. Here it changes the number going into the block. That can change how much of the old state survives and what we add.',
-    body: 'We’ll run the same cards twice and change one star. Look at the row called “Before”. Both runs start this card with the same memory. Now compare how much they keep and how much they add.',
+    body: 'We’ll run the same cards twice and change one star. From the processed input u, the block computes a step size Δ and write weights B. This B is a number for a cell, separate from the letter on a card. A larger step leaves less of the old memory. The write weights help decide what replaces it. Both runs start this card with the same memory.',
     prompt:
       'Pick a card and compare the two columns. Does the block still add something when the star is missing?',
     panel: 'One card, with and without its star',
@@ -274,6 +274,12 @@ export const chapters: Record<ChapterId, Chapter> = {
     prompt:
       'Pick any part of the diagram to revisit its calculation with your cards.',
     panel: 'Your cards through Mamba-1',
+    prediction: [
+      'A cell holds 8. Two blank cards each keep a quarter of the old value and add nothing. What survives?',
+      ['0.5', '2', '4'],
+      0,
+      'The first update leaves 8 × ¼ = 2. The next keeps a quarter of that, leaving 0.5. A long wait can erase a clue even without a new one.',
+    ],
     caption:
       'These two output numbers are features. To answer the letter question we’d still need a prediction layer and training examples.',
     note: [

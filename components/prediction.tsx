@@ -5,13 +5,19 @@ import { Check, Sparkles } from 'lucide-react';
 
 export type Question = readonly [string, readonly string[], number, string];
 
-export function Prediction({ question }: { question: Question }) {
+export function Prediction({
+  question,
+  label = 'Predict first',
+}: {
+  question: Question;
+  label?: string;
+}) {
   const [answer, choose] = useState<number | null>(null);
   const [title, choices, correct, why] = question;
   return (
     <aside className="predict">
       <div className="over">
-        <Sparkles /> Predict first <small>Optional</small>
+        <Sparkles /> {label} <small>Optional</small>
       </div>
       <strong>{title}</strong>
       <div className="answers">

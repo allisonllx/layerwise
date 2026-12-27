@@ -54,6 +54,10 @@ function Lesson({ restart }: { restart: () => void }) {
   const e = useExperiment();
   return (
     <LessonReader
+      nextModel={{
+        href: '/modern/position',
+        label: 'Next · How do language models keep track of word order?',
+      }}
       continueWith={{
         href: '/modern/state#delta',
         label: 'Compare another way to update a memory',

@@ -55,6 +55,10 @@ function Lesson({ restart }: { restart: () => void }) {
   const experiment = useExperiment();
   return (
     <LessonReader
+      nextModel={{
+        href: '/diffusion',
+        label: 'Next · Can a model draw a picture from noise?',
+      }}
       continueWith={{
         href: '/retrieval/contrastive#pairs',
         label: 'Train a search engine with matched pairs',

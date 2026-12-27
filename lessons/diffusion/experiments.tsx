@@ -515,7 +515,7 @@ function Loss({ e }: Props) {
       <div className="df-callout" aria-live="polite">
         <strong>{where(p)}</strong>
         <p>
-          ({fmt(e.pred[p])} − ({fmt(e.digit.noise[p])}))² ={' '}
+          ({e.pred[p].toFixed(5)} − ({e.digit.noise[p].toFixed(5)}))² ≈{' '}
           <b>{squared[p].toFixed(3)}</b>
         </p>
         <div className="row df-sum">
@@ -852,6 +852,24 @@ function Reverse({ e }: Props) {
           {fmt([terms.pred, terms.clean, terms.mean, terms.next][phase])}
         </strong>
         <p>{details[phase]}</p>
+        {phase === 2 && (
+          <p>
+            Clean estimate × its weight + current square × its weight
+            <br />
+            {terms.clean.toFixed(3)} × {terms.c1.toFixed(4)} + (
+            {terms.x.toFixed(3)}) × {terms.c2.toFixed(4)} ≈{' '}
+            {terms.mean.toFixed(3)}
+          </p>
+        )}
+        {phase === 3 && t > 1 && (
+          <p>
+            Mean + fresh noise
+            <br />
+            {terms.mean.toFixed(3)} + (
+            {(terms.z * Math.sqrt(terms.variance)).toFixed(3)}) ≈{' '}
+            {terms.next.toFixed(3)}
+          </p>
+        )}
       </div>
     </>
   );

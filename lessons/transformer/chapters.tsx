@@ -89,11 +89,22 @@ export const pages = [
     'Attention lets context affect the prediction. Training on many examples helps a model learn which clues matter.',
   ],
   [
+    'Learning from labels',
+    <>
+      Can we teach it <em>which bank?</em>
+    </>,
+    'You chose a meaning. Our model guessed the next word. Even a perfect answer to one question might tell us little about the other.',
+    'Keep the Transformer frozen. Give a new classifier two labelled examples, one for each meaning. It sees just the first number for “bank”. It can change one weight to turn that number into odds for river or money.',
+    'Try a few training steps. Then give the classifier the number from before attention. Can it still separate the two sentences?',
+    'Two examples · one trainable weight',
+    'These are the very sentences we trained on. To test whether it learned a useful rule, we’d need fresh clues like “kayak” or “cheque”.',
+  ],
+  [
     'The whole Transformer',
     <>
       How does it <em>fit together?</em>
     </>,
-    'Remember the two banks? The word and its position stayed the same. Attention let the clue reach “bank”.',
+    'Remember the two banks? Attention gave “bank” a slightly different set of numbers each time. A separate classifier could use that difference. Our untrained next-word predictor still prefers “cat” for both.',
     'The MLP worked on that new mix of information. At each plus sign, the model added the update to the numbers it started that part with. The result went on to shape the next guess.',
     'Pick a box, then choose a calculation to follow it in detail.',
     'Inside our Transformer',
@@ -102,6 +113,12 @@ export const pages = [
 ] as const;
 
 export const predictions = {
+  10: [
+    'Two new sentences give the classifier exactly the same input number, but one means river and one means money. Could a different weight separate them?',
+    ['Yes, with enough steps', 'No, both get the same score'],
+    1,
+    'The same input times the same weight gives the same result. You’d need a different clue or a representation that separates these sentences.',
+  ],
   2: [
     'If “cash” replaces “canoe”, what happens to the starting numbers for “bank”?',
     ['They change', 'They stay the same'],
@@ -130,6 +147,7 @@ export const more = [
   'Mix the values',
   'Add the context',
   'Guess the next word',
+  'Teach the two meanings',
   'See the whole block',
 ];
 export const playbookTitles = [
@@ -142,5 +160,6 @@ export const playbookTitles = [
   'Mix the values',
   'Keep the original',
   'Predict the next token',
+  'Learn from two labels',
   'Put the block together',
 ];

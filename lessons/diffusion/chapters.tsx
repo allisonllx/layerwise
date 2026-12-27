@@ -228,7 +228,7 @@ export const chapters: Record<(typeof diffusionChapterIds)[number], Chapter> = {
       'Step through the calculation. Compare the current picture with the next one. How much changed?',
     panel: 'From one noise level to the next',
     caption:
-      'The next picture becomes the input for another guess. The weights stay fixed throughout the run.',
+      'Feed each picture back for another guess until you reach level zero. That picture is the output. The weights stay fixed.',
     calculation: 4,
     next: 'Watch the whole run',
     note: [
@@ -289,6 +289,12 @@ export const chapters: Record<(typeof diffusionChapterIds)[number], Chapter> = {
     body: 'During training we knew the noise because we added it. During generation we used what the network had learned to turn fresh noise into a new picture, one guess at a time.',
     prompt: 'Pick a step to revisit its calculations.',
     panel: 'How each picture got here',
+    prediction: [
+      'We start a fourth run from fresh noise. Can we check its first guess against the exact noise added to a hidden digit?',
+      ['Yes, we know the seed', 'No digit was hidden'],
+      1,
+      'The seed lets us repeat the random draws. During generation we never picked a clean digit to corrupt, so there’s no paired target like the one we had during training.',
+    ],
     caption:
       'A was one of the 297 digits we kept aside to test the network. B was the final frame of seed 43.',
   },
