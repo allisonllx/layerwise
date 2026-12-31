@@ -2,6 +2,10 @@
 
 [Back to the chapter overview](../README.md#chapter-overview)
 
+## Foundations
+
+See the [model foundations notes](teaching/foundations.md) for the two-pixel neural network, the recurrent cell, the patch-based image classifier and the two-window autoencoder. Each experiment runs locally. The notes distinguish fixed weights from the values that actually change during training.
+
 ## Follow a token through the transformer
 
 Follow the canoe and cash examples through eleven chapters. The prediction chapter ends the forward pass. In [the classifier experiment](teaching/images/journeys/bank.png) you train a separate weight to see which representation distinguishes two meanings of the same word. The recap returns to both results.

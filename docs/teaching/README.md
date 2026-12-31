@@ -1,6 +1,6 @@
 # Teaching review and worked examples
 
-Start with the [current walkthrough and verification record](learning-journey.md) or [browse the chapter checklist](coverage.md). The examples, screenshots and counts below document the earlier review, before the new opening scenes and transfer exercises.
+Start with the [four new foundations](foundations.md), read the [original walkthrough and verification record](learning-journey.md) or [browse the chapter checklist](coverage.md). The examples, screenshots and counts below document the earlier review, before the new opening scenes and transfer exercises.
 
 ## Previous review
 
@@ -50,7 +50,7 @@ The [track guide](../training/README.md) includes the primary objectives. Six ne
 
 | Lesson | What to investigate |
 | --- | --- |
-| Learning from errors | Change the target at even odds. The loss stays at ln 2, while the slope changes sign. The new [slope view](images/gradients-slope.png) checks a tangent against a finite move. Backpropagation then splits the score slope across the weight and bias before either changes. |
+| Learning from errors | Change the target at even odds. The loss stays at ln 2, while the slope changes sign. The new [slope view](images/gradients-slope.png) checks a tangent against a finite move. Follow the score slope to a weight and bias. Then [combine two returning slopes](http://localhost:3000/training/gradients#paths) and find out why the same update can help one answer and hurt another. |
 | Choosing an update | Compare one accumulated gradient with sequential steps. The new history view plots what happened over time, including fluctuations from changing examples. Inspect momentum, AdamW’s corrected moments and Lion’s sign step. |
 | Training memory | Trace which inputs are live during each operation. Contrast checkpoint replay with caching representation gradients for a shared loss. |
 | Distributed training | Count examples before averaging across workers. Follow gradients, parameters and optimiser states as replication gives way to sharding. |

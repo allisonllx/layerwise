@@ -27,7 +27,7 @@ Use the theme variables in the [reader styles](../components/lesson-reader.css) 
 
 | Track | Follow one example | What the figure needs to explain |
 | --- | --- | --- |
-| Inside AI models | A patch of pixels in the CNN | Which nine products give one output, then how the filter moves across the image. |
+| Inside AI models | The light on either side of a lighthouse | Which edge one neuron misses, why two hidden units work and how a CNN reuses a detector across an image. |
 | Modern LLMs | The query “it” in a five-word phrase | How a positional gap changes a score, then how all five scores set one [attention share](teaching/images/position-relative.png). |
 | Inference systems | A reply waiting for the next decode step | Which work occupies the server, when a slot becomes available and how the wait changes latency. |
 | GPU programming | The value 2,049 in three formats | Why changing the fraction bits moves the [adjacent representable numbers](teaching/images/precision-bits.png). |
@@ -38,7 +38,9 @@ Use the theme variables in the [reader styles](../components/lesson-reader.css) 
 
 ## Where a lesson begins
 
-The newcomer route starts with a CNN and a letter. Follow it with context in a Transformer, bring words and images together in CLIP, then try generating images or following a memory over time. The library still lets readers enter at any chapter.
+The newcomer route starts with two pixels, then zooms out to a CNN. A recurrent network carries information one day at a time. The Transformer looks back at individual words. A Vision Transformer does the same with patches, which prepares readers to compare images and captions in CLIP. The autoencoder asks what survives compression. Diffusion introduces generation and Mamba returns to memory. The library still lets readers enter at any chapter.
+
+The [four foundations](teaching/foundations.md) reuse the model reader. Each opens with an illustrated decision and a response the reader can test again later. Keep a sample selected across connected calculations. If an experiment changes the setup, say which inputs or weights reset. Let the learner spot the failure of a simpler rule before introducing an extra operation.
 
 In an [opening scene](teaching/images/journeys/mystery.png), let readers discover a constraint before naming the solution. Both choices can be reasonable. Show selection with the theme accent and explain the consequence in text. Keep the numbered steps and their URLs stable. A [transfer question](../components/prediction.tsx) later in the lesson asks for a prediction on different inputs.
 

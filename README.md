@@ -12,15 +12,19 @@ Layerwise has eight interactive tracks covering neural networks, training, infer
 
 ### 01 · Inside AI models
 
-Pick any lesson. If you’re new to neural networks, start with the CNN. You can see exactly which pixels contribute to a prediction.
+Pick any lesson, or start with two pixels on a lighthouse. Trace the jump in brightness through a neural network, then follow the same idea across a whole image. The [four foundations](docs/teaching/foundations.md) include short calculations you can check by hand.
 
 | Lesson | Question | Try it |
 | --- | --- | --- |
-| [01 · CNN](https://learn-layerwise.vercel.app/cnn) | How can a network tell a T from an L? | Find an edge on a lighthouse, then train three filters to recognise letters. |
-| [02 · Transformer](https://learn-layerwise.vercel.app/transformer) | How can context change a prediction? | Swap a clue and train a classifier on two meanings of “bank”. |
-| [03 · CLIP](https://learn-layerwise.vercel.app/clip) | How do pictures and words learn to match? | Compare image and text scores before and after a training step. |
-| [04 · Diffusion](https://learn-layerwise.vercel.app/diffusion) | How can random noise become a handwritten digit? | Follow a denoiser’s predictions as a digit takes shape. |
-| [05 · Mamba](https://learn-layerwise.vercel.app/mamba) | How does a model remember a clue after it disappears? | Move a starred letter and compare what two memory rules retain. |
+| [01 · Neural network](https://learn-layerwise.vercel.app/neural-network) | Why can one neuron miss an edge? | Build two detectors, switch off their activation and train the output on four pairs of pixels. |
+| [02 · CNN](https://learn-layerwise.vercel.app/cnn) | How can a network tell a T from an L? | Find an edge on a lighthouse, then train three filters to recognise letters. |
+| [03 · Recurrent network](https://learn-layerwise.vercel.app/rnn) | Why does it matter which day you watered a plant? | Trace two watering records, then use a Wednesday reading to adjust one shared weight. |
+| [04 · Transformer](https://learn-layerwise.vercel.app/transformer) | How can context change a prediction? | Swap a clue and train a classifier on two meanings of “bank”. |
+| [05 · Vision Transformer](https://learn-layerwise.vercel.app/vit) | Which balloon is higher? | Turn an image into patch tokens, remove position information and let a sunset fool the classifier. |
+| [06 · CLIP](https://learn-layerwise.vercel.app/clip) | How do pictures and words learn to match? | Compare image and text scores before and after a training step. |
+| [07 · Autoencoder](https://learn-layerwise.vercel.app/autoencoder) | Can one number remember two windows? | Train on two sets of cabin lights, find two scenes with the same code and try a wider code. |
+| [08 · Diffusion](https://learn-layerwise.vercel.app/diffusion) | How can random noise become a handwritten digit? | Follow a denoiser’s predictions as a digit takes shape. |
+| [09 · Mamba](https://learn-layerwise.vercel.app/mamba) | How does a model remember a clue after it disappears? | Move a starred letter and compare what two memory rules retain. |
 
 ### 02 · Modern LLMs
 
@@ -76,7 +80,7 @@ Follow two possible answers from cross-entropy through fine-tuning and alignment
 
 | Lesson | Question | Experiment |
 | --- | --- | --- |
-| [01 · Learning from errors](https://learn-layerwise.vercel.app/training/gradients) | How can one wrong prediction change a weight? | Score the next token and trace the loss backwards through a tiny network. |
+| [01 · Learning from errors](https://learn-layerwise.vercel.app/training/gradients) | How can one wrong prediction change a weight? | Trace two answer scores back through a shared hidden neuron, then check how one update affects both questions. |
 | [02 · Choosing an update](https://learn-layerwise.vercel.app/training/optimizers) | Why can a smaller step learn faster? | Combine examples, keep a history of gradients and compare update rules. |
 | [03 · Training memory](https://learn-layerwise.vercel.app/training/memory) | Which values can we afford to forget? | Trade extra forward passes for memory, then preserve a contrastive loss across small chunks. |
 | [04 · Distributed training](https://learn-layerwise.vercel.app/training/sharding) | How can several devices make one update? | Average gradients across replicas and divide training state between workers. |
@@ -173,7 +177,7 @@ Open [localhost:3000](http://localhost:3000). The app uses Next.js, React and Ty
 | --- | --- |
 | `npm run build` | Generate the production pages. |
 | `npm start` | Serve the production build locally. |
-| `npm test` | Run the simulation tests and numerical checks for all five tracks. |
+| `npm test` | Run the simulation tests and numerical checks across the tracks. |
 | `npx tsc --noEmit` | Check TypeScript independently. |
 | `npm run lint` | Run the repository linter. |
 
