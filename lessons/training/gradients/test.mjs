@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   prompts,
+  initialTutor,
+  parameters,
+  trace,
+  teach,
   example,
   update,
   split,
@@ -148,4 +152,85 @@ test('opposite prompt tags cancel the peer score change for equal step sizes', (
       close(example(peer, r.weight, r.bias).z, example(peer, 1, b).z);
     }
   }
+});
+
+test('two scores share a hidden feature, so both reverse paths matter', () => {
+  const t = trace(prompts[0], initialTutor);
+  assert.deepEqual([t.s, t.h, t.four, t.five, t.p4], [1, 1, 1, 1, 0.5]);
+  close(t.loss, Math.log(2));
+  assert.deepEqual([t.via4, t.via5, t.dh, t.ds], [-1, 0.5, -0.5, -0.5]);
+  assert.deepEqual(t.gradients, {
+    a: -0.5,
+    c: -0.5,
+    u: -0.5,
+    b4: -0.5,
+    v: 0.5,
+    b5: 0.5,
+  });
+  const same = trace(prompts[0], { ...initialTutor, v: 2 });
+  assert.equal(same.dh, 0);
+  assert.ok(same.d4 < 0 && same.d5 > 0);
+  assert.ok(trace(prompts[0], { ...initialTutor, v: 3 }).dh > 0);
+});
+
+test('all six gradients match central differences of a direct two-class softmax', () => {
+  for (const prompt of prompts)
+    for (const c of [-2, 0, 2])
+      for (const v of [1, 2, 3])
+        for (const b4 of [-1, -0.75, 3]) {
+          const t = { ...initialTutor, c, v, b4 };
+          const f = trace(prompt, t);
+          const first = prompt === prompts[0];
+          const cost = (m) => {
+            const h = Math.max(0, (first ? m.a : -m.a) + m.c);
+            const l = Math.exp(m.u * h + m.b4),
+              r = Math.exp(m.v * h + m.b5);
+            return -Math.log((first ? l : r) / (l + r));
+          };
+          close(f.loss, cost(t));
+          for (const key of parameters) {
+            const plus = { ...t, [key]: t[key] + 1e-5 },
+              minus = { ...t, [key]: t[key] - 1e-5 };
+            close(f.gradients[key], (cost(plus) - cost(minus)) / 2e-5, 1e-8);
+          }
+        }
+});
+test('a closed ReLU blocks the incoming weights, not the output biases', () => {
+  for (const c of [-2, -1]) {
+    const f = trace(prompts[0], { ...initialTutor, c });
+    assert.ok(f.dh < 0);
+    for (const k of ['a', 'c', 'u', 'v']) close(f.gradients[k], 0);
+    assert.ok(f.gradients.b4 < 0 && f.gradients.b5 > 0);
+  }
+  const neg = trace(prompts[1], { ...initialTutor, c: 2 });
+  close(neg.gradients.a, -0.5);
+  close(neg.gradients.c, 0.5);
+});
+test('one simultaneous step can help the practised sum and hurt the other', () => {
+  const old = { ...initialTutor };
+  const step = teach(old, 0.5);
+  assert.deepEqual(old, initialTutor);
+  assert.deepEqual(step.next, {
+    a: 1.25,
+    c: 0.25,
+    u: 2.25,
+    b4: -0.75,
+    v: 0.75,
+    b5: -0.25,
+  });
+  close(step.after.h, 1.5);
+  close(step.after.gap, 1.75);
+  close(step.after.loss, Math.log1p(Math.exp(-1.75)));
+  close(step.otherAfter.gap, -0.5);
+  assert.ok(step.otherAfter.loss > step.other.loss);
+  close(teach(old, 0.5, true).after.gap, 1);
+  assert.deepEqual(teach(old, 0).next, old);
+  for (const b4 of [-1, -0.75, 3])
+    for (const frozen of [false, true]) {
+      const t = { ...old, b4 };
+      const result = teach(t, 0.5, frozen);
+      close(result.before.p4, example(prompts[0], 0, 1 + b4).p);
+      assert.ok(result.after.loss < result.before.loss);
+      assert.ok(result.otherAfter.loss > result.other.loss);
+    }
 });

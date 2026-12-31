@@ -155,3 +155,66 @@ export function trajectory(rate: number, oneAtATime: boolean) {
     };
   });
 }
+
+// One learned feature feeds both token scores. Parameters are named after
+// the arrows in the lesson. The prompt tag is supplied, never trained.
+export type Tutor = {
+  a: number;
+  c: number;
+  u: number;
+  b4: number;
+  v: number;
+  b5: number;
+};
+export const initialTutor: Tutor = { a: 1, c: 0, u: 2, b4: -1, v: 1, b5: 0 };
+export const parameters = ['a', 'c', 'u', 'b4', 'v', 'b5'] as const;
+
+export function forward(prompt: Prompt, t: Tutor) {
+  const x = prompt === prompts[0] ? 1 : -1;
+  const target = prompt === prompts[0] ? 4 : 5;
+  const s = t.a * x + t.c;
+  const h = Math.max(0, s);
+  const four = t.u * h + t.b4;
+  const five = t.v * h + t.b5;
+  const gap = four - five;
+  const p4 = 1 / (1 + Math.exp(-gap));
+  const errorGap = target === 4 ? -gap : gap;
+  const loss =
+    Math.max(0, errorGap) + Math.log1p(Math.exp(-Math.abs(errorGap)));
+  return { prompt, x, target, s, h, four, five, gap, p4, loss };
+}
+export function trace(prompt: Prompt, t: Tutor) {
+  const f = forward(prompt, t);
+  const d4 = f.p4 - Number(f.target === 4);
+  const d5 = -d4;
+  const via4 = d4 * t.u,
+    via5 = d5 * t.v;
+  const dh = via4 + via5;
+  // Adopt the usual zero subgradient at the ReLU corner.
+  const gate = Number(f.s > 0);
+  const ds = gate * dh;
+  const gradients: Tutor = {
+    a: ds * f.x,
+    c: ds,
+    u: d4 * f.h,
+    b4: d4,
+    v: d5 * f.h,
+    b5: d5,
+  };
+  return { ...f, d4, d5, via4, via5, dh, gate, ds, gradients };
+}
+export function teach(t: Tutor, rate: number, freezeHidden = false) {
+  const before = trace(prompts[0], t);
+  const next = { ...t };
+  for (const key of parameters) {
+    if (freezeHidden && (key === 'a' || key === 'c')) continue;
+    next[key] -= rate * before.gradients[key];
+  }
+  return {
+    before,
+    next,
+    after: forward(prompts[0], next),
+    other: forward(prompts[1], t),
+    otherAfter: forward(prompts[1], next),
+  };
+}

@@ -4,13 +4,17 @@ export const training = [
     title: 'Learning from errors',
     question: 'How can one wrong prediction change a weight?',
     description:
-      'Score the next token and trace the loss backwards through a tiny network.',
+      'Trace two answer scores back through a shared hidden neuron, then check how one update affects both questions.',
     keywords:
-      'backpropagation loss gradients computational graph logits softmax cross entropy derivative',
+      'backpropagation loss gradients computational graph logits softmax cross entropy derivative chain rule hidden layers multilayer gradient descent ReLU',
     concepts: [
       ['Next-token loss', 'prediction'],
       ['Reading a slope', 'slope'],
       ['Backpropagation', 'backward'],
+      ['A hidden layer', 'hidden'],
+      ['Two paths back', 'paths'],
+      ['Through ReLU', 'relu'],
+      ['One shared update', 'update'],
     ],
   },
   {

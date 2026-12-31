@@ -94,6 +94,10 @@ const refreshers: Record<string, readonly [string, string]> = {
     '/transformer#prediction',
     'See the scores before training',
   ],
+  'gradients/hidden': [
+    '/neural-network#hidden',
+    'Build a hidden layer from two pixels',
+  ],
   'memory/checkpoints': [
     '/training/gradients#backward',
     'Why the backward pass needs earlier values',

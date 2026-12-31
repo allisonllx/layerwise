@@ -111,8 +111,8 @@ export function LossPlot({
               [offset + length, loss + slope * length],
             ])}
             stroke="var(--accent)"
-            strokeWidth="2.5"
-            strokeDasharray="5 3"
+            strokeWidth="3.8"
+            strokeDasharray="6 3"
             fill="none"
           />
         )}

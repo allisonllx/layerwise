@@ -326,7 +326,7 @@ export default lesson(
         </>
       ),
       intro:
-        'Our arithmetic tutor sees four questions. Two call for 4, the others for 5. Raising the bias b makes 4 more likely on every question. To balance those competing demands, a mini-batch averages the loss slopes before updating b. What if only two records fit in memory at once?',
+        'To see how questions compete, return to the tutor with one adjustable score. Keep its weight at 1 and train just the bias b on four records. Two call for 4, the others for 5. Raising b makes 4 more likely on every question. To balance those competing demands, a mini-batch averages the loss slopes before updating b. What if only two records fit in memory at once?',
       tryThis:
         'Change the piece size to three. Does the end bias still match all four together? Now update after each piece.',
       Lab: Batch,

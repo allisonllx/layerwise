@@ -150,6 +150,54 @@ async function trainingChecks(page, step) {
     await end();
     assert.equal(await result.locator('strong').innerText(), '0.474');
   }
+  const choose = (name) =>
+    lab.getByRole('button', { name, exact: true }).click();
+  if (step === 'hidden') {
+    await choose('2 + 3 =');
+    assert.match(await result.innerText(), /26\.9%/);
+    await choose('4');
+    assert.match(await result.innerText(), /move this score by 0\.2/);
+  }
+  if (step === 'paths') {
+    await end();
+    const dh = lab.locator('.tg-node b');
+    assert.equal(await dh.innerText(), '−0.5');
+    await choose('2');
+    assert.equal(await dh.innerText(), '0');
+    assert.match(await result.innerText(), /move equally/);
+    await choose('3');
+    assert.equal(await dh.innerText(), '0.8808');
+    assert.match(await result.innerText(), /small decrease/);
+  }
+  if (step === 'relu') {
+    const bias = lab.getByRole('slider');
+    await bias.press('Home');
+    assert.match(await result.innerText(), /zero gradient/);
+    await bias.press('ArrowRight');
+    await bias.press('ArrowRight');
+    assert.match(await result.innerText(), /corner/);
+    await bias.press('End');
+    await choose('2 + 3 =');
+    const slopes = await lab.locator('.tg-reverse b').allTextContents();
+    assert.match(slopes.at(-2), /≈ −0\.5$/);
+    assert.match(slopes.at(-1), /≈ 0\.5$/);
+  }
+  if (step === 'update') {
+    await choose('After');
+    assert.match(await result.innerText(), /0\.1602/);
+    assert.match(await lab.innerText(), /85\.2%/);
+    await choose('Output only');
+    assert.match(await result.innerText(), /0\.3133/);
+    assert.match(await lab.innerText(), /73\.1%/);
+    await choose('Before');
+    await choose('Tutor A');
+    assert.match(await lab.innerText(), /56\.2%/);
+    await choose('Tutor B');
+    assert.match(await lab.innerText(), /98\.2%/);
+    assert.match(await lab.innerText(), /4\.74%/);
+    await choose('After');
+    assert.match(await lab.innerText(), /4\.66%/);
+  }
   if (step === 'masking') {
     await lab.getByRole('button', { name: 'Answer only' }).click();
     assert.match(await result.innerText(), /1 target/);
@@ -931,10 +979,20 @@ async function library() {
     await page
       .locator('#models .library-start')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
-    ['/cnn', '/transformer', '/clip', '/diffusion', '/mamba'],
+    [
+      '/neural-network',
+      '/cnn',
+      '/rnn',
+      '/transformer',
+      '/vit',
+      '/clip',
+      '/autoencoder',
+      '/diffusion',
+      '/mamba',
+    ],
   );
-  await page.getByRole('link', { name: 'Start with a picture' }).click();
-  await page.locator('[data-current][data-chapter="first-look"]').waitFor();
+  await page.getByRole('link', { name: 'Start with two pixels' }).click();
+  await page.locator('[data-current][data-chapter="story"]').waitFor();
   // Enter at a chapter, adjust with the keyboard and revisit the underlying idea.
   await page.goto(base + '/modern/position#rotation');
   await page.locator('[data-chapter="rotation"] h2:focus').waitFor();
