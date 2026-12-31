@@ -40,7 +40,9 @@ async function check(page, chapter, tag) {
       .createElement('canvas')
       .getContext('2d', { willReadFrequently: true });
     const selected = Array.from(
-      el.querySelectorAll('.sys-lab button[aria-pressed="true"]'),
+      el.querySelectorAll(
+        '.sys-lab button[aria-pressed="true"], .foundations button[aria-pressed="true"]',
+      ),
     );
     const luminance = (layers) => {
       ctx.fillStyle = 'white';

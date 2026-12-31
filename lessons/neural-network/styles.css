@@ -1,0 +1,272 @@
+.nn-bits {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  vertical-align: middle;
+  width: 126px;
+}
+.nn-bits > span[aria-hidden] {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 20px;
+}
+.nn-small {
+  width: 44px;
+  gap: 2px;
+}
+.nn-small > span {
+  border-radius: 4px;
+}
+.nn-pick {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.nn-pick legend {
+  font-weight: 600;
+  margin-bottom: 9px;
+}
+.nn-pick > div,
+.nn-gradient {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+.foundations .lesson-reader .nn-pick button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px 2px;
+  line-height: 1.25;
+}
+.foundations .lesson-reader .nn-pick button[aria-pressed='true'] {
+  background: var(--pale);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+.nn-input,
+.nn-end,
+.nn-connection,
+.nn-odds > div:first-child,
+.nn-proof > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.nn-input {
+  justify-content: center;
+  gap: 22px;
+  padding: 12px 0;
+}
+.nn-input > div {
+  display: grid;
+  gap: 6px;
+}
+.nn-parts {
+  display: grid;
+  grid-template-columns: 1.25fr 1.25fr 0.75fr;
+  gap: 6px;
+}
+.nn-parts div,
+.nn-branch > div,
+.nn-gradient > span {
+  display: grid;
+  place-items: center;
+  gap: 3px;
+  padding: 10px 2px;
+  border-radius: var(--r);
+  background: var(--wash);
+}
+.nn-parts span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.nn-knobs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+}
+.nn-knobs > div:last-child {
+  grid-column: 1/-1;
+}
+.nn-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 15px;
+  text-align: center;
+}
+.nn-table td,
+.nn-table th {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 2px;
+}
+.nn-table th:first-child {
+  text-align: left;
+}
+.nn-table th .nn-name {
+  margin-left: 8px;
+  font-weight: 500;
+}
+.nn-good {
+  color: var(--fd-green);
+  font-weight: 700;
+}
+.nn-bad {
+  color: var(--accent);
+  background: var(--pale);
+  font-weight: 700;
+}
+.nn-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.nn-flow svg,
+.nn-branch {
+  width: min(100%, 350px);
+}
+.nn-term {
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.nn-flow .nn-bits {
+  width: 112px;
+}
+.nn-branch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.nn-branch .nn-open,
+.nn-sum {
+  color: var(--fd-green);
+  background: var(--fd-mint);
+}
+.nn-sum {
+  padding: 7px 16px;
+  border-radius: var(--r);
+}
+.nn-connection {
+  justify-content: space-evenly;
+  padding: 14px 8px;
+  background: var(--wash);
+  border-radius: var(--r);
+}
+.nn-track {
+  height: 18px;
+  background: var(--pale);
+  border-radius: 6px;
+  overflow: hidden;
+  margin-top: 6px;
+  position: relative;
+}
+.nn-track i {
+  display: block;
+  height: 100%;
+  background: var(--fd-green);
+  margin-left: auto;
+}
+.nn-track:after {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 100%;
+  content: '';
+  border-right: 2px solid var(--ink);
+}
+.nn-odds strong {
+  color: var(--fd-green);
+}
+.nn-loss {
+  height: 54px;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  border-bottom: 1px solid var(--edge);
+}
+.nn-loss i {
+  flex: 1;
+  background: var(--fd-green);
+  border-radius: 3px 3px 0 0;
+}
+.nn-loss .nn-now {
+  background: var(--accent);
+}
+.nn-inspector {
+  border-top: 1px solid var(--line);
+}
+.nn-inspector summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+}
+.nn-inspector summary::after {
+  content: '+';
+  font-size: 22px;
+  line-height: 1;
+}
+.nn-inspector[open] summary::after {
+  content: '−';
+}
+.nn-inspector[open] summary {
+  margin-bottom: 8px;
+}
+.nn-inspector + .fd-hint a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--accent);
+}
+.nn-gradient {
+  gap: 3px;
+  margin: 9px 0;
+}
+.nn-gradient small {
+  font-size: 12px;
+}
+.nn-gradient > span {
+  padding-block: 4px;
+  background: var(--paper);
+  font-size: 14px;
+}
+.nn-proof > div {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.nn-proof > div:last-child {
+  border-bottom: none;
+  color: var(--fd-green);
+}
+@media (max-width: 600px) {
+  .nn-table {
+    font-size: 14px;
+  }
+  .nn-table th .nn-name {
+    display: block;
+    margin: 2px 0 0;
+    font-size: 13px;
+  }
+  .nn-parts span {
+    font-size: 13px;
+  }
+  .nn-parts strong,
+  .nn-knobs label {
+    font-size: 14px;
+  }
+  .nn-gradient > span {
+    font-size: 13px;
+  }
+  .nn-input {
+    gap: 12px;
+  }
+}

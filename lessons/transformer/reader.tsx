@@ -169,8 +169,8 @@ function Lesson({ restart }: { restart: () => void }) {
   return (
     <LessonReader
       nextModel={{
-        href: '/clip',
-        label: 'Next · Bring words and pictures together in CLIP',
+        href: '/vit',
+        label: 'Next · What if each token were a piece of a picture?',
       }}
       continueWith={{
         href: '/systems/inference#generation',

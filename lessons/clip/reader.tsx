@@ -56,8 +56,8 @@ function Lesson({ restart }: { restart: () => void }) {
   return (
     <LessonReader
       nextModel={{
-        href: '/diffusion',
-        label: 'Next · Can a model draw a picture from noise?',
+        href: '/autoencoder',
+        label: 'Next · Can a model rebuild a picture from a short code?',
       }}
       continueWith={{
         href: '/retrieval/contrastive#pairs',

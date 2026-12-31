@@ -1,0 +1,407 @@
+/* The balloon race uses the same inks on its illustrated and pixel views. */
+.vit-valley {
+  --vit-outline: #313029;
+  --vit-line: none;
+  --vit-horizon: #e9af67;
+  --vit-cream: #fff0cb;
+  --vit-red: #c8402b;
+  --vit-coral: #fc9973;
+  --vit-blue: #306295;
+  --vit-sky: #93c4cc;
+  --vit-far: #bbaf84;
+  --vit-ridge: #8a9b86;
+  --vit-field: #b6b66e;
+  --vit-meadow: #8d9a58;
+  --vit-grass: #7a8753;
+  --vit-pine: #465d44;
+  --vit-dark: #304c43;
+  --vit-river: #eaddad;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.playbook .vit-valley {
+  --vit-outline: #182c41;
+  --vit-line: #182c41;
+  --vit-horizon: #88cffc;
+  --vit-cream: #fffbe5;
+  --vit-red: #f6463a;
+  --vit-coral: #ff9c78;
+  --vit-blue: #2361cf;
+  --vit-sky: #77d5f1;
+  --vit-far: #a5badd;
+  --vit-ridge: #75b59c;
+  --vit-field: #d3db76;
+  --vit-meadow: #9dce6a;
+  --vit-grass: #85bf61;
+  --vit-pine: #428966;
+  --vit-dark: #235c53;
+  --vit-river: #6bd4fa;
+}
+.vit-valley .vit-square,
+.playbook .vit-valley .vit-cutout,
+.playbook .vit-valley .vit-grain {
+  display: none;
+}
+.playbook .vit-valley .vit-square {
+  display: block;
+}
+.vit-valley .vit-grain {
+  opacity: 0.21;
+  mix-blend-mode: multiply;
+}
+.vit-valley .vit-balloon {
+  transition: transform 0.54s ease-in-out;
+}
+
+/* Image and sequence */
+.vit-lab {
+  container-type: inline-size;
+}
+.vit-lab .vit-board,
+.vit-lab .vit-strip {
+  min-width: 0;
+  margin: 0;
+  border: none;
+  padding: 0;
+}
+.vit-lab .vit-side {
+  display: grid;
+  grid-template-columns: 53% minmax(0, 1fr);
+  align-items: center;
+  gap: 5%;
+}
+.vit-lab .vit-pair {
+  grid-template-columns: 48% 48%;
+  gap: 4%;
+}
+.vit-lab .vit-valley {
+  border-radius: 9px;
+  border: 1px solid var(--line);
+}
+.vit-lab .vit-photo {
+  position: relative;
+}
+.vit-lab .vit-corners,
+.vit-lab .vit-board,
+.vit-lab .vit-pixels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  aspect-ratio: 1;
+}
+.vit-lab .vit-corners {
+  position: absolute;
+  inset: 0;
+}
+.lesson-reader .panel .vit-lab .vit-corners button,
+.vit-lab .vit-corners > div {
+  border: none;
+  border-radius: 8px;
+  padding: 5px;
+  background: none;
+  display: block;
+  box-shadow: none;
+}
+.lesson-reader .panel .vit-lab .vit-corners button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.lesson-reader .panel .vit-lab .vit-corners button[aria-pressed='true'] {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+.lesson-reader .panel .vit-lab .vit-corners button:hover {
+  background: #ffffff30;
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.vit-lab .vit-corners span {
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  width: 1.65em;
+  height: 1.65em;
+  font-size: 13px;
+  font-weight: 700;
+}
+.vit-lab .vit-board {
+  gap: 6px;
+}
+.lesson-reader .panel .vit-lab .vit-board button {
+  padding: 2px;
+  box-shadow: none;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.lesson-reader .panel .vit-lab .vit-board button:hover,
+.lesson-reader .panel .vit-lab .vit-board button[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.vit-lab .vit-pixels {
+  width: 100%;
+  gap: 2px;
+}
+.vit-lab .vit-pixels span {
+  display: grid;
+  place-items: center;
+  font: 600 clamp(13px, 4cqi, 18px) space-grotesk;
+}
+.vit-lab .vit-mini {
+  width: 32px;
+  gap: 1px;
+}
+.vit-lab [data-pixel] {
+  border-radius: 4px;
+  color: var(--ink);
+  background: #e9e4d5;
+}
+.vit-lab [data-pixel='red'] {
+  background: #b8412b;
+  color: white;
+}
+.vit-lab [data-pixel='blue'] {
+  background: #306295;
+  color: white;
+}
+.vit-lab [data-pixel='class'] {
+  background: var(--fd-mint);
+  color: var(--fd-green);
+}
+.vit-lab .vit-legend,
+.vit-lab .vit-strip,
+.vit-lab .vit-flat,
+.vit-lab .vit-read,
+.vit-lab .vit-scores {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.vit-lab .vit-legend span,
+.vit-lab .vit-scores span {
+  padding: 5px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+.vit-lab .vit-legend span {
+  flex: auto;
+}
+.vit-lab .vit-flat {
+  justify-content: start;
+  gap: 12px;
+  margin-bottom: 5px;
+}
+.vit-lab .vit-flat span {
+  font: 600 17px space-grotesk;
+  word-spacing: 0.25em;
+}
+.lesson-reader .panel .vit-lab .vit-strip button {
+  padding: 8px 5px;
+  flex: 1;
+  gap: 8px;
+}
+.lesson-reader .panel .vit-lab .vit-strip button[aria-pressed='true'],
+.lesson-reader .panel .vit-lab .vit-controls button[aria-pressed='true'] {
+  background: var(--pale);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.vit-lab .vit-sums {
+  display: grid;
+  grid-template-columns: 1.1fr repeat(4, 1fr);
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.vit-lab .vit-sums > :nth-child(5n + 1) {
+  text-align: left;
+  font-size: 14px;
+  color: var(--muted);
+}
+.vit-lab .vit-sums > :nth-child(n + 11) {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.vit-lab .vit-sums b {
+  padding: 8px 0;
+}
+
+/* Following a patch into the class token */
+.vit-lab .vit-controls {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 7px 10px;
+}
+.vit-lab .vit-controls .fd-hint {
+  grid-column: 1/-1;
+  text-align: center;
+}
+.lesson-reader .panel .vit-lab .vit-controls button {
+  padding-inline: 5px;
+  gap: 7px;
+}
+.vit-lab .vit-tokens {
+  display: grid;
+  gap: 11px;
+}
+.vit-lab .vit-tokens div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.vit-lab .vit-tokens b,
+.vit-lab .vit-table th b {
+  display: inline-block;
+  min-width: 29px;
+  padding: 4px 6px;
+  text-align: center;
+  font-size: 14px;
+}
+.vit-lab .vit-formula {
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.vit-lab .vit-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.vit-lab .vit-table :is(th, td) {
+  text-align: right;
+  padding: 5px 3px;
+  border-bottom: 1px solid var(--line);
+}
+.vit-lab .vit-table th:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.vit-lab .vit-table thead th {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  padding-top: 0;
+}
+.vit-lab .vit-table tfoot :is(th, td) {
+  border: none;
+  padding-bottom: 0;
+  font-weight: 600;
+}
+.vit-lab .vit-table .vit-bar {
+  position: relative;
+  isolation: isolate;
+}
+.vit-lab .vit-bar i {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 3px;
+  background: #9ddacb;
+  transition: width 0.25s;
+}
+.vit-lab .vit-scores {
+  margin-top: 9px;
+}
+.vit-lab .vit-sunset {
+  display: grid;
+  gap: 5px;
+}
+.vit-lab .vit-shares {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 4px 12px;
+  font-size: clamp(12px, 3.6cqi, 15px);
+}
+.vit-lab .vit-sunset > b {
+  margin-top: 5px;
+}
+.vit-lab .vit-sunset .vit-read {
+  justify-content: flex-start;
+}
+.vit-lab .vit-receipt {
+  display: grid;
+  gap: 2px;
+}
+.vit-lab .vit-receipt span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.vit-lab .vit-receipt span:not(:first-child) {
+  margin-top: 10px;
+}
+.vit-lab .vit-receipt b {
+  font: 600 clamp(15px, 4.5cqi, 20px) space-grotesk;
+}
+@container (max-width: 365px) {
+  .vit-lab .vit-corners span {
+    font-size: 11px;
+  }
+  .vit-lab .vit-tokens {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .vit-lab .vit-sums {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .vit-lab .vit-table {
+    font-size: 14px;
+  }
+  .vit-lab .vit-table thead th {
+    font-size: 13px;
+  }
+  .vit-lab .vit-formula,
+  .vit-lab .vit-sunset {
+    font-size: 14px;
+  }
+  .vit-lab .vit-scores span {
+    padding: 4px;
+    font-size: 13px;
+  }
+  .vit-lab .vit-scores b {
+    font-size: 14px;
+  }
+  .vit-lab .vit-receipt span:not(:first-child) {
+    margin-top: 4px;
+  }
+  .vit-lab .vit-mini {
+    width: 24px;
+  }
+  .vit-lab .fd-result {
+    padding: 11px;
+  }
+}
+@container (max-width: 293px) {
+  .vit-lab .vit-side:not(.vit-pair) {
+    grid-template-columns: 49% 48%;
+    gap: 3%;
+  }
+  .vit-lab .vit-sums {
+    gap: 2px;
+  }
+  .vit-lab .vit-table {
+    font-size: 12px;
+  }
+  .vit-lab .vit-table thead th,
+  .vit-lab .vit-table th b {
+    font-size: 12px;
+  }
+  .vit-lab .vit-table :is(th, td) {
+    padding-inline: 2px;
+  }
+  .vit-lab .vit-mini {
+    width: 20px;
+  }
+  .lesson-reader .panel .vit-lab .vit-controls button {
+    font-size: 13px;
+  }
+}

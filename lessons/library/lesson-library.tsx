@@ -75,6 +75,8 @@ export default function LessonLibrary() {
       tracks.models.title,
       'models and methods',
       l.title,
+      l.id,
+      l.title.replace(/^Inside (a |an )?/, '') + 's',
       l.question,
       l.kind,
       l.description,

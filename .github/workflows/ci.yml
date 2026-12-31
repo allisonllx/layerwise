@@ -38,4 +38,5 @@ jobs:
           export BASE_URL=http://127.0.0.1:3000
           export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
           curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 "$BASE_URL" -o /dev/null
+          node --experimental-strip-types scripts/check-foundations-browser.mjs
           node --experimental-strip-types scripts/check-systems-browser.mjs

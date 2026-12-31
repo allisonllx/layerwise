@@ -122,8 +122,8 @@ function Lesson({ restart }: { restart: () => void }) {
   return (
     <LessonReader
       nextModel={{
-        href: '/transformer',
-        label: 'Next · How does a Transformer find clues in words?',
+        href: '/rnn',
+        label: 'Next · How can a network remember yesterday?',
       }}
       continueWith={{
         href: '/training/gradients#backward',

@@ -49,6 +49,22 @@ const sketches: Record<string, string[]> = {
   evidence: ['mmgggg...', '..ggggppp', '...mmm...'],
   measures: ['..m......', '..m..p...', '..m..p..g'],
   lab: ['mgg...ppp', '..mg..pp.', '...gggp..'],
+  'neural-network': [
+    '....g....',
+    'm.......p',
+    '....g....',
+    'm.......p',
+    '....g....',
+  ],
+  rnn: ['.g..g..g.', '.mppmppm.', '.g..g..g.'],
+  vit: ['mm.gg...p', 'mm.gg...p', '.........', 'gg.mm...p', 'gg.mm...p'],
+  autoencoder: [
+    'm.......m',
+    'm.g...g.m',
+    'm.g.p.g.m',
+    'm.g...g.m',
+    'm.......m',
+  ],
   transformer: [
     'm........',
     'gm.......',
@@ -205,10 +221,10 @@ export default function LessonList({
           </>
         ) : (
           <>
-            New here? <a href="/cnn#first-look">Start with a picture</a> and see
-            how a CNN recognises a letter. A Transformer looks for clues in
-            words instead. CLIP brings the two together. Then try generating an
-            image with Diffusion, or follow a memory through Mamba.
+            New here? <a href="/neural-network#story">Start with two pixels</a>{' '}
+            and train your first network. Follow those pixels into a CNN, then
+            see how models remember a sequence, connect pictures with words and
+            generate images.
           </>
         )}
       </p>

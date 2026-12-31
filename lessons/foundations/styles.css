@@ -1,0 +1,151 @@
+.foundations .lesson-reader {
+  --fd-green: #206358;
+  --fd-mint: #d9efe7;
+  --fd-gold: #874e08;
+}
+.foundations .lesson-reader .matchlist button {
+  height: auto;
+  min-height: 48px;
+  text-align: left;
+}
+.foundations .lesson-reader .matchlist button[aria-pressed='true'] {
+  background: var(--pale);
+  border-color: var(--accent);
+}
+.foundations .first .note {
+  margin-top: 12px;
+}
+.foundations .scene figcaption {
+  text-align: center;
+}
+.foundations .math a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--accent);
+}
+.foundations .fd-sources {
+  display: grid;
+  gap: 10px;
+}
+.foundations .figure {
+  font-size: 15px;
+  line-height: 1.48;
+  font-variant-numeric: tabular-nums;
+}
+.foundations .lesson-reader .panelhead {
+  gap: 12px;
+}
+.foundations .lesson-reader .panelhead small {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.foundations .fd-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.foundations .fd-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.foundations .fd-choices {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.foundations .lesson-reader .matchlist button[aria-pressed='true'] span {
+  background: var(--accent);
+  color: var(--on);
+}
+.foundations .fd-choices legend {
+  padding: 0;
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+.foundations .fd-choices button {
+  flex: 1 1 auto;
+  padding: 7px 11px;
+  line-height: 1.3;
+}
+.foundations .lesson-reader .panel .fd-choices button[aria-pressed='true'],
+.foundations .lesson-reader .panel button.fd-action {
+  background: var(--accent);
+  color: var(--on);
+  border-color: var(--accent);
+}
+.foundations .lesson-reader .panel button.fd-action:not(:disabled):hover {
+  filter: brightness(1.1);
+}
+.foundations .fd-result {
+  background: var(--pale);
+  border-radius: var(--r);
+  padding: 12px 15px;
+  line-height: 1.52;
+}
+.foundations .fd-hint {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.foundations .fd-dial > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.foundations .fd-dial .fd-rail {
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.foundations .fd-dial .fd-rail span {
+  white-space: nowrap;
+}
+.foundations .fd-dial label {
+  font-weight: 600;
+}
+.foundations .lesson-reader .fd-dial b {
+  color: var(--accent);
+}
+.foundations .fd-dial input {
+  display: block;
+  margin: 0;
+  width: 100%;
+  height: 34px;
+  min-width: 0;
+}
+.foundations .fd-dial input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.foundations .lesson-reader .continue {
+  height: auto;
+  min-height: 49px;
+  line-height: 1.3;
+}
+.foundations .lesson-reader .continue svg,
+.foundations .matchlist svg {
+  flex-shrink: 0;
+}
+@media (max-width: 360px) {
+  .foundations .lesson-reader.playbook .scene {
+    width: 94%;
+  }
+}
+@media (max-width: 520px) {
+  .foundations .fd-choices button {
+    padding-inline: 9px;
+  }
+  .foundations .lesson-reader .figure {
+    padding-inline: 14px;
+  }
+  .foundations .lesson-reader .scene figcaption {
+    font-size: 14px;
+    gap: 8px;
+  }
+}

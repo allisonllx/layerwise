@@ -42,7 +42,7 @@ type ReaderProps = {
     string?,
     string?,
   ])[];
-  playbookTitles: readonly string[];
+  playbookTitles: readonly ReactNode[];
   more: readonly string[];
   predictions: Partial<Record<number, Question>>;
   opening: (play: boolean, next: () => void) => ReactNode;
